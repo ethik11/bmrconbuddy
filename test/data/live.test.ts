@@ -243,7 +243,40 @@ describe('createLiveAdapter', () => {
       }),
     );
     live.handle(ws('ACTIVITY', activity('2', 'event:removePlayer', { name: 'Newbie' }, 'p5')));
-    expect(store.get().players).toEqual([]);
+    // Leavers stay listed as disconnected (no team) and don't count as online.
+    const left = store.get().players;
+    expect(left.map((p) => p.bmId).sort()).toEqual(['p5', 'p6']);
+    expect(left.every((p) => p.leftAt && p.team === null)).toBe(true);
+    expect(store.get().playerCount).toBe(0);
+
+    // Rejoining brings the same player back as connected.
+    live.handle(ws('ACTIVITY', activity('3', 'event:addPlayer', { name: 'Newbie' }, 'p5')));
+    const back = store.get().players.find((p) => p.bmId === 'p5')!;
+    expect(back.leftAt).toBeNull();
+    expect(back.joinedAt).toBeTruthy();
+    expect(store.get().playerCount).toBe(1);
+
+    // After 30 minutes a disconnected player is dropped.
+    live.tick(Date.now() + 31 * 60_000);
+    expect(store.get().players.map((p) => p.bmId)).toEqual(['p5']);
+  });
+
+  it('stamps team and admin onto feed names', () => {
+    const store = new UiStore();
+    const live = createLiveAdapter(store, SERVER);
+    store.upsertPlayers([{ ...blankPlayer('p1', 'Kettle'), team: 2, isAdmin: true }]);
+    live.handle(
+      ws(
+        'ACTIVITY',
+        activity(
+          '1',
+          'playerMessage',
+          { playerName: 'Kettle', message: 'hi', channel: 'ChatAll' },
+          'p1',
+        ),
+      ),
+    );
+    expect(store.get().feed[0].player).toMatchObject({ team: 2, isAdmin: true });
   });
 
   it('ignores other servers and junk without throwing', () => {

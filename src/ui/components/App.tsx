@@ -1,68 +1,43 @@
-import { useMemo } from 'preact/hooks';
 import type { UiActions } from '../actions';
-import { playerAttention } from '../model';
 import { useStore, type UiStore } from '../store';
 import { FeedPanel } from './FeedPanel';
 import { Icon } from './icons';
 import { PlayerPanel } from './PlayerPanel';
 
+/**
+ * Top bar. Stays in the same place in both views so the view toggle never moves;
+ * the empty `tools` area is where future tools go.
+ */
 function Header({ store, actions }: { store: UiStore; actions: UiActions }) {
-  const s = useStore(store, (st) => st);
-  const attention = useMemo(() => s.players.filter((p) => playerAttention(p)).length, [s.players]);
-  const admins = useMemo(() => s.players.filter((p) => p.isAdmin).length, [s.players]);
-  const conn = s.connection;
-
+  const label = useStore(store, (s) => s.serverLabel);
+  const view = useStore(store, (s) => s.view);
   return (
     <header class="header">
       <div class="brand">
-        {s.serverLabel ? <span class="server-pill">{s.serverLabel}</span> : null}
+        {label ? <span class="server-pill">{label}</span> : null}
         <span>RCON Buddy</span>
       </div>
-      <div class="stats">
-        <span class="stat" title="Players online">
-          <b>
-            {s.playerCount ?? s.players.length}
-            {s.maxPlayers ? '/' + s.maxPlayers : ''}
-          </b>
-          online
-        </span>
-        <button
-          class="stat stat--attention"
-          title="Show players who need attention"
-          onClick={() => store.setPrefs({ playerView: 'attention' })}
-        >
-          <b>{attention}</b> need attention
-        </button>
-        <button
-          class="stat stat--admins"
-          title="Show admins online"
-          onClick={() => store.setPrefs({ playerView: 'admins' })}
-        >
-          <b>{admins}</b> admins
-        </button>
-        <span
-          class="stat"
-          title={
-            conn === 'live'
-              ? 'Receiving live data'
-              : conn === 'stale'
-                ? 'No updates recently'
-                : 'Connecting'
-          }
-        >
-          <span class={'conn-dot conn-dot--' + conn} />
-          {conn === 'live' ? 'Live' : conn === 'stale' ? 'Stale' : 'Connecting'}
-        </span>
-      </div>
-      <span class="spacer" />
+      <div class="tools" />
       <button
-        class="btn"
-        onClick={actions.toggleClassic}
-        title="Switch to Battlemetrics' original dashboard"
+        class={'btn view-toggle' + (view === 'classic' ? ' view-toggle--classic' : '')}
+        onClick={() => actions.setView(view === 'new' ? 'classic' : 'new')}
+        title={
+          view === 'new'
+            ? "Switch to Battlemetrics' original dashboard"
+            : 'Switch back to the RCON Buddy dashboard'
+        }
       >
-        <Icon name="layout" /> Classic view
+        <Icon name="layout" /> {view === 'new' ? 'Classic view' : 'RCON Buddy view'}
       </button>
-      <button class="icon-btn" onClick={actions.openSettings} title="Settings">
+      <button
+        class="icon-btn"
+        onClick={(e) => {
+          // Keep this click from reaching the settings panel's "click outside" handler.
+          e.stopPropagation();
+          actions.openSettings();
+        }}
+        title="Settings"
+      >
         <Icon name="gear" />
       </button>
     </header>
@@ -80,14 +55,20 @@ function Toast({ store }: { store: UiStore }) {
 
 export function App({ store, actions }: { store: UiStore; actions: UiActions }) {
   const accent = useStore(store, (s) => s.serverAccent);
+  const view = useStore(store, (s) => s.view);
   return (
     <div class="app-wrap">
-      <div class="app" style={{ '--server-accent': accent }}>
+      <div
+        class={'app' + (view === 'classic' ? ' app--bar-only' : '')}
+        style={{ '--server-accent': accent }}
+      >
         <Header store={store} actions={actions} />
-        <div class="body">
-          <PlayerPanel store={store} actions={actions} />
-          <FeedPanel store={store} />
-        </div>
+        {view === 'new' ? (
+          <div class="body">
+            <PlayerPanel store={store} actions={actions} />
+            <FeedPanel store={store} />
+          </div>
+        ) : null}
       </div>
       <Toast store={store} />
     </div>

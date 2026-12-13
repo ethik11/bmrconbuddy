@@ -134,6 +134,7 @@ export function rosterFromBmState(
     const start = toIso(sess.start);
     if (start) {
       sessionStart.set(bmId, start);
+      p.joinedAt = start;
       const t = Date.parse(start);
       p.playTimeSec = Number.isFinite(t) ? Math.max(0, Math.round((now - t) / 1000)) : 0;
     }

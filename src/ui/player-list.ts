@@ -1,5 +1,5 @@
 import { playerAttention, playerSearchText, type UiPlayer } from './model';
-import type { GroupBy, PlayerView } from './store';
+import type { GroupBy, PlayerView, TeamFilter } from './store';
 
 /** Pure list shaping for the player panel (filter → sort → group). */
 
@@ -7,6 +7,8 @@ export interface PlayerGroup {
   key: string;
   label: string;
   team: 1 | 2 | null;
+  /** The greyed-out "Disconnected" group (players who left recently). */
+  disconnected?: boolean;
   /** Squad sub-groups when grouping by squad; otherwise one unnamed bucket. */
   squads: { key: string; label: string | null; players: UiPlayer[] }[];
   count: number;
@@ -47,20 +49,111 @@ export function matchesQuery(haystack: string, query: string): boolean {
   return haystack.indexOf(q.toLowerCase()) !== -1;
 }
 
-export function filterPlayers(players: UiPlayer[], view: PlayerView, query: string): UiPlayer[] {
+export interface TeamSquadFilter {
+  team: TeamFilter;
+  /** null = every squad; 0 = players in no squad. */
+  squad: number | null;
+}
+
+const NO_FILTER: TeamSquadFilter = { team: 0, squad: null };
+
+/**
+ * Players matching the view, team / squad filter and search. Disconnected
+ * players only appear under the "Disconnected" view (they have no team, so the
+ * team / squad filter does not apply there).
+ */
+export function filterPlayers(
+  players: UiPlayer[],
+  view: PlayerView,
+  query: string,
+  where: TeamSquadFilter = NO_FILTER,
+): UiPlayer[] {
   return players.filter((p) => {
+    if (view === 'disconnected') {
+      if (!p.leftAt) return false;
+      return matchesQuery(playerSearchText(p), query);
+    }
+    if (p.leftAt) return false;
+    if (where.team && p.team !== where.team) return false;
+    if (where.squad != null && (p.squad ?? 0) !== where.squad) return false;
     if (view === 'attention' && !playerAttention(p)) return false;
     if (view === 'admins' && !p.isAdmin) return false;
     return matchesQuery(playerSearchText(p), query);
   });
 }
 
-function teamLabel(team: 1 | 2 | null): string {
-  return team ? 'Team ' + team : 'No team';
+function teamLabel(team: 1 | 2 | null, players: UiPlayer[]): string {
+  if (!team) return 'No Team';
+  const faction = teamFaction(players);
+  return 'Team ' + team + (faction ? ' · ' + faction : '');
+}
+
+/** Counts for the view buttons; only Disconnected counts players who left. */
+export function viewCounts(players: UiPlayer[]): Record<PlayerView, number> {
+  const connected = players.filter((p) => !p.leftAt);
+  return {
+    all: connected.length,
+    attention: connected.filter((p) => playerAttention(p)).length,
+    admins: connected.filter((p) => p.isAdmin).length,
+    disconnected: players.length - connected.length,
+  };
+}
+
+/** Squads present (optionally on one team), with sizes, for the squad filter. */
+export function squadOptions(
+  players: UiPlayer[],
+  team: TeamFilter,
+): { squad: number; count: number }[] {
+  const counts = new Map<number, number>();
+  for (const p of players) {
+    if (p.leftAt || (team && p.team !== team)) continue;
+    const s = p.squad ?? 0;
+    counts.set(s, (counts.get(s) ?? 0) + 1);
+  }
+  return [...counts.entries()]
+    .sort(([a], [b]) => (a === 0 ? 1 : b === 0 ? -1 : a - b))
+    .map(([squad, count]) => ({ squad, count }));
+}
+
+/** The faction most of a team's kits belong to (`USA_Rifleman_01` → USA). */
+function teamFaction(players: UiPlayer[]): string | null {
+  const counts = new Map<string, number>();
+  for (const p of players) {
+    const m = p.role ? /^([A-Z]{2,5})_/.exec(p.role) : null;
+    if (m) counts.set(m[1], (counts.get(m[1]) ?? 0) + 1);
+  }
+  let best: string | null = null;
+  let n = 0;
+  for (const [f, c] of counts) {
+    if (c > n) {
+      best = f;
+      n = c;
+    }
+  }
+  return best;
+}
+
+function disconnectedGroup(players: UiPlayer[]): PlayerGroup[] {
+  if (!players.length) return [];
+  // Most recently left first.
+  const list = players
+    .slice()
+    .sort((a, b) => (a.leftAt! < b.leftAt! ? 1 : a.leftAt! > b.leftAt! ? -1 : byName(a, b)));
+  return [
+    {
+      key: 'left',
+      label: 'Disconnected',
+      team: null,
+      disconnected: true,
+      squads: [{ key: 'left', label: null, players: list }],
+      count: list.length,
+    },
+  ];
 }
 
 export function groupPlayers(players: UiPlayer[], groupBy: GroupBy): PlayerGroup[] {
-  const sorted = players.slice().sort(comparePlayers);
+  const left = disconnectedGroup(players.filter((p) => p.leftAt));
+  const sorted = players.filter((p) => !p.leftAt).sort(comparePlayers);
   if (groupBy === 'none') {
     return [
       {
@@ -70,6 +163,7 @@ export function groupPlayers(players: UiPlayer[], groupBy: GroupBy): PlayerGroup
         squads: [{ key: 'all', label: null, players: sorted }],
         count: sorted.length,
       },
+      ...left,
     ];
   }
 
@@ -100,7 +194,7 @@ export function groupPlayers(players: UiPlayer[], groupBy: GroupBy): PlayerGroup
         .sort((a, b) => (a === 0 ? 1 : b === 0 ? -1 : a - b))
         .map((s) => ({
           key: k + ':' + s,
-          label: s === 0 ? 'Unassigned' : 'Squad ' + s,
+          label: s === 0 ? 'No Squad' : 'Squad ' + s,
           // Squad leader first inside a squad.
           players: bySquad
             .get(s)!
@@ -110,7 +204,7 @@ export function groupPlayers(players: UiPlayer[], groupBy: GroupBy): PlayerGroup
     } else {
       squads = [{ key: k, label: null, players: list }];
     }
-    groups.push({ key: k, label: teamLabel(team), team, squads, count: list.length });
+    groups.push({ key: k, label: teamLabel(team, list), team, squads, count: list.length });
   }
-  return groups;
+  return groups.concat(left);
 }

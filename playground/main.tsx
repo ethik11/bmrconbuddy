@@ -1,5 +1,6 @@
 import { classifyActivityPage } from '../src/data/activity';
 import type { UiActions } from '../src/ui/actions';
+import { stampFeedEvent } from '../src/ui/model';
 import { mountDashboard } from '../src/ui/mount';
 import { UiStore } from '../src/ui/store';
 import { sampleActivity, samplePlayers } from './fixtures';
@@ -23,9 +24,17 @@ const store = new UiStore({
 const start = Date.now() - 10 * 60_000;
 const backlog = [];
 for (let t = 0; t < 120; t++) backlog.push(...sampleActivity(players, new Date(start + t * 5_000)));
-store.addFeed(classifyActivityPage(backlog));
+store.addFeed(classifyActivityPage(backlog).map((e) => stampFeedEvent(e, players)));
 setTimeout(() => store.set({ connection: 'live' }), 600);
-setInterval(() => store.addFeed(classifyActivityPage(sampleActivity(players, new Date()))), 2_500);
+setInterval(
+  () =>
+    store.addFeed(
+      classifyActivityPage(sampleActivity(players, new Date())).map((e) =>
+        stampFeedEvent(e, players),
+      ),
+    ),
+  2_500,
+);
 
 const actions: UiActions = {
   copy(text, label) {
@@ -35,11 +44,14 @@ const actions: UiActions = {
   profileUrl: (bmId) => '#profile-' + bmId,
   cblUrl: (id) => 'https://communitybanlist.com/search/' + id,
   steamUrl: (id) => 'https://steamcommunity.com/profiles/' + id,
-  openCommands(p) {
-    store.showToast('Would open Battlemetrics commands for ' + p.name + ' (no action taken)');
+  banSearchUrl: (id) => 'https://bansearch.com/?steamid=' + id,
+  setView(view) {
+    store.set({ view });
+    document.getElementById('host')!.classList.toggle('bar-only', view === 'classic');
   },
-  toggleClassic() {
-    store.showToast('Would switch to the classic Battlemetrics view');
+  openActions(bmId) {
+    // Stand-in for Battlemetrics' player page in the warn / kick / ban popup.
+    window.open('/player-frame.html#' + bmId, 'bss-actions', 'popup,width=900,height=600');
   },
   openSettings() {
     store.showToast('Settings screen comes next');

@@ -29,7 +29,7 @@ export const DASHBOARD_VIEW_ATTR = 'data-bss-view'; // on <html>: "new" | "class
 export const DASHBOARD_HOST_ATTR = 'data-bss-dashboard-host'; // shadow host of the new UI
 export const DASHBOARD_HIDE_ATTR = 'data-bss-hide'; // Battlemetrics block hidden by the new UI
 export const DASHBOARD_FIT_ATTR = 'data-bss-fit'; // BM wrapper whose fixed height is released
-export const DASHBOARD_SWITCH_ATTR = 'data-bss-view-switch'; // "back to new view" button
+export const ACTION_WINDOW_ATTR = 'data-bss-action-window'; // on <html> of the warn / kick / ban popup
 
 // --- CSS class names --------------------------------------------------------
 export const ADMIN_TAG_NAME_CLASS = 'bss-toolkit-admin-tag-name';

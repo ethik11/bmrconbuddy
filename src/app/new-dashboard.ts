@@ -2,7 +2,6 @@ import {
   DASHBOARD_FIT_ATTR,
   DASHBOARD_HIDE_ATTR,
   DASHBOARD_HOST_ATTR,
-  DASHBOARD_SWITCH_ATTR,
   DASHBOARD_VIEW_ATTR,
   cblSearchUrl,
 } from '../constants';
@@ -23,9 +22,10 @@ import { lookupServerIdentity } from '../server-config';
 import { SettingsPanel } from '../settings/panel';
 import type { CblPayload } from '../types';
 import type { UiActions } from '../ui/actions';
+import { openActionWindow } from './action-window';
 import type { CblState } from '../ui/model';
 import { mountDashboard } from '../ui/mount';
-import { UiStore } from '../ui/store';
+import { UiStore, type DashboardView } from '../ui/store';
 
 /**
  * Puts the replacement UI on the server dashboard (`/rcon/servers/:id`).
@@ -45,20 +45,16 @@ const STALE_MS = 90_000;
 /** Coalesce Battlemetrics store changes (it updates on every feed line). */
 const STORE_SYNC_MS = 300;
 
-type View = 'new' | 'classic';
+type View = DashboardView;
+
+/** Space kept under Battlemetrics' command form so it is never pushed off-screen. */
+const FORM_GAP_PX = 12;
+const MIN_HEIGHT_PX = 360;
 
 const CSS = `
 html[${DASHBOARD_VIEW_ATTR}="new"] [${DASHBOARD_HIDE_ATTR}] { display: none !important; }
 html[${DASHBOARD_VIEW_ATTR}="new"] [${DASHBOARD_FIT_ATTR}] { height: auto !important; min-height: 0 !important; flex: none !important; }
-html[${DASHBOARD_VIEW_ATTR}="classic"] [${DASHBOARD_HOST_ATTR}] { display: none !important; }
-[${DASHBOARD_HOST_ATTR}] { display: block; margin: 4px 0 8px; min-height: 420px; }
-[${DASHBOARD_SWITCH_ATTR}] {
-  position: fixed; right: 16px; bottom: 16px; z-index: 2147483640; display: none;
-  padding: 8px 12px; border-radius: 6px; border: 1px solid #2dd4bf; background: #0f2a27;
-  color: #99f6e4; font: 600 13px system-ui, sans-serif; cursor: pointer;
-  box-shadow: 0 4px 14px rgba(0,0,0,.5);
-}
-html[${DASHBOARD_VIEW_ATTR}="classic"] [${DASHBOARD_SWITCH_ATTR}] { display: block; }
+[${DASHBOARD_HOST_ATTR}] { display: block; margin: 4px 0 8px; }
 `;
 
 /** Battlemetrics CBL payload → the UI's CBL state. */
@@ -90,7 +86,20 @@ function findAnchors(): Anchors | null {
   if (!h1 || !body) return null;
   // Sanity check: the body must hold the feed (timestamps) or the player list.
   if (!body.querySelector('time, div[data-session], .ReactVirtualized__List')) return null;
-  return { h1, body, form: body.querySelector<HTMLElement>('form') };
+  return { h1, body, form: findCommandForm(body) };
+}
+
+/**
+ * The RCON console form (message box + Send). The player drawer has several
+ * filter forms too (Filter, Name, Team, Squad…), which come first in the DOM, so
+ * prefer a form with a submit button and fall back to the last form.
+ */
+function findCommandForm(body: HTMLElement): HTMLElement | null {
+  const forms = Array.from(body.querySelectorAll<HTMLElement>('form'));
+  const withSubmit = forms.filter((f) =>
+    f.querySelector('button[type="submit"], input[type="submit"]'),
+  );
+  return withSubmit[withSubmit.length - 1] ?? forms[forms.length - 1] ?? null;
 }
 
 /** Hide everything in `body` except the command form; release fixed heights on its path. */
@@ -118,7 +127,6 @@ export class NewDashboard {
   private store: UiStore | null = null;
   private live: LiveAdapter | null = null;
   private host: HTMLElement | null = null;
-  private switchBtn: HTMLButtonElement | null = null;
   private styleEl: HTMLStyleElement | null = null;
   private unmount: (() => void) | null = null;
   private unsubscribers: (() => void)[] = [];
@@ -143,7 +151,11 @@ export class NewDashboard {
     this.serverId = serverId;
 
     const id = lookupServerIdentity(serverId);
-    const store = new UiStore({ serverLabel: id.label, serverAccent: id.accent });
+    const store = new UiStore({
+      serverLabel: id.label,
+      serverAccent: id.accent,
+      view: this.view(),
+    });
     this.store = store;
     this.live = createLiveAdapter(store, serverId);
 
@@ -182,8 +194,6 @@ export class NewDashboard {
     this.unmount = null;
     this.host?.remove();
     this.host = null;
-    this.switchBtn?.remove();
-    this.switchBtn = null;
     unmarkAll();
     document.documentElement.removeAttribute(DASHBOARD_VIEW_ATTR);
     this.store = null;
@@ -200,7 +210,8 @@ export class NewDashboard {
   private setView(v: View): void {
     storageSet(VIEW_KEY, v);
     document.documentElement.setAttribute(DASHBOARD_VIEW_ATTR, v);
-    if (v === 'new') this.fit();
+    if (this.store && this.store.get().view !== v) this.store.set({ view: v });
+    this.fit();
   }
 
   private ensureStyle(): void {
@@ -240,7 +251,6 @@ export class NewDashboard {
       this.mountHost(a);
     }
     markBattlemetricsBlocks(a);
-    this.ensureSwitch();
     this.fit();
   }
 
@@ -253,17 +263,6 @@ export class NewDashboard {
     a.body.parentElement?.insertBefore(host, a.body);
     this.host = host;
     this.unmount = mountDashboard(host, this.store, this.actions());
-  }
-
-  private ensureSwitch(): void {
-    if (this.switchBtn && this.switchBtn.isConnected) return;
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.setAttribute(DASHBOARD_SWITCH_ATTR, '');
-    b.textContent = 'Back to RCON Buddy view';
-    b.addEventListener('click', () => this.setView('new'));
-    document.body.appendChild(b);
-    this.switchBtn = b;
   }
 
   /**
@@ -307,13 +306,28 @@ export class NewDashboard {
     if (roster) this.live.applyRoster(roster);
   }
 
-  /** Size our UI to fill the window down to Battlemetrics' command form. */
+  /**
+   * New view: fill the window from our top edge down to Battlemetrics' command
+   * form, leaving the form fully visible. Classic view: just our top bar.
+   */
   private fit(): void {
     const host = this.host;
     if (!host || !host.isConnected) return;
-    const top = host.getBoundingClientRect().top;
-    const formBlock = findAnchors()?.form?.getBoundingClientRect().height ?? 0;
-    const h = Math.max(420, Math.floor(window.innerHeight - top - formBlock - 20));
+    if (this.store?.get().view !== 'new') {
+      if (host.style.height) host.style.height = '';
+      return;
+    }
+    const topInDoc = host.getBoundingClientRect().top + window.scrollY;
+    const form = findAnchors()?.form;
+    const formBlock = form ? form.getBoundingClientRect().height + FORM_GAP_PX : FORM_GAP_PX;
+    let h = Math.floor(window.innerHeight - topInDoc - formBlock - FORM_GAP_PX);
+    // Correct for anything between us and the form (margins, padding) we didn't model.
+    if (form) {
+      const overflow = form.getBoundingClientRect().bottom + window.scrollY - window.innerHeight;
+      const current = parseFloat(host.style.height) || 0;
+      if (current && overflow > -FORM_GAP_PX) h = Math.min(h, current - overflow - FORM_GAP_PX);
+    }
+    h = Math.max(MIN_HEIGHT_PX, h);
     if (host.style.height !== h + 'px') host.style.height = h + 'px';
   }
 
@@ -345,11 +359,11 @@ export class NewDashboard {
       cblUrl: (steamId64) => cblSearchUrl(steamId64),
       steamUrl: (steamId64) =>
         'https://steamcommunity.com/profiles/' + encodeURIComponent(steamId64),
-      openCommands: (p) => {
-        window.open('/rcon/players/' + encodeURIComponent(p.bmId), '_blank', 'noopener');
-      },
-      toggleClassic: () => this.setView('classic'),
-      openSettings: () => SettingsPanel.open(),
+      banSearchUrl: (steamId64) =>
+        'https://bansearch.com/?steamid=' + encodeURIComponent(steamId64),
+      setView: (v) => this.setView(v),
+      openSettings: () => SettingsPanel.toggle(),
+      openActions: (bmId) => openActionWindow('/rcon/players/' + encodeURIComponent(bmId)),
     };
   }
 }

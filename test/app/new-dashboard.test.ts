@@ -4,7 +4,6 @@ import {
   DASHBOARD_FIT_ATTR,
   DASHBOARD_HIDE_ATTR,
   DASHBOARD_HOST_ATTR,
-  DASHBOARD_SWITCH_ATTR,
   DASHBOARD_VIEW_ATTR,
 } from '../../src/constants';
 
@@ -17,10 +16,10 @@ function buildLayout(): void {
         <div class="content">
           <h1>Test Server</h1>
           <div class="body">
-            <div class="drawer"><div class="ReactVirtualized__List"><div data-session="1">row</div></div><div class="tab"></div></div>
+            <div class="drawer"><form class="drawer-filter"><input type="text" placeholder="Filter" /><button type="button"></button></form><div class="ReactVirtualized__List"><div data-session="1">row</div></div><div class="tab"></div></div>
             <div class="feed-area">
               <div class="feed"><time datetime="2026-12-13T19:00:00Z">7:00</time></div>
-              <form><input type="text" /></form>
+              <form class="console"><input type="text" /><button type="submit">Send</button></form>
             </div>
           </div>
         </div>
@@ -123,7 +122,13 @@ describe('NewDashboard', () => {
     expect(hidden('.drawer')).toBe(true);
     expect(hidden('.feed')).toBe(true);
     expect(hidden('.feed-area')).toBe(false);
-    expect(document.querySelector('form')!.hasAttribute(DASHBOARD_HIDE_ATTR)).toBe(false);
+    // The console stays usable; the drawer's filter form (first in the DOM) is hidden.
+    const consoleForm = document.querySelector('form.console')!;
+    expect(consoleForm.hasAttribute(DASHBOARD_HIDE_ATTR)).toBe(false);
+    expect(consoleForm.closest('[' + DASHBOARD_HIDE_ATTR + ']')).toBeNull();
+    expect(
+      document.querySelector('form.drawer-filter')!.closest('[' + DASHBOARD_HIDE_ATTR + ']'),
+    ).not.toBeNull();
     expect(document.querySelector('.body')!.hasAttribute(DASHBOARD_FIT_ATTR)).toBe(true);
     expect(
       document.querySelector('#server-commands')!.closest('[' + DASHBOARD_HIDE_ATTR + ']'),
@@ -172,7 +177,6 @@ describe('NewDashboard', () => {
     expect(document.querySelector('[' + DASHBOARD_HOST_ATTR + ']')).toBeNull();
     expect(document.querySelector('[' + DASHBOARD_HIDE_ATTR + ']')).toBeNull();
     expect(document.querySelector('[' + DASHBOARD_FIT_ATTR + ']')).toBeNull();
-    expect(document.querySelector('[' + DASHBOARD_SWITCH_ATTR + ']')).toBeNull();
     expect(document.documentElement.hasAttribute(DASHBOARD_VIEW_ATTR)).toBe(false);
   });
 
@@ -183,10 +187,24 @@ describe('NewDashboard', () => {
     expect(document.querySelector('[' + DASHBOARD_HIDE_ATTR + ']')).toBeNull();
   });
 
-  it('the switch button returns from classic view', () => {
+  it('the top-bar toggle switches views and stays in place', async () => {
     dash.start('40375266');
-    document.documentElement.setAttribute(DASHBOARD_VIEW_ATTR, 'classic');
-    (document.querySelector('[' + DASHBOARD_SWITCH_ATTR + ']') as HTMLButtonElement).click();
+    const host = document.querySelector('[' + DASHBOARD_HOST_ATTR + ']') as HTMLElement;
+    const toggle = (): HTMLButtonElement =>
+      host.shadowRoot!.querySelector('.view-toggle') as HTMLButtonElement;
+    const flush = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
+
+    toggle().click();
+    await flush();
+    expect(document.documentElement.getAttribute(DASHBOARD_VIEW_ATTR)).toBe('classic');
+    // Our host (with its top bar) stays; Battlemetrics' blocks show again via CSS.
+    expect(host.isConnected).toBe(true);
+    expect(host.shadowRoot!.querySelector('.body')).toBeNull();
+    expect(toggle().textContent).toContain('RCON Buddy view');
+
+    toggle().click();
+    await flush();
     expect(document.documentElement.getAttribute(DASHBOARD_VIEW_ATTR)).toBe('new');
+    expect(host.shadowRoot!.querySelector('.body')).not.toBeNull();
   });
 });

@@ -118,11 +118,19 @@ export function samplePlayers(): UiPlayer[] {
       name: i === 4 ? '[NL] ' + name : name,
       steamId64: steam(i),
       eosId: eos(i + 1),
-      team,
-      squad,
-      squadLeader: squad != null && i % 5 === 3,
-      role: ROLES[i % ROLES.length],
+      team: i === 45 || i === 47 ? null : team,
+      squad: i === 45 || i === 47 ? null : squad,
+      squadLeader: squad != null && i % 5 === 3 && i !== 45 && i !== 47,
+      role: (team === 1 ? 'USA' : 'RGF') + ROLES[i % ROLES.length].replace(/^[A-Z]+/, ''),
       playTimeSec: 60 * ((i * 37) % 190),
+      // A few just joined (NEW chip) and a few recently left (Disconnected group).
+      joinedAt: new Date(
+        Date.now() - (i % 11 === 3 ? 20_000 : 60_000 * ((i * 37) % 190)),
+      ).toISOString(),
+      leftAt:
+        i === 45 || i === 47
+          ? new Date(Date.now() - (i === 45 ? 3 : 12) * 60_000).toISOString()
+          : null,
       firstTime: i % 8 === 5,
       flags,
       isAdmin,
@@ -174,7 +182,7 @@ export function sampleActivity(players: UiPlayer[], at: Date): BmActivityMessage
               'nice shot',
               'who has the FOB?',
             ][seq % 5],
-            channel: ['ChatAll', 'ChatTeam', 'ChatSquad'][seq % 3],
+            channel: ['ChatAll', 'ChatTeam', 'ChatSquad', 'ChatAdmin'][seq % 4],
           },
         },
         p.bmId,

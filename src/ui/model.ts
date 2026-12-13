@@ -36,6 +36,10 @@ export interface UiPlayer {
   role: string | null;
   /** Seconds connected this session. */
   playTimeSec: number;
+  /** When this session started (ISO); drives the 60 s "NEW" chip. */
+  joinedAt: string | null;
+  /** Set when the player disconnected; they stay greyed out for a while. */
+  leftAt: string | null;
   firstTime: boolean;
   flags: PlayerFlag[];
   isAdmin: boolean;
@@ -53,6 +57,31 @@ export type ChatChannel = 'all' | 'team' | 'squad' | 'admin';
 export interface FeedPlayerRef {
   bmId: string | null;
   name: string;
+  /** Team at the time of the event (stamped from the roster), for name colour. */
+  team?: TeamId | null;
+  /** Was an admin at the time of the event. */
+  isAdmin?: boolean;
+}
+
+/**
+ * Copy team / admin from the roster onto a feed event's player refs, so names
+ * keep the colour they had when the line arrived.
+ */
+export function stampFeedEvent(ev: UiFeedEvent, players: UiPlayer[]): UiFeedEvent {
+  if (!ev.player && !ev.target) return ev;
+  const look = (ref: FeedPlayerRef | null): FeedPlayerRef | null => {
+    if (!ref) return ref;
+    const p =
+      (ref.bmId && players.find((x) => x.bmId === ref.bmId)) ||
+      (ref.name ? players.find((x) => x.name.trim() === ref.name.trim()) : undefined);
+    return p ? { ...ref, team: p.team, isAdmin: p.isAdmin } : ref;
+  };
+  return { ...ev, player: look(ev.player), target: look(ev.target) };
+}
+
+/** Admin chat channel, or chat from a player who is an admin. */
+export function isAdminMessage(ev: UiFeedEvent): boolean {
+  return ev.category === 'chat' && (ev.channel === 'admin' || !!ev.player?.isAdmin);
 }
 
 export interface UiFeedEvent {
@@ -119,7 +148,14 @@ export function playerAttention(p: UiPlayer): Attention | null {
 
 /** Lowercased haystack for the player search box. */
 export function playerSearchText(p: UiPlayer): string {
-  return [p.name, p.steamId64, p.eosId, p.role, p.flags.map((f) => f.name).join(' ')]
+  return [
+    p.name,
+    p.steamId64,
+    p.eosId,
+    p.role,
+    formatRole(p.role),
+    p.flags.map((f) => f.name + ' ' + displayFlagName(f.name)).join(' '),
+  ]
     .filter(Boolean)
     .join(' ')
     .toLowerCase();
@@ -131,4 +167,89 @@ export function formatPlayTime(sec: number): string {
   const h = Math.floor(s / 3600);
   const m = Math.floor((s % 3600) / 60);
   return h + ':' + String(m).padStart(2, '0');
+}
+
+/** How long a disconnected player stays in the list (greyed out). */
+export const DISCONNECTED_KEEP_MS = 30 * 60_000;
+/** How long the pulsing "NEW" chip shows after someone joins. */
+const NEW_PLAYER_MS = 60_000;
+
+export function isNewPlayer(p: UiPlayer, now: number): boolean {
+  if (p.leftAt || !p.joinedAt) return false;
+  const t = Date.parse(p.joinedAt);
+  return Number.isFinite(t) && now - t >= -5_000 && now - t < NEW_PLAYER_MS;
+}
+
+/** Short display names for long flag names. */
+const FLAG_ALIASES: Record<string, string> = {
+  'nl community': 'NL',
+};
+
+export function displayFlagName(name: string): string {
+  return FLAG_ALIASES[name.trim().toLowerCase()] ?? name;
+}
+
+/** Squad kit id fragments → readable words. */
+const ROLE_WORDS: Record<string, string> = {
+  sl: 'Squad Leader',
+  slcrewman: 'Crew Leader',
+  slpilot: 'Pilot Leader',
+  ftl: 'Fireteam Leader',
+  tl: 'Team Leader',
+  lat: 'Light AT',
+  hat: 'Heavy AT',
+  at: 'AT',
+  ar: 'Automatic Rifleman',
+  mg: 'Machine Gunner',
+  hmg: 'Heavy MG',
+  gl: 'Grenadier',
+  dmr: 'Marksman',
+};
+
+/**
+ * `PLA_SL_06` → `PLA · Squad Leader`, `USA_Rifleman_01` → `USA · Rifleman`.
+ * Trailing variant numbers are dropped, known abbreviations expanded, CamelCase
+ * split; anything unknown just loses its underscores.
+ */
+export function formatRole(role: string | null): string | null {
+  if (!role) return null;
+  const parts = role.split(/[_\s]+/).filter(Boolean);
+  while (parts.length > 1 && /^\d+$/.test(parts[parts.length - 1])) parts.pop();
+  if (!parts.length) return role;
+  let faction: string | null = null;
+  if (parts.length > 1 && /^[A-Z]{2,5}$/.test(parts[0])) faction = parts.shift()!;
+  const words = parts.map(
+    (w) => ROLE_WORDS[w.toLowerCase()] ?? w.replace(/([a-z])([A-Z])/g, '$1 $2'),
+  );
+  const kit = words.join(' ');
+  return faction ? faction + ' · ' + kit : kit;
+}
+
+/**
+ * CBL chip colours on the same green → red scale as the original chips
+ * (`cbl/chip.ts`): severity 0 is green, 1 is red.
+ */
+export function cblChipColors(severity: number): { background: string; color: string } {
+  const sev = Math.max(0, Math.min(1, severity));
+  const hue = Math.round(118 * (1 - sev));
+  const sat = 60 + Math.round(22 * sev);
+  const lig = 47 - Math.round(12 * sev);
+  const hue2 = Math.max(0, hue - 14);
+  return {
+    background:
+      'linear-gradient(135deg, hsl(' +
+      hue +
+      ',' +
+      sat +
+      '%,' +
+      (lig + 8) +
+      '%), hsl(' +
+      hue2 +
+      ',' +
+      sat +
+      '%,' +
+      lig +
+      '%))',
+    color: sev > 0.5 ? '#f8fafc' : '#0f172a',
+  };
 }

@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'preact/hooks';
-import type { FeedCategory, UiFeedEvent, UiPlayer } from './model';
+import { useLayoutEffect, useState } from 'preact/hooks';
+import type { ChatChannel, FeedCategory, UiFeedEvent, UiPlayer } from './model';
 
 /**
  * Tiny observable store for the dashboard UI. Data adapters push players and feed
@@ -7,19 +7,28 @@ import type { FeedCategory, UiFeedEvent, UiPlayer } from './model';
  * purpose — the userscript should stay small.
  */
 
-export type PlayerView = 'all' | 'attention' | 'admins';
+export type PlayerView = 'all' | 'attention' | 'admins' | 'disconnected';
+/** Team filter: 0 = both teams. */
+export type TeamFilter = 0 | 1 | 2;
 export type GroupBy = 'team' | 'squad' | 'none';
+/** Our dashboard, or Battlemetrics' own (our top bar stays in both). */
+export type DashboardView = 'new' | 'classic';
 type ConnectionState = 'connecting' | 'live' | 'stale';
 
 export interface UiPrefs {
   playerView: PlayerView;
   groupBy: GroupBy;
+  teamFilter: TeamFilter;
+  /** Squad number to show; 0 = players in no squad; null = every squad. */
+  squadFilter: number | null;
   playerQuery: string;
   feedQuery: string;
   /** Categories shown in the feed. */
   feedShown: Record<FeedCategory, boolean>;
   /** Show trigger/bot lines dimmed instead of normal. */
   dimTrigger: boolean;
+  /** Chat channels shown when Chat is on. */
+  chatChannels: Record<ChatChannel, boolean>;
 }
 
 export interface UiState {
@@ -34,6 +43,7 @@ export interface UiState {
   prefs: UiPrefs;
   /** bmId of a player the user jumped to (scroll + highlight). */
   focusedPlayer: string | null;
+  view: DashboardView;
   toast: string | null;
 }
 
@@ -42,6 +52,8 @@ const FEED_LIMIT = 600;
 const DEFAULT_PREFS: UiPrefs = {
   playerView: 'all',
   groupBy: 'team',
+  teamFilter: 0,
+  squadFilter: null,
   playerQuery: '',
   feedQuery: '',
   feedShown: {
@@ -54,6 +66,7 @@ const DEFAULT_PREFS: UiPrefs = {
     system: false,
   },
   dimTrigger: true,
+  chatChannels: { all: true, team: true, squad: true, admin: true },
 };
 
 type Listener = () => void;
@@ -75,6 +88,7 @@ export class UiStore {
       feed: [],
       prefs: DEFAULT_PREFS,
       focusedPlayer: null,
+      view: 'new',
       toast: null,
       ...initial,
     };
@@ -130,7 +144,9 @@ export class UiStore {
 /** Subscribe a component to a slice of the store. */
 export function useStore<T>(store: UiStore, select: (s: UiState) => T): T {
   const [value, setValue] = useState(() => select(store.get()));
-  useEffect(() => {
+  // Layout effect: subscribe right after render (a passive effect waits for a
+  // paint, and a click in between would be missed until the next update).
+  useLayoutEffect(() => {
     const update = (): void => setValue(() => select(store.get()));
     update();
     return store.subscribe(update);

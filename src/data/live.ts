@@ -1,5 +1,11 @@
 import { isAdminBadgeTitle } from '../players/admin-tag';
-import type { PlayerFlag, UiPlayer } from '../ui/model';
+import {
+  DISCONNECTED_KEEP_MS,
+  stampFeedEvent,
+  type PlayerFlag,
+  type UiFeedEvent,
+  type UiPlayer,
+} from '../ui/model';
 import type { UiStore } from '../ui/store';
 import { classifyActivity, classifyActivityPage, type BmActivityMessage } from './activity';
 import type { TapEvent } from './tap';
@@ -68,6 +74,8 @@ export function blankPlayer(bmId: string, name: string): UiPlayer {
     squadLeader: false,
     role: null,
     playTimeSec: 0,
+    joinedAt: null,
+    leftAt: null,
     firstTime: false,
     flags: [],
     isAdmin: false,
@@ -266,24 +274,50 @@ export function createLiveAdapter(
     if (onMatch) onMatch(m);
   };
 
-  const commit = (players: UiPlayer[]): void => {
-    store.upsertPlayers(players, true);
-    store.set({ playerCount: players.length });
+  /**
+   * Set the connected roster. Anyone previously connected who is missing from
+   * `connected` is kept as disconnected (greyed out, no team/squad) until
+   * DISCONNECTED_KEEP_MS passes; anyone in `connected` is (re)connected.
+   */
+  const commit = (connected: UiPlayer[], now = Date.now()): void => {
+    const ids = new Set(connected.map((p) => p.bmId));
+    const nowIso = new Date(now).toISOString();
+    const next: UiPlayer[] = connected.map((p) => {
+      const start = sessionStart.get(p.bmId) ?? p.joinedAt;
+      return p.leftAt || p.joinedAt !== start ? { ...p, leftAt: null, joinedAt: start ?? null } : p;
+    });
+    for (const old of store.get().players) {
+      if (ids.has(old.bmId)) continue;
+      if (old.leftAt) {
+        if (now - Date.parse(old.leftAt) < DISCONNECTED_KEEP_MS) next.push(old);
+      } else {
+        next.push({ ...old, leftAt: nowIso, team: null, squad: null, squadLeader: false });
+      }
+    }
+    store.upsertPlayers(next, true);
+    store.set({ playerCount: connected.length });
   };
+
+  /** Connected players only (disconnected ones are carried along by `commit`). */
+  const connectedPlayers = (): UiPlayer[] => store.get().players.filter((p) => !p.leftAt);
+
+  const stamp = (ev: UiFeedEvent): UiFeedEvent => stampFeedEvent(ev, store.get().players);
 
   const onActivity = (m: BmActivityMessage): void => {
     if (!isForServer(m, serverId)) return;
     const ev = classifyActivity(m);
     if (!ev) return;
-    store.addFeed([ev]);
+    store.addFeed([stamp(ev)]);
     // Join/leave lines are a fallback for roster changes (SERVER_UPDATE is primary).
     if (ev.category === 'joinleave' && ev.player?.bmId) {
       const id = ev.player.bmId;
-      const players = store.get().players;
+      const players = connectedPlayers();
       const existing = players.find((p) => p.bmId === id);
       if (ev.joined && !existing) {
         sessionStart.set(id, ev.at);
-        commit(players.concat(blankPlayer(id, ev.player.name || 'Unknown')));
+        // A rejoining player keeps what we knew (CBL result, ids) from before.
+        const known = store.get().players.find((p) => p.bmId === id);
+        commit(players.concat(known ?? blankPlayer(id, ev.player.name || 'Unknown')));
       } else if (!ev.joined && existing) {
         sessionStart.delete(id);
         commit(players.filter((p) => p.bmId !== id));
@@ -296,7 +330,7 @@ export function createLiveAdapter(
     if (String(p.id ?? '') !== serverId) return;
     if (p.details) setMatch(matchFromDetails(p.details));
     if (!Array.isArray(p.players)) return;
-    const current = new Map(store.get().players.map((x) => [x.bmId, x]));
+    const current = new Map(connectedPlayers().map((x) => [x.bmId, x]));
     let dirty = false;
     for (const u of p.players as Record<string, unknown>[]) {
       const id = u && u.id != null ? String(u.id) : '';
@@ -309,7 +343,8 @@ export function createLiveAdapter(
       }
       let player = current.get(id);
       if (action === 'add') {
-        const base = player ?? blankPlayer(id, 'Unknown');
+        const base =
+          player ?? store.get().players.find((x) => x.bmId === id) ?? blankPlayer(id, 'Unknown');
         player = { ...base, name: str(u.name) || base.name, firstTime: u.firstTime === true };
         const at = str(u.timestamp);
         if (at) sessionStart.set(id, at);
@@ -362,7 +397,7 @@ export function createLiveAdapter(
       const path = pathOf(e.url);
       if (path === '/_api/activity' && Array.isArray(body.data)) {
         const msgs = (body.data as BmActivityMessage[]).filter((m) => isForServer(m, serverId));
-        store.addFeed(classifyActivityPage(msgs));
+        store.addFeed(classifyActivityPage(msgs).map(stamp));
       } else if (/\/_api\/player-flags\/?$/.test(path) && Array.isArray(body.data)) {
         for (const f of body.data as JsonApiResource[]) {
           const r = noFlags(f);
@@ -381,9 +416,13 @@ export function createLiveAdapter(
     },
 
     tick(now = Date.now()): void {
-      const players = store.get().players;
-      let dirty = false;
+      const all = store.get().players;
+      const players = all.filter(
+        (p) => !p.leftAt || now - Date.parse(p.leftAt) < DISCONNECTED_KEEP_MS,
+      );
+      let dirty = players.length !== all.length;
       const next = players.map((p) => {
+        if (p.leftAt) return p;
         const s = sessionStart.get(p.bmId);
         if (!s) return p;
         const sec = secondsSince(s, now);
