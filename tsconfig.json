@@ -19,7 +19,10 @@
     "resolveJsonModule": true,
     "forceConsistentCasingInFileNames": true,
 
-    "noEmit": true
+    "noEmit": true,
+
+    "jsx": "react-jsx",
+    "jsxImportSource": "preact"
   },
-  "include": ["src", "test"]
+  "include": ["src", "test", "playground"]
 }

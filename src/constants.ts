@@ -24,6 +24,12 @@ export const PROFILE_OVERVIEW_ACTIONS_ATTR = 'data-bss-profile-overview-actions'
 export const SERVER_IDENTITY_ATTR = 'data-bss-server-identity'; // NL #1 / NL #2 header pill
 export const SETTINGS_GEAR_ATTR = 'data-bss-settings-gear'; // corner settings FAB
 export const SETTINGS_PANEL_ATTR = 'data-bss-settings-panel'; // color settings popout
+export const DEBUG_REPORT_ATTR = 'data-bss-debug-report'; // data-shape report button (debug only)
+export const DASHBOARD_VIEW_ATTR = 'data-bss-view'; // on <html>: "new" | "classic"
+export const DASHBOARD_HOST_ATTR = 'data-bss-dashboard-host'; // shadow host of the new UI
+export const DASHBOARD_HIDE_ATTR = 'data-bss-hide'; // Battlemetrics block hidden by the new UI
+export const DASHBOARD_FIT_ATTR = 'data-bss-fit'; // BM wrapper whose fixed height is released
+export const DASHBOARD_SWITCH_ATTR = 'data-bss-view-switch'; // "back to new view" button
 
 // --- CSS class names --------------------------------------------------------
 export const ADMIN_TAG_NAME_CLASS = 'bss-toolkit-admin-tag-name';

@@ -1,0 +1,140 @@
+import { useEffect, useState } from 'preact/hooks';
+import type { FeedCategory, UiFeedEvent, UiPlayer } from './model';
+
+/**
+ * Tiny observable store for the dashboard UI. Data adapters push players and feed
+ * events in; components subscribe through `useStore`. No framework state library on
+ * purpose — the userscript should stay small.
+ */
+
+export type PlayerView = 'all' | 'attention' | 'admins';
+export type GroupBy = 'team' | 'squad' | 'none';
+type ConnectionState = 'connecting' | 'live' | 'stale';
+
+export interface UiPrefs {
+  playerView: PlayerView;
+  groupBy: GroupBy;
+  playerQuery: string;
+  feedQuery: string;
+  /** Categories shown in the feed. */
+  feedShown: Record<FeedCategory, boolean>;
+  /** Show trigger/bot lines dimmed instead of normal. */
+  dimTrigger: boolean;
+}
+
+export interface UiState {
+  serverName: string;
+  serverLabel: string | null;
+  serverAccent: string;
+  playerCount: number | null;
+  maxPlayers: number | null;
+  connection: ConnectionState;
+  players: UiPlayer[];
+  feed: UiFeedEvent[];
+  prefs: UiPrefs;
+  /** bmId of a player the user jumped to (scroll + highlight). */
+  focusedPlayer: string | null;
+  toast: string | null;
+}
+
+const FEED_LIMIT = 600;
+
+const DEFAULT_PREFS: UiPrefs = {
+  playerView: 'all',
+  groupBy: 'team',
+  playerQuery: '',
+  feedQuery: '',
+  feedShown: {
+    teamkill: true,
+    admin: true,
+    chat: true,
+    squad: true,
+    joinleave: true,
+    trigger: true,
+    system: false,
+  },
+  dimTrigger: true,
+};
+
+type Listener = () => void;
+
+export class UiStore {
+  private state: UiState;
+  private listeners = new Set<Listener>();
+  private toastTimer: ReturnType<typeof setTimeout> | null = null;
+
+  constructor(initial?: Partial<UiState>) {
+    this.state = {
+      serverName: '',
+      serverLabel: null,
+      serverAccent: '#64748b',
+      playerCount: null,
+      maxPlayers: null,
+      connection: 'connecting',
+      players: [],
+      feed: [],
+      prefs: DEFAULT_PREFS,
+      focusedPlayer: null,
+      toast: null,
+      ...initial,
+    };
+  }
+
+  get(): UiState {
+    return this.state;
+  }
+
+  subscribe(fn: Listener): () => void {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  }
+
+  set(patch: Partial<UiState>): void {
+    this.state = { ...this.state, ...patch };
+    this.listeners.forEach((fn) => fn());
+  }
+
+  setPrefs(patch: Partial<UiPrefs>): void {
+    this.set({ prefs: { ...this.state.prefs, ...patch } });
+  }
+
+  /** Append feed events (deduped by id, oldest first, capped at FEED_LIMIT). */
+  addFeed(events: UiFeedEvent[]): void {
+    if (!events.length) return;
+    const seen = new Set(this.state.feed.map((e) => e.id));
+    const fresh = events.filter((e) => !seen.has(e.id));
+    if (!fresh.length) return;
+    const feed = this.state.feed.concat(fresh);
+    feed.sort((x, y) => (x.at < y.at ? -1 : x.at > y.at ? 1 : 0));
+    this.set({ feed: feed.length > FEED_LIMIT ? feed.slice(feed.length - FEED_LIMIT) : feed });
+  }
+
+  /** Replace or merge players by bmId. */
+  upsertPlayers(players: UiPlayer[], replaceAll = false): void {
+    if (replaceAll) {
+      this.set({ players });
+      return;
+    }
+    const byId = new Map(this.state.players.map((p) => [p.bmId, p]));
+    for (const p of players) byId.set(p.bmId, { ...byId.get(p.bmId), ...p });
+    this.set({ players: [...byId.values()] });
+  }
+
+  showToast(text: string): void {
+    if (this.toastTimer) clearTimeout(this.toastTimer);
+    this.set({ toast: text });
+    this.toastTimer = setTimeout(() => this.set({ toast: null }), 1600);
+  }
+}
+
+/** Subscribe a component to a slice of the store. */
+export function useStore<T>(store: UiStore, select: (s: UiState) => T): T {
+  const [value, setValue] = useState(() => select(store.get()));
+  useEffect(() => {
+    const update = (): void => setValue(() => select(store.get()));
+    update();
+    return store.subscribe(update);
+    // `select` is expected to be stable per call site, so only the store is a dep.
+  }, [store]);
+  return value;
+}

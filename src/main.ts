@@ -1,5 +1,8 @@
 import { applyBattlemetricsRoute, installBattlemetricsRouteWatcher } from './app/routing';
+import { collectTapEvent, initTapDebug, mountDebugReportButton } from './data/collector';
+import { installNetworkTap } from './data/tap';
 import { CssInjector } from './dom/css';
+import { pageWindow } from './platform/page-window';
 import { PlayerProfileCblLink } from './profile/header-cbl';
 import { PlayerProfileOverviewUi } from './profile/overview-ui';
 import { ProfilePageRunner } from './profile/scheduler';
@@ -24,9 +27,15 @@ function initBattlemetricsToolkit(): void {
   SettingsPanel.mount();
   installBattlemetricsRouteWatcher();
   applyBattlemetricsRoute(); // initial page
+  mountDebugReportButton();
 }
 
-// Boot when DOM is ready (Tampermonkey @run-at defaults to document-idle).
+// The script runs at document-start so the passive network tap is in place before
+// Battlemetrics' bundle opens its requests / realtime socket. Everything that needs
+// the DOM still waits for DOMContentLoaded below.
+initTapDebug();
+installNetworkTap(pageWindow(), collectTapEvent);
+
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', initBattlemetricsToolkit);
 } else {

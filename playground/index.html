@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>RCON Buddy — UI playground</title>
+    <style>
+      /* Roughly Battlemetrics' dark page chrome, so the panel is judged in context. */
+      body {
+        margin: 0;
+        background: #0e0e0e;
+        color: #ddd;
+        font:
+          14px Helvetica,
+          Arial,
+          sans-serif;
+      }
+      .bm-bar {
+        height: 44px;
+        background: #1a1a1a;
+        border-bottom: 1px solid #2b2b2b;
+        display: flex;
+        align-items: center;
+        padding: 0 16px;
+        color: #888;
+      }
+      h1 {
+        font-weight: 400;
+        font-size: 28px;
+        margin: 14px 16px 10px;
+        color: #eee;
+      }
+      #host {
+        margin: 0 16px 16px;
+        --app-height: calc(100vh - 140px);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="bm-bar">(Battlemetrics page chrome placeholder)</div>
+    <h1>Sample Server #1 | Playground</h1>
+    <div id="host"></div>
+    <script type="module" src="./main.tsx"></script>
+  </body>
+</html>

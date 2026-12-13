@@ -1,0 +1,192 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { NewDashboard, cblStateFromPayload } from '../../src/app/new-dashboard';
+import {
+  DASHBOARD_FIT_ATTR,
+  DASHBOARD_HIDE_ATTR,
+  DASHBOARD_HOST_ATTR,
+  DASHBOARD_SWITCH_ATTR,
+  DASHBOARD_VIEW_ATTR,
+} from '../../src/constants';
+
+// Mirrors the dashboard structure observed in Dec 2026 (classes are not relied on).
+function buildLayout(): void {
+  document.body.innerHTML = `
+    <main id="RCONContainer">
+      <div id="RCONServerLayout">
+        <nav><ul><li id="server-commands">Server Commands</li></ul></nav>
+        <div class="content">
+          <h1>Test Server</h1>
+          <div class="body">
+            <div class="drawer"><div class="ReactVirtualized__List"><div data-session="1">row</div></div><div class="tab"></div></div>
+            <div class="feed-area">
+              <div class="feed"><time datetime="2026-12-13T19:00:00Z">7:00</time></div>
+              <form><input type="text" /></form>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>`;
+}
+
+function bmState(active: string[]) {
+  return {
+    sessions: {
+      byServerActive: { '40375266': active },
+      sessions: {
+        s1: {
+          player_id: 'p1',
+          name: 'Kettle',
+          start: Date.now() - 60_000,
+          stop: null,
+          firstTime: false,
+          identifierIds: [],
+          metadata: [],
+        },
+        s2: {
+          player_id: 'p2',
+          name: 'Mossy',
+          start: Date.now() - 60_000,
+          stop: null,
+          firstTime: false,
+          identifierIds: [],
+          metadata: [],
+        },
+      },
+    },
+    players: { identifiers: {}, flags: {} },
+    servers: { servers: {} },
+  };
+}
+
+/** Fake the React root container expando that react-dom puts on #root. */
+function attachReactRoot(store: unknown): void {
+  const root = document.createElement('div');
+  root.id = 'root';
+  (root as unknown as Record<string, unknown>)['__reactContainer$test'] = {
+    memoizedProps: null,
+    child: { memoizedProps: { children: null }, child: { memoizedProps: { store } } },
+  };
+  document.body.appendChild(root);
+}
+
+describe('cblStateFromPayload', () => {
+  it('maps errors, misses and ratings', () => {
+    expect(cblStateFromPayload(new Error('x'), null)).toEqual({ kind: 'error' });
+    expect(cblStateFromPayload(null, { kind: 'notFound' })).toEqual({ kind: 'none' });
+    expect(
+      cblStateFromPayload(null, {
+        kind: 'ok',
+        reputationPoints: null,
+        riskRating: null,
+        reputationRank: null,
+        displayName: null,
+      }),
+    ).toEqual({ kind: 'none' });
+    const ok = cblStateFromPayload(null, {
+      kind: 'ok',
+      reputationPoints: 14,
+      riskRating: null,
+      reputationRank: 3,
+      displayName: 'x',
+    });
+    expect(ok).toMatchObject({ kind: 'ok', reputationPoints: 14, severity: 0.5 });
+  });
+});
+
+describe('NewDashboard', () => {
+  let fetchMock: ReturnType<typeof vi.fn>;
+  let dash: NewDashboard;
+
+  beforeEach(() => {
+    buildLayout();
+    fetchMock = vi.fn(() => Promise.resolve({ ok: true } as Response));
+    vi.stubGlobal('fetch', fetchMock);
+    window.fetch = fetchMock as unknown as typeof fetch;
+    dash = new NewDashboard(() => null);
+  });
+
+  afterEach(() => {
+    dash.stop();
+    vi.unstubAllGlobals();
+    document.body.innerHTML = '';
+  });
+
+  it('mounts between the title and the body, hiding BM blocks but keeping the form', () => {
+    dash.start('40375266');
+    const host = document.querySelector('[' + DASHBOARD_HOST_ATTR + ']')!;
+    expect(host).not.toBeNull();
+    expect(host.previousElementSibling?.tagName).toBe('H1');
+    expect(host.nextElementSibling?.classList.contains('body')).toBe(true);
+    expect(host.shadowRoot).not.toBeNull();
+
+    const hidden = (sel: string) => document.querySelector(sel)!.hasAttribute(DASHBOARD_HIDE_ATTR);
+    expect(hidden('.drawer')).toBe(true);
+    expect(hidden('.feed')).toBe(true);
+    expect(hidden('.feed-area')).toBe(false);
+    expect(document.querySelector('form')!.hasAttribute(DASHBOARD_HIDE_ATTR)).toBe(false);
+    expect(document.querySelector('.body')!.hasAttribute(DASHBOARD_FIT_ATTR)).toBe(true);
+    expect(
+      document.querySelector('#server-commands')!.closest('[' + DASHBOARD_HIDE_ATTR + ']'),
+    ).toBeNull();
+    expect(document.documentElement.getAttribute(DASHBOARD_VIEW_ATTR)).toBe('new');
+  });
+
+  it("reads the roster from Battlemetrics' store and follows it, with no requests", async () => {
+    vi.useFakeTimers();
+    try {
+      let state = bmState(['s1']);
+      const listeners: (() => void)[] = [];
+      const store = {
+        getState: vi.fn(() => state),
+        subscribe: vi.fn((fn: () => void) => {
+          listeners.push(fn);
+          return () => listeners.splice(listeners.indexOf(fn), 1);
+        }),
+        dispatch: vi.fn(),
+      };
+      attachReactRoot(store);
+
+      dash.start('40375266');
+      const host = document.querySelector('[' + DASHBOARD_HOST_ATTR + ']')!;
+      expect(host.shadowRoot!.textContent).toContain('Kettle');
+      expect(host.shadowRoot!.textContent).not.toContain('Mossy');
+
+      state = bmState(['s1', 's2']);
+      listeners.forEach((fn) => fn());
+      await vi.advanceTimersByTimeAsync(400); // store-sync throttle, then Preact's re-render
+      await vi.runOnlyPendingTimersAsync();
+      expect(host.shadowRoot!.textContent).toContain('Mossy');
+
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(store.dispatch).not.toHaveBeenCalled();
+      dash.stop();
+      expect(listeners).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('stop() restores the page completely', () => {
+    dash.start('40375266');
+    dash.stop();
+    expect(document.querySelector('[' + DASHBOARD_HOST_ATTR + ']')).toBeNull();
+    expect(document.querySelector('[' + DASHBOARD_HIDE_ATTR + ']')).toBeNull();
+    expect(document.querySelector('[' + DASHBOARD_FIT_ATTR + ']')).toBeNull();
+    expect(document.querySelector('[' + DASHBOARD_SWITCH_ATTR + ']')).toBeNull();
+    expect(document.documentElement.hasAttribute(DASHBOARD_VIEW_ATTR)).toBe(false);
+  });
+
+  it('stays out of the way when the layout is not recognised', () => {
+    document.body.innerHTML = '<div id="RCONServerLayout"><h1>x</h1><div>no feed</div></div>';
+    dash.start('40375266');
+    expect(document.querySelector('[' + DASHBOARD_HOST_ATTR + ']')).toBeNull();
+    expect(document.querySelector('[' + DASHBOARD_HIDE_ATTR + ']')).toBeNull();
+  });
+
+  it('the switch button returns from classic view', () => {
+    dash.start('40375266');
+    document.documentElement.setAttribute(DASHBOARD_VIEW_ATTR, 'classic');
+    (document.querySelector('[' + DASHBOARD_SWITCH_ATTR + ']') as HTMLButtonElement).click();
+    expect(document.documentElement.getAttribute(DASHBOARD_VIEW_ATTR)).toBe('new');
+  });
+});
