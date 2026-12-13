@@ -23,7 +23,7 @@ Installing it is still just "add one file to Tampermonkey" — the module split 
 | **Highlight rules** | Built-in feed border rules (warn/trigger/kick) plus stored, user-configurable player/feed rules.                                                                                            |
 | **Color settings**  | Corner gear (and Tampermonkey menu) opens a popout to customize feed, highlight, admin-tag, and flag-tint colors. Reset restores defaults. Persisted in GM storage.                         |
 | **Profile actions** | On the Overview tab: "Copy Player Info" (name/Steam64/EOS, Crime/Time from the latest ban) and a Warn/Kick "Note Menu" that fills the note editor.                                          |
-| **Server identity** | 4px left accent bar on every dashboard (teal NL #1, gold NL #2, slate otherwise) plus a named header pill on the two Northern Lights servers. Feed colors stay the same everywhere.         |
+| **Server identity** | 4px left accent bar on every dashboard (teal NL #1, slate otherwise) plus a named header pill on the Northern Lights server. Feed colors stay the same everywhere.                          |
 
 When Battlemetrics reuses a player or feed row, the toolkit removes obsolete CBL chips and rule
 effects and refreshes timestamp tooltips. Highlight-rule hiding and text filtering act independently:

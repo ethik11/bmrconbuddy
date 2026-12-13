@@ -75,6 +75,31 @@ describe('extractSteamId64FromRow / parsePlayerRow', () => {
     });
   });
 
+  it('reads the role from the current Battlemetrics row markup (no .text-muted)', () => {
+    // Trimmed from a live connected-player row (Dec 2026).
+    const el = document.createElement('div');
+    el.setAttribute('data-session', 's2');
+    el.innerHTML = `
+      <div class="name">
+        <a title=" Brot" href="/rcon/players/65198"> Brot</a>
+        <div>
+          <div><span><svg title="New-ish Player"></svg></span></div>
+          <div>Play Time: <time datetime="PT18M19.841S">00:18</time></div>
+          <div class="player-detail"></div>
+          <div class="player-detail">Squad Leader</div>
+          <div class="player-detail"></div>
+          <div class="player-detail">Role: VDV_Medic_01</div>
+        </div>
+      </div>
+      <div data-title="Platform ID"><span title="${STEAM}">${STEAM}</span></div>
+      <div data-title="Team">2</div>
+      <div data-title="Squad">1</div>`;
+    const parsed = parsePlayerRow(el);
+    expect(parsed?.roleText).toBe('Role: VDV_Medic_01');
+    expect(parsed?.badgeTitles).toEqual(['New-ish Player']);
+    expect(playerRowSearchBlob(parsed!)).toContain('vdv_medic_01');
+  });
+
   it('returns null without a data-session or a valid SteamID64', () => {
     const noSession = document.createElement('div');
     expect(parsePlayerRow(noSession)).toBeNull();

@@ -31,6 +31,9 @@ export function scopeHasAdminTag(scope: ParentNode | null): boolean {
     '[data-testid^="flag-"][title], svg[title], span[title]',
   );
   for (let i = 0; i < flagNodes.length; i++) {
+    // Identifier cells hold past player names as `span[title]`; a name such as
+    // "AdminSlayer" is not a flag, so skip them.
+    if (flagNodes[i].closest('td[data-title="Identifier"]')) continue;
     if (isAdminBadgeTitle(flagNodes[i].getAttribute('title'))) return true;
   }
   const nameAreas = scope.querySelectorAll('div.name');
@@ -74,12 +77,15 @@ export const AdminTagNameStyler = {
       document.querySelector('h1');
     if (!h1) return;
 
-    const nameAnchor = h1.querySelector<HTMLElement>('a[href*="/rcon/players/"]');
-    if (!nameAnchor) return;
+    // Older profile headings wrapped the name in a player link; the current one is a
+    // plain-text `<h1>`. Color the link when present, else the heading itself (the CBL
+    // chip inside the h1 sets its own text color, so it is unaffected).
+    const target =
+      h1.querySelector<HTMLElement>('a[href*="/rcon/players/"]') || (h1 as HTMLElement);
 
     const badgeScope =
       document.querySelector('main') || document.querySelector('#RCONPlayerPage') || document;
-    setAdminTagNameStyle(nameAnchor, scopeHasAdminTag(badgeScope));
+    setAdminTagNameStyle(target, scopeHasAdminTag(badgeScope));
   },
 
   /** Re-scan player rows + profile header (optional scoped root). */

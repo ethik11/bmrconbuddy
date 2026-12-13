@@ -48,7 +48,7 @@ These were deliberate in the original and are load-bearing:
   causes duplicate DOM injection.
 - **`@match` is any RCON server** (`https://www.battlemetrics.com/rcon/servers/*`) plus all player
   profiles. The runtime guard in `src/server-config.ts` is `/rcon/servers/<digits>` so the servers
-  index does not start the dashboard. Known-id accents (NL #1 teal, NL #2 gold) live in the same
+  index does not start the dashboard. Known-id accents (NL #1 teal; NL #2 is shut down) live in the same
   module; do not hardcode those ids in routing or CSS.
 - **Timing constants** (400/50/300/750/60/350/40/200 ms) and the three separate MutationObservers
   are behaviour — keep them. The `history.pushState/replaceState` patch must run exactly once.
