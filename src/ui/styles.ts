@@ -444,8 +444,8 @@ svg.i { width: 15px; height: 15px; flex: none; }
 .sb-feed > .panel + .panel, .sb-feed > .panel { border-left: 0; }
 .sb-split { cursor: col-resize; position: relative; background: var(--bg); border-left: 1px solid var(--border); border-right: 1px solid var(--border); touch-action: none; }
 .sb-split::after { content: ''; position: absolute; left: 2px; top: 50%; height: 28px; margin-top: -14px; border-left: 1px dotted #4b5563; border-right: 1px dotted #4b5563; width: 1px; }
-.sb-split:hover, .sb-split--drag { background: color-mix(in srgb, var(--accent) 18%, transparent); }
-.sb-split:hover::after { border-color: var(--accent); }
+.sb-split:hover, .sb-split:focus-visible, .sb-split--drag { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.sb-split:hover::after, .sb-split:focus-visible::after { border-color: var(--accent); }
 .sb-team--1 { --tc: var(--team1); border-right: 1px solid var(--border); }
 .sb-team--2 { --tc: var(--team2); }
 .sb-team-head { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 2px solid var(--tc); background: linear-gradient(180deg, color-mix(in srgb, var(--tc) 9%, transparent), transparent); }

@@ -258,6 +258,26 @@ describe('Scoreboard view', () => {
     root.querySelector('.sb-split')!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
     expect(saved).toContainEqual(null);
   });
+
+  it('the divider works from the keyboard: arrows resize the feed, Enter resets', () => {
+    const store = new UiStore({ view: 'scoreboard' });
+    const root = mount(store);
+    const split = root.querySelector('.sb-split') as HTMLElement;
+    expect(split.tabIndex).toBe(0);
+    const rect = (width: number) => () => ({ width }) as DOMRect;
+    // On screen everything is 6% larger than the dashboard's own pixels.
+    (root.querySelector('.sb-body') as HTMLElement).getBoundingClientRect = rect(1600 * 1.06);
+    (root.querySelector('.sb-feed') as HTMLElement).getBoundingClientRect = rect(500 * 1.06);
+    const press = (key: string) =>
+      split.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+
+    press('ArrowLeft');
+    expect(saved.at(-1)).toBe(524);
+    press('ArrowRight');
+    expect(saved.at(-1)).toBe(476);
+    press('Enter');
+    expect(saved.at(-1)).toBe(null);
+  });
 });
 
 describe('team-kill blink', () => {

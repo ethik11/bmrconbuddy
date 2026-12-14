@@ -296,6 +296,31 @@ describe('createLiveAdapter', () => {
     expect(store.get().feed[0].player).toMatchObject({ team: 2, isAdmin: true });
   });
 
+  it('history that loads before the roster gets its teams, and squad names, once players are known', () => {
+    const store = new UiStore();
+    const live = createLiveAdapter(store, SERVER);
+    live.handle({
+      via: 'fetch',
+      url: '/_api/activity',
+      body: {
+        data: [
+          activity(
+            '1',
+            'squad:createdSquad',
+            { playerName: 'Kettle', squadID: 3, squadName: 'INF' },
+            'p1',
+          ),
+        ],
+      },
+    });
+    expect(store.get().feed[0].player?.team).toBeUndefined();
+    expect(store.get().squadNames).toEqual({});
+
+    live.handle({ via: 'fetch', url: '/_api/servers/' + SERVER, body: serverPayload });
+    expect(store.get().feed[0].player).toMatchObject({ bmId: 'p1', team: 1 });
+    expect(store.get().squadNames['1:3']).toMatchObject({ name: 'INF' });
+  });
+
   it('ignores other servers and junk without throwing', () => {
     const store = new UiStore();
     const live = createLiveAdapter(store, SERVER);

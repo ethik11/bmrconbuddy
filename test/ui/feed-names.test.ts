@@ -59,4 +59,78 @@ describe('feed player names', () => {
     names.find((n) => n.textContent === 'Gone')!.click();
     expect(open).toHaveBeenCalledWith('/rcon/players/p2', '_blank', 'noopener');
   });
+
+  it('clicking the same name again scrolls to the player again', async () => {
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    const store = new UiStore();
+    store.upsertPlayers([blankPlayer('p1', 'Here')]);
+    store.addFeed([chat('1', 'p1', 'Here')]);
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    unmount = mountDashboard(host, store, actions);
+    const name = host.shadowRoot!.querySelector<HTMLElement>('.ev .who')!;
+
+    name.click();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(scrolled).toHaveBeenCalledTimes(1);
+    name.click();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(scrolled).toHaveBeenCalledTimes(2);
+  });
+
+  it('a jump clears only the search, view or team filter that hides the player', () => {
+    const store = new UiStore();
+    const here = { ...blankPlayer('p1', 'Here'), team: 1 as const, squad: 2 };
+    store.upsertPlayers([here]);
+
+    // Nothing hides them: preferences are left alone.
+    store.setPrefs({ playerQuery: 'her', teamFilter: 1, sortBy: 'squad' });
+    const before = store.get().prefs;
+    store.focusPlayer(here);
+    expect(store.get().prefs).toBe(before);
+    expect(store.get().focusedPlayer).toBe('p1');
+
+    // A search that doesn't match, the Admins view and the other team's filter.
+    store.setPrefs({ playerQuery: 'zzz', playerView: 'admins', teamFilter: 2, squadFilter: 1 });
+    store.focusPlayer(here);
+    expect(store.get().prefs).toMatchObject({
+      playerQuery: '',
+      playerView: 'all',
+      teamFilter: 0,
+      squadFilter: null,
+      sortBy: 'squad',
+    });
+
+    // The Scoreboard only has the search; the Remastered list's filters stay.
+    store.set({ view: 'scoreboard' });
+    store.setPrefs({ playerQuery: 'zzz', playerView: 'admins', teamFilter: 2 });
+    store.focusPlayer(here);
+    expect(store.get().prefs).toMatchObject({
+      playerQuery: '',
+      playerView: 'admins',
+      teamFilter: 2,
+    });
+  });
+
+  it('Enter on a button inside a player row presses that button, not the row', async () => {
+    const copy = vi.fn();
+    const store = new UiStore();
+    store.upsertPlayers([{ ...blankPlayer('p1', 'Here'), steamId64: '76561190000000001' }]);
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    unmount = mountDashboard(host, store, { ...actions, copy });
+    const row = host.shadowRoot!.querySelector<HTMLElement>('.player')!;
+    const button = row.querySelector<HTMLButtonElement>('.p-actions button')!;
+
+    const key = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    button.dispatchEvent(key);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(key.defaultPrevented).toBe(false);
+    expect(row.getAttribute('aria-expanded')).toBe('false');
+
+    row.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(row.getAttribute('aria-expanded')).toBe('true');
+  });
 });

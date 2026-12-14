@@ -177,6 +177,7 @@ function PlayerRow({
   actions,
   open,
   focused,
+  focusTick,
   now,
   onToggle,
   onActions,
@@ -190,6 +191,8 @@ function PlayerRow({
   actions: UiActions;
   open: boolean;
   focused: boolean;
+  /** The jump that focused this row (0 when not focused); a new one scrolls again. */
+  focusTick: number;
   now: number;
   onToggle: () => void;
   onActions: () => void;
@@ -201,8 +204,10 @@ function PlayerRow({
   const tkDelay = useMemo(() => teamkillBlinkDelayMs(teamkillAt, Date.now()), [teamkillAt]);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (focused && ref.current) ref.current.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  }, [focused]);
+    if (focusTick && ref.current) {
+      ref.current.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+  }, [focusTick]);
 
   const cls = [
     'player',
@@ -225,6 +230,8 @@ function PlayerRow({
       tabIndex={0}
       aria-expanded={open}
       onKeyDown={(e) => {
+        // Keys pressed on a button or link inside the row belong to that control.
+        if (e.target !== e.currentTarget) return;
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
           onToggle();
@@ -307,6 +314,7 @@ export function PlayerPanel({ store, actions }: { store: UiStore; actions: UiAct
   const players = useStore(store, (s) => s.players);
   const prefs = useStore(store, (s) => s.prefs);
   const focused = useStore(store, (s) => s.focusedPlayer);
+  const focusTick = useStore(store, (s) => s.focusTick);
   const evidence = useStore(store, (s) => s.evidence);
   const teamkills = useStore(store, (s) => s.teamkills);
   const squadNames = useStore(store, (s) => s.squadNames);
@@ -497,6 +505,7 @@ export function PlayerPanel({ store, actions }: { store: UiStore; actions: UiAct
                       actions={actions}
                       open={openId === p.bmId}
                       focused={focused === p.bmId}
+                      focusTick={focused === p.bmId ? focusTick : 0}
                       now={now}
                       onToggle={() => setOpenId(openId === p.bmId ? null : p.bmId)}
                       onActions={() => actions.openActions(p.bmId)}

@@ -1,6 +1,14 @@
 import type { EvidenceEntry } from '../evidence/model';
 import { useLayoutEffect, useState } from 'preact/hooks';
-import type { ChatChannel, FeedCategory, UiFeedEvent, UiPlayer } from './model';
+import {
+  playerSearchText,
+  stampFeedEvent,
+  type ChatChannel,
+  type FeedCategory,
+  type UiFeedEvent,
+  type UiPlayer,
+} from './model';
+import { filterPlayers, matchesQuery } from './player-list';
 
 /**
  * Tiny observable store for the dashboard UI. Data adapters push players and feed
@@ -62,6 +70,8 @@ export interface UiState {
   prefs: UiPrefs;
   /** bmId of a player the user jumped to (scroll + highlight). */
   focusedPlayer: string | null;
+  /** Counts jumps, so jumping to the same player again scrolls to them again. */
+  focusTick: number;
   view: DashboardView;
   /** Ban evidence (archived Steam profiles) by SteamID64. */
   evidence: Record<string, EvidenceEntry>;
@@ -154,6 +164,22 @@ export function restorePrefs(raw: unknown): UiPrefs {
 /** Squad names by `"<team>:<squad number>"`, with the time the squad was created. */
 export type SquadNames = Record<string, { name: string; at: string }>;
 
+/** Squad names with these events' "created squad" lines added: the newest per team + number wins. */
+function withSquadNames(names: SquadNames, events: UiFeedEvent[]): SquadNames {
+  let out = names;
+  for (const e of events) {
+    const team = e.player?.team;
+    if (!e.squad || (team !== 1 && team !== 2)) continue;
+    const key = team + ':' + e.squad.id;
+    const known = out[key];
+    if (known && known.at >= e.at) continue;
+    // A new object only when a name changes, so the lists don't redraw for nothing.
+    if (out === names) out = { ...names };
+    out[key] = { name: e.squad.name, at: e.at };
+  }
+  return out;
+}
+
 type Listener = () => void;
 
 export class UiStore {
@@ -178,6 +204,7 @@ export class UiStore {
       squadNames: {},
       prefs: DEFAULT_PREFS,
       focusedPlayer: null,
+      focusTick: 0,
       view: 'new',
       consoleHeight: 0,
       evidence: {},
@@ -221,22 +248,31 @@ export class UiStore {
         teamkills[killer] = e.at;
       }
     }
-    // Squad names: the newest "created squad" line for each team + number wins.
-    let squadNames = this.state.squadNames;
-    for (const e of fresh) {
-      const team = e.player?.team;
-      if (!e.squad || (team !== 1 && team !== 2)) continue;
-      const key = team + ':' + e.squad.id;
-      const known = squadNames[key];
-      if (known && known.at >= e.at) continue;
-      if (squadNames === this.state.squadNames) squadNames = { ...squadNames };
-      squadNames[key] = { name: e.squad.name, at: e.at };
-    }
     this.set({
       feed: feed.length > FEED_LIMIT ? feed.slice(feed.length - FEED_LIMIT) : feed,
       teamkills,
-      squadNames,
+      squadNames: withSquadNames(this.state.squadNames, fresh),
     });
+  }
+
+  /**
+   * Feed lines that arrived before the first roster (the page's history often
+   * does) carry no team or admin mark, so their names had no colour and their
+   * "created squad" lines named no squad. Stamp them now that players are known.
+   */
+  restampFeed(): void {
+    const players = this.state.players;
+    const unstamped = (ref: UiFeedEvent['player']): boolean => !!ref && ref.team === undefined;
+    const restamped: UiFeedEvent[] = [];
+    const feed = this.state.feed.map((ev) => {
+      if (!unstamped(ev.player) && !unstamped(ev.target)) return ev;
+      const next = stampFeedEvent(ev, players);
+      if (next.player?.team === ev.player?.team && next.target?.team === ev.target?.team) return ev;
+      restamped.push(next);
+      return next;
+    });
+    if (!restamped.length) return;
+    this.set({ feed, squadNames: withSquadNames(this.state.squadNames, restamped) });
   }
 
   /** Replace or merge players by bmId. */
@@ -248,6 +284,31 @@ export class UiStore {
     const byId = new Map(this.state.players.map((p) => [p.bmId, p]));
     for (const p of players) byId.set(p.bmId, { ...byId.get(p.bmId), ...p });
     this.set({ players: [...byId.values()] });
+  }
+
+  /**
+   * Jump to a connected player: scroll to their row and outline it. If the
+   * search, the view (Attention / Admins / Disconnected) or the team / squad
+   * filter is hiding them, only what hides them is cleared, so the jump always
+   * lands. The Scoreboard has no view or team filter, so only its search counts.
+   */
+  focusPlayer(p: UiPlayer): void {
+    const prefs = this.state.prefs;
+    const patch: Partial<UiPrefs> = {};
+    if (!matchesQuery(playerSearchText(p), prefs.playerQuery)) patch.playerQuery = '';
+    if (this.state.view !== 'scoreboard') {
+      const where = { team: prefs.teamFilter, squad: prefs.squadFilter };
+      if (!filterPlayers([p], prefs.playerView, '').length) patch.playerView = 'all';
+      if (!filterPlayers([p], 'all', '', where).length) {
+        patch.teamFilter = 0;
+        patch.squadFilter = null;
+      }
+    }
+    this.set({
+      focusedPlayer: p.bmId,
+      focusTick: this.state.focusTick + 1,
+      ...(Object.keys(patch).length ? { prefs: { ...prefs, ...patch } } : {}),
+    });
   }
 
   showToast(text: string): void {

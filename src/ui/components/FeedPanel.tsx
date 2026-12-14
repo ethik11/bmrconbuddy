@@ -77,7 +77,7 @@ function Who({ who, store }: { who: FeedPlayerRef; store: UiStore }) {
       (who.bmId && s.players.find((p) => p.bmId === who.bmId)) ||
       s.players.find((p) => p.name.trim() === who.name.trim());
     if (match && !match.leftAt) {
-      store.set({ focusedPlayer: match.bmId });
+      store.focusPlayer(match);
       return;
     }
     const bmId = who.bmId || match?.bmId;

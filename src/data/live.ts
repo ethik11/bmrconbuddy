@@ -367,6 +367,9 @@ export function createLiveAdapter(
     if (dirty) commit([...current.values()]);
   };
 
+  /** History that arrived before the first roster still needs its teams. */
+  let feedStamped = false;
+
   const applyRoster = (r: RosterSnapshot): void => {
     sessionStart.clear();
     r.sessionStart.forEach((v, k) => sessionStart.set(k, v));
@@ -383,6 +386,10 @@ export function createLiveAdapter(
     if (r.serverName) patch.serverName = r.serverName;
     if (Object.keys(patch).length) store.set(patch);
     setMatch(r.match);
+    if (!feedStamped && r.players.length) {
+      feedStamped = true;
+      store.restampFeed();
+    }
   };
 
   return {

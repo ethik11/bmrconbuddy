@@ -28,6 +28,8 @@ import { PlayerDetail } from './PlayerPanel';
 
 /** Narrowest a team table or the feed may be dragged to. */
 const MIN_PANE_PX = 260;
+/** How far one arrow-key press moves the feed divider. */
+const KEY_STEP_PX = 24;
 /**
  * The feed's starting width, before anyone drags the divider. It is never
  * narrower than its whole toolbar (search, the six category icons and Filters)
@@ -67,6 +69,7 @@ function ScoreRow({
   p,
   open,
   focused,
+  focusTick,
   evidence,
   actions,
   onToggle,
@@ -75,6 +78,8 @@ function ScoreRow({
   p: UiPlayer;
   open: boolean;
   focused: boolean;
+  /** The jump that focused this row (0 when not focused); a new one scrolls again. */
+  focusTick: number;
   evidence: EvidenceEntry | undefined;
   /** When this player last team-killed (ISO), if they have. */
   teamkillAt: string | null;
@@ -90,8 +95,10 @@ function ScoreRow({
   const tkDelay = useMemo(() => teamkillBlinkDelayMs(teamkillAt, Date.now()), [teamkillAt]);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (focused && ref.current) ref.current.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  }, [focused]);
+    if (focusTick && ref.current) {
+      ref.current.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+  }, [focusTick]);
 
   const cls = [
     'sb-row',
@@ -116,6 +123,7 @@ function ScoreRow({
         title={why}
         onClick={onToggle}
         onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return;
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
             onToggle();
@@ -169,6 +177,7 @@ function TeamTable({
   t,
   openId,
   focused,
+  focusTick,
   evidence,
   actions,
   onToggle,
@@ -179,6 +188,7 @@ function TeamTable({
   teamkills: Record<string, string>;
   openId: string | null;
   focused: string | null;
+  focusTick: number;
   evidence: Record<string, EvidenceEntry>;
   actions: UiActions;
   onToggle: (bmId: string) => void;
@@ -234,6 +244,7 @@ function TeamTable({
                   p={p}
                   open={openId === p.bmId}
                   focused={focused === p.bmId}
+                  focusTick={focused === p.bmId ? focusTick : 0}
                   evidence={p.steamId64 ? evidence[p.steamId64] : undefined}
                   actions={actions}
                   onToggle={() => onToggle(p.bmId)}
@@ -271,6 +282,7 @@ export function ScoreboardView({ store, actions }: { store: UiStore; actions: Ui
   const query = useStore(store, (s) => s.prefs.playerQuery);
   const evidence = useStore(store, (s) => s.evidence);
   const focused = useStore(store, (s) => s.focusedPlayer);
+  const focusTick = useStore(store, (s) => s.focusTick);
   const teamkills = useStore(store, (s) => s.teamkills);
   const saved = useStore(store, (s) => s.scoreboardFeedWidth);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -284,17 +296,43 @@ export function ScoreboardView({ store, actions }: { store: UiStore; actions: Ui
     [players, query, squadNames],
   );
 
-  const startDrag = (e: PointerEvent): void => {
+  /** The feed's width now and the widest it may get, in the dashboard's own px. */
+  const feedBounds = (): { start: number; max: number } | null => {
     const body = bodyRef.current;
     const feed = feedRef.current;
-    if (!body || !feed) return;
-    e.preventDefault();
+    if (!body || !feed) return null;
     // Screen pixels → the dashboard's own (scaled) CSS pixels.
-    const start = feed.getBoundingClientRect().width / UI_ZOOM;
-    const max = Math.max(
-      MIN_PANE_PX,
-      body.getBoundingClientRect().width / UI_ZOOM - 7 - 2 * MIN_PANE_PX,
-    );
+    return {
+      start: feed.getBoundingClientRect().width / UI_ZOOM,
+      max: Math.max(
+        MIN_PANE_PX,
+        body.getBoundingClientRect().width / UI_ZOOM - 7 - 2 * MIN_PANE_PX,
+      ),
+    };
+  };
+
+  /** Arrow keys move the divider a step; Enter resets it (like a double-click). */
+  const onSplitKey = (e: KeyboardEvent): void => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      actions.saveScoreboardFeedWidth(null);
+      return;
+    }
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    const b = feedBounds();
+    if (!b) return;
+    e.preventDefault();
+    // The divider sits left of the feed: moving it left makes the feed wider.
+    const step = e.key === 'ArrowLeft' ? KEY_STEP_PX : -KEY_STEP_PX;
+    const next = Math.round(Math.min(b.max, Math.max(MIN_PANE_PX, b.start + step)));
+    actions.saveScoreboardFeedWidth(next);
+  };
+
+  const startDrag = (e: PointerEvent): void => {
+    const b = feedBounds();
+    if (!b) return;
+    e.preventDefault();
+    const { start, max } = b;
     const x0 = e.clientX;
     let latest = start;
     const move = (ev: PointerEvent): void => {
@@ -304,11 +342,13 @@ export function ScoreboardView({ store, actions }: { store: UiStore; actions: Ui
     const up = (): void => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
       setDragging(null);
       if (latest !== start) actions.saveScoreboardFeedWidth(Math.round(latest));
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
   };
 
   const table = (t: ScoreboardTeam) => (
@@ -316,6 +356,7 @@ export function ScoreboardView({ store, actions }: { store: UiStore; actions: Ui
       t={t}
       openId={openId}
       focused={focused}
+      focusTick={focusTick}
       evidence={evidence}
       actions={actions}
       onToggle={(id) => setOpenId(openId === id ? null : id)}
@@ -336,8 +377,11 @@ export function ScoreboardView({ store, actions }: { store: UiStore; actions: Ui
         class={'sb-split' + (dragging != null ? ' sb-split--drag' : '')}
         role="separator"
         aria-orientation="vertical"
-        title="Drag to resize the feed · double-click to reset"
+        aria-label="Feed width"
+        tabIndex={0}
+        title="Drag to resize the feed (or use the arrow keys) · double-click or Enter to reset"
         onPointerDown={startDrag}
+        onKeyDown={onSplitKey}
         onDblClick={() => actions.saveScoreboardFeedWidth(null)}
       />
       <div ref={feedRef} class="sb-pane sb-feed">
