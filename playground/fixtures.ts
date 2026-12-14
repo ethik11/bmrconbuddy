@@ -122,10 +122,21 @@ export function samplePlayers(): UiPlayer[] {
       squad: i === 45 || i === 47 ? null : squad,
       squadLeader: squad != null && i % 5 === 3 && i !== 45 && i !== 47,
       role: (team === 1 ? 'USA' : 'RGF') + ROLES[i % ROLES.length].replace(/^[A-Z]+/, ''),
+      // Made-up vehicles for a few players.
+      vehicle:
+        i % 6 === 1
+          ? team === 1
+            ? 'USA_M1126_M2 (Driver)'
+            : 'RGF_BTR-82A (Turret Operator)'
+          : i % 6 === 4
+            ? team === 1
+              ? 'USA_MATV_LOG (Passenger)'
+              : 'RGF_Ural_LOG (Driver)'
+            : null,
       playTimeSec: 60 * ((i * 37) % 190),
       // A few just joined (NEW chip) and a few recently left (Disconnected group).
       joinedAt: new Date(
-        Date.now() - (i % 11 === 3 ? 20_000 : 60_000 * ((i * 37) % 190)),
+        Date.now() - (i % 11 === 3 ? 2_000 : 60_000 * ((i * 37) % 190)),
       ).toISOString(),
       leftAt:
         i === 45 || i === 47

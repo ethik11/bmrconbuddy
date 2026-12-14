@@ -1,4 +1,5 @@
 import { RULE_HIDDEN_CLASS } from '../constants';
+import { evidencePanelCssRules } from '../profile/evidence-panel';
 import { rootThemeCssRules } from '../settings/defaults';
 
 /**
@@ -158,6 +159,7 @@ export const CssInjector = {
       '  vertical-align: middle;',
       '}',
 
+      ...evidencePanelCssRules(),
       // -- Profile Overview: Copy + Note Menu --
       '.bss-toolkit-profile-actions {',
       '  display: flex;',

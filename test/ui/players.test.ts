@@ -5,7 +5,11 @@ import {
   formatPlayTime,
   formatRole,
   isAdminMessage,
-  isNewPlayer,
+  isRiskyJoin,
+  formatVehicle,
+  kitLine,
+  riskReasons,
+  joinFlashDelayMs,
   playerAttention,
   type UiFeedEvent,
   type UiPlayer,
@@ -29,6 +33,7 @@ function player(over: Partial<UiPlayer> = {}): UiPlayer {
     squad: 1,
     squadLeader: false,
     role: 'USA_Medic_01',
+    vehicle: null,
     playTimeSec: 600,
     joinedAt: null,
     leftAt: null,
@@ -147,14 +152,47 @@ describe('display helpers', () => {
     expect(cblChipColors(0.9).color).toBe('#f8fafc');
   });
 
-  it('marks players NEW for a minute after joining', () => {
+  it('flashes a row for the first 15 seconds after joining, in step with the join', () => {
     const now = Date.parse('2026-12-13T20:00:00Z');
     const joined = (ms: number) => player({ joinedAt: new Date(now - ms).toISOString() });
-    expect(isNewPlayer(joined(10_000), now)).toBe(true);
-    expect(isNewPlayer(joined(61_000), now)).toBe(false);
-    expect(isNewPlayer({ ...joined(10_000), leftAt: new Date(now).toISOString() }, now)).toBe(
-      false,
+    expect(joinFlashDelayMs(joined(1_200), now)).toBe(-1_200);
+    expect(joinFlashDelayMs(joined(14_000), now)).toBe(-14_000);
+    expect(joinFlashDelayMs(joined(15_000), now)).toBeNull();
+    expect(
+      joinFlashDelayMs({ ...joined(1_000), leftAt: new Date(now).toISOString() }, now),
+    ).toBeNull();
+    expect(joinFlashDelayMs(player({ joinedAt: null }), now)).toBeNull();
+  });
+
+  it('flashes red for joins with CBL 3+ or a ban', () => {
+    const cbl = (points: number | null) =>
+      player({ cbl: { kind: 'ok', reputationPoints: points, riskRating: null, severity: 0.5 } });
+    expect(isRiskyJoin(player())).toBe(false);
+    expect(isRiskyJoin(cbl(2))).toBe(false);
+    expect(isRiskyJoin(cbl(3))).toBe(true);
+    expect(isRiskyJoin(cbl(null))).toBe(false);
+    expect(isRiskyJoin(player({ vacBans: 1 }))).toBe(true);
+    expect(isRiskyJoin(player({ gameBans: 2 }))).toBe(true);
+    expect(riskReasons({ ...cbl(4.25), vacBans: 1, gameBans: 2 })).toEqual([
+      'CBL 4.3',
+      '1 VAC ban',
+      '2 game bans',
+    ]);
+    expect(riskReasons(cbl(2.9))).toEqual([]);
+  });
+
+  it('shows the vehicle with the kit', () => {
+    expect(formatVehicle('BAF_HX60-LOG (Driver)')).toEqual({ name: 'HX60-LOG', seat: 'Driver' });
+    expect(formatVehicle('VDV_BTR-MDM_PKT_RWS (Turret Operator)')).toEqual({
+      name: 'BTR-MDM PKT RWS',
+      seat: 'Turret Operator',
+    });
+    expect(formatVehicle(null)).toBeNull();
+    expect(kitLine(player({ role: 'USA_Rifleman_01', vehicle: 'USA_M1126_M2 (Driver)' }))).toBe(
+      'USA - Rifleman - M1126 M2',
     );
+    expect(kitLine(player({ role: 'USA_Rifleman_01' }))).toBe('USA - Rifleman');
+    expect(kitLine(player({ role: null }))).toBeNull();
   });
 
   it('flags admin messages: admin channel or an admin speaking', () => {
@@ -181,17 +219,24 @@ describe('disconnected players', () => {
   const admin = player({ bmId: '8', isAdmin: true, leftAt: '2026-12-13T19:56:00Z', team: null });
   const list = [player(), player({ bmId: '2', team: 2 }), left, admin];
 
-  it('only show under the Disconnected view and its count', () => {
+  it('show under All and Disconnected, never Attention / Admins or the online count', () => {
     expect(viewCounts(list)).toEqual({ all: 2, attention: 0, admins: 0, disconnected: 2 });
-    expect(filterPlayers(list, 'all', '').map((p) => p.bmId)).toEqual(['1', '2']);
+    expect(filterPlayers(list, 'all', '').map((p) => p.bmId)).toEqual(['1', '2', '9', '8']);
     expect(filterPlayers(list, 'admins', '').length).toBe(0);
     expect(filterPlayers(list, 'disconnected', '').map((p) => p.bmId)).toEqual(['9', '8']);
+    // A team / squad filter hides them (they have no team).
+    expect(filterPlayers(list, 'all', '', { team: 1, squad: null }).map((p) => p.bmId)).toEqual([
+      '1',
+    ]);
   });
 
-  it('are grouped together, newest leaver first', () => {
-    const groups = groupPlayers(filterPlayers(list, 'disconnected', ''), 'team');
-    expect(groups.map((g) => g.label)).toEqual(['Disconnected']);
-    expect(groups[0].squads[0].players.map((p) => p.bmId)).toEqual(['8', '9']);
+  it('get their own group at the bottom, newest leaver first, in every sort', () => {
+    for (const sort of ['team', 'squad', 'name', 'recent'] as const) {
+      const groups = groupPlayers(filterPlayers(list, 'all', ''), sort);
+      const last = groups[groups.length - 1];
+      expect(last.label).toBe('Disconnected');
+      expect(last.squads[0].players.map((p) => p.bmId)).toEqual(['8', '9']);
+    }
   });
 });
 
@@ -212,11 +257,20 @@ describe('team / squad filter', () => {
   });
 
   it('lists the squads present on a team, no-squad last', () => {
-    expect(squadOptions(list, 0)).toEqual([
-      { squad: 2, count: 1 },
-      { squad: 7, count: 2 },
-      { squad: 0, count: 1 },
-    ]);
-    expect(squadOptions(list, 1).map((o) => o.squad)).toEqual([2, 7]);
+    expect(squadOptions(list, 1)).toEqual([2, 7]);
+    expect(squadOptions(list, 2)).toEqual([7, 0]);
+  });
+
+  it('sorts flat by name or newest join', () => {
+    const t = (iso: string) => ({ joinedAt: iso });
+    const ps = [
+      player({ bmId: 'a', name: 'Zed', ...t('2026-12-13T19:00:00Z') }),
+      player({ bmId: 'b', name: 'Amy', ...t('2026-12-13T19:30:00Z') }),
+      player({ bmId: 'c', name: 'Moe', ...t('2026-12-13T19:10:00Z') }),
+    ];
+    expect(ids(groupPlayers(ps, 'name')[0].squads[0].players)).toEqual(['b', 'c', 'a']);
+    expect(ids(groupPlayers(ps, 'recent')[0].squads[0].players)).toEqual(['b', 'c', 'a']);
+    ps[1] = { ...ps[1], joinedAt: '2026-12-13T18:00:00Z' };
+    expect(ids(groupPlayers(ps, 'recent')[0].squads[0].players)).toEqual(['c', 'a', 'b']);
   });
 });

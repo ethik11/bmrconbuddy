@@ -1,4 +1,4 @@
-import { cblChipColors, displayFlagName, isNewPlayer, type UiPlayer } from '../model';
+import { cblChipColors, displayFlagName, type UiPlayer } from '../model';
 import { Icon } from './icons';
 
 /** CBL score chip, coloured green (low) → red (high) like the original chips. */
@@ -25,14 +25,9 @@ function CblChip({ p }: { p: UiPlayer }) {
   );
 }
 
-export function PlayerChips({ p, now }: { p: UiPlayer; now: number }) {
+export function PlayerChips({ p }: { p: UiPlayer }) {
   return (
     <>
-      {isNewPlayer(p, now) ? (
-        <span class="chip chip--new" title="Joined in the last minute">
-          NEW
-        </span>
-      ) : null}
       {p.isAdmin ? <span class="chip chip--admin">Admin</span> : null}
       {p.squadLeader ? <span class="chip chip--sl">SL</span> : null}
       <CblChip p={p} />

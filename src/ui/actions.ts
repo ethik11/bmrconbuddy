@@ -14,6 +14,8 @@ export interface UiActions {
   cblUrl(steamId64: string): string;
   steamUrl(steamId64: string): string;
   banSearchUrl(steamId64: string): string;
+  /** The admin opened archive.ph for this player: watch for their snapshot. */
+  watchManualArchive(steamId64: string): void;
   /** Show Battlemetrics' original dashboard (our top bar stays) or ours. */
   setView(view: DashboardView): void;
   openSettings(): void;

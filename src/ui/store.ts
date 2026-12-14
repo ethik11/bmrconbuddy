@@ -1,3 +1,4 @@
+import type { EvidenceEntry } from '../evidence/model';
 import { useLayoutEffect, useState } from 'preact/hooks';
 import type { ChatChannel, FeedCategory, UiFeedEvent, UiPlayer } from './model';
 
@@ -10,14 +11,18 @@ import type { ChatChannel, FeedCategory, UiFeedEvent, UiPlayer } from './model';
 export type PlayerView = 'all' | 'attention' | 'admins' | 'disconnected';
 /** Team filter: 0 = both teams. */
 export type TeamFilter = 0 | 1 | 2;
-export type GroupBy = 'team' | 'squad' | 'none';
+/**
+ * How the player list is arranged. Team and Squad also group (Squad nests
+ * squads inside teams); Name and Newest are flat lists.
+ */
+export type SortBy = 'team' | 'squad' | 'name' | 'recent';
 /** Our dashboard, or Battlemetrics' own (our top bar stays in both). */
 export type DashboardView = 'new' | 'classic';
 type ConnectionState = 'connecting' | 'live' | 'stale';
 
 export interface UiPrefs {
   playerView: PlayerView;
-  groupBy: GroupBy;
+  sortBy: SortBy;
   teamFilter: TeamFilter;
   /** Squad number to show; 0 = players in no squad; null = every squad. */
   squadFilter: number | null;
@@ -44,6 +49,10 @@ export interface UiState {
   /** bmId of a player the user jumped to (scroll + highlight). */
   focusedPlayer: string | null;
   view: DashboardView;
+  /** Ban evidence (archived Steam profiles) by SteamID64. */
+  evidence: Record<string, EvidenceEntry>;
+  /** Height of Battlemetrics' console pinned under the feed (0 = none). */
+  consoleHeight: number;
   toast: string | null;
 }
 
@@ -51,7 +60,7 @@ const FEED_LIMIT = 600;
 
 const DEFAULT_PREFS: UiPrefs = {
   playerView: 'all',
-  groupBy: 'team',
+  sortBy: 'team',
   teamFilter: 0,
   squadFilter: null,
   playerQuery: '',
@@ -89,6 +98,8 @@ export class UiStore {
       prefs: DEFAULT_PREFS,
       focusedPlayer: null,
       view: 'new',
+      consoleHeight: 0,
+      evidence: {},
       toast: null,
       ...initial,
     };

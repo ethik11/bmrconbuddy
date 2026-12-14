@@ -29,8 +29,8 @@ importing `src/app/routing.ts`** (the lifecycle orchestrator). That inversion is
 apparent `highlight ↔ routing` and `feed ↔ main` cycles from being real. Don't move settings/
 singleton accessors into `routing.ts`.
 
-GM APIs (`$` import) appear in exactly five modules: `platform/storage`, `platform/clipboard`,
-`platform/menu`, `cbl/graphql`, `steam/ban-lookup`. Keep pure/DOM logic free of `$` so it stays unit-testable.
+GM APIs (`$` import) appear in exactly seven modules: `platform/storage`, `platform/clipboard`,
+`platform/menu`, `platform/page-window`, `platform/http`, `cbl/graphql`, `steam/ban-lookup`. Keep pure/DOM logic free of `$` so it stays unit-testable.
 
 ## Invariants — do not "clean these up"
 

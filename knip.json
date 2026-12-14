@@ -1,6 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": ["src/main.ts"],
+  "entry": ["src/main.ts", "playground/profile-demo.ts"],
   "project": ["src/**/*.{ts,tsx}", "playground/**/*.{ts,tsx}"],
   "ignoreUnresolved": ["\\$"]
 }

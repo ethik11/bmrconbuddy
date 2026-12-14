@@ -1,8 +1,10 @@
 import {
+  DASHBOARD_CONSOLE_ATTR,
   DASHBOARD_FIT_ATTR,
   DASHBOARD_HIDE_ATTR,
   DASHBOARD_HOST_ATTR,
   DASHBOARD_VIEW_ATTR,
+  SETTINGS_GEAR_ATTR,
   cblSearchUrl,
 } from '../constants';
 import type { CblReputationService } from '../cbl/service';
@@ -15,6 +17,9 @@ import {
   type ReduxLike,
 } from '../data/bm-store';
 import { createLiveAdapter, type LiveAdapter } from '../data/live';
+import type { DetectedBan } from '../evidence/ban-detect';
+import { BANNED_REASON, EvidenceService, loadEvidence } from '../evidence/service';
+import { httpGet } from '../platform/http';
 import { copyTextToClipboard } from '../platform/clipboard';
 import { pageWindow } from '../platform/page-window';
 import { storageGet, storageSet } from '../platform/storage';
@@ -23,7 +28,7 @@ import { SettingsPanel } from '../settings/panel';
 import type { CblPayload } from '../types';
 import type { UiActions } from '../ui/actions';
 import { openActionWindow } from './action-window';
-import type { CblState } from '../ui/model';
+import { riskReasons, type CblState } from '../ui/model';
 import { mountDashboard } from '../ui/mount';
 import { UiStore, type DashboardView } from '../ui/store';
 
@@ -47,14 +52,30 @@ const STORE_SYNC_MS = 300;
 
 type View = DashboardView;
 
-/** Space kept under Battlemetrics' command form so it is never pushed off-screen. */
-const FORM_GAP_PX = 12;
+/** Space kept under our UI so it never touches the window edge. */
+const BOTTOM_GAP_PX = 12;
 const MIN_HEIGHT_PX = 360;
 
+/*
+ * Battlemetrics' console form can't be moved into our shadow DOM (React only
+ * sees events inside its own root), so it stays where it is in their DOM and is
+ * pinned (position: fixed) over a slot at the bottom of our feed panel. The
+ * --bss-c* variables are its slot's rectangle, updated by placeConsole().
+ */
 const CSS = `
 html[${DASHBOARD_VIEW_ATTR}="new"] [${DASHBOARD_HIDE_ATTR}] { display: none !important; }
-html[${DASHBOARD_VIEW_ATTR}="new"] [${DASHBOARD_FIT_ATTR}] { height: auto !important; min-height: 0 !important; flex: none !important; }
+html[${DASHBOARD_VIEW_ATTR}="new"] [${DASHBOARD_FIT_ATTR}] { height: auto !important; min-height: 0 !important; flex: none !important; padding: 0 !important; margin: 0 !important; transform: none !important; }
+html[${DASHBOARD_VIEW_ATTR}="new"] [${DASHBOARD_CONSOLE_ATTR}] {
+  position: fixed !important;
+  left: var(--bss-cx, 0) !important; top: var(--bss-cy, 0) !important; width: var(--bss-cw, 0) !important;
+  visibility: var(--bss-cv, hidden) !important;
+  z-index: 50; margin: 0 !important; box-sizing: border-box !important;
+  padding: 6px 8px !important;
+  background: #181c22 !important;
+}
 [${DASHBOARD_HOST_ATTR}] { display: block; margin: 4px 0 8px; }
+/* Our top bar has its own gear; hide the floating one so it can't cover the list. */
+html[${DASHBOARD_VIEW_ATTR}="new"] [${SETTINGS_GEAR_ATTR}] { display: none !important; }
 `;
 
 /** Battlemetrics CBL payload → the UI's CBL state. */
@@ -114,10 +135,21 @@ function markBattlemetricsBlocks(a: Anchors): void {
     }
   };
   visit(a.body);
+  // Only one console: clear the mark from any form Battlemetrics replaced.
+  document.querySelectorAll('[' + DASHBOARD_CONSOLE_ATTR + ']').forEach((el) => {
+    if (el !== keep) el.removeAttribute(DASHBOARD_CONSOLE_ATTR);
+  });
+  if (keep && !keep.hasAttribute(DASHBOARD_CONSOLE_ATTR))
+    keep.setAttribute(DASHBOARD_CONSOLE_ATTR, '');
 }
 
+const CONSOLE_VARS = ['--bss-cx', '--bss-cy', '--bss-cw', '--bss-cv'];
+
 function unmarkAll(): void {
-  for (const attr of [DASHBOARD_HIDE_ATTR, DASHBOARD_FIT_ATTR]) {
+  document.querySelectorAll<HTMLElement>('[' + DASHBOARD_CONSOLE_ATTR + ']').forEach((el) => {
+    for (const v of CONSOLE_VARS) el.style.removeProperty(v);
+  });
+  for (const attr of [DASHBOARD_HIDE_ATTR, DASHBOARD_FIT_ATTR, DASHBOARD_CONSOLE_ATTR]) {
     document.querySelectorAll('[' + attr + ']').forEach((el) => el.removeAttribute(attr));
   }
 }
@@ -138,8 +170,13 @@ export class NewDashboard {
   private bmUnsub: (() => void) | null = null;
   private bmSyncTimer: ReturnType<typeof setTimeout> | null = null;
   private lastInputs: unknown[] = [];
+  /** SteamIDs already sent to the archiver for being flagged (this page load). */
+  private flaggedSent = new Set<string>();
 
-  constructor(private readonly cbl: () => CblReputationService | null) {}
+  constructor(
+    private readonly cbl: () => CblReputationService | null,
+    private readonly evidence: EvidenceService = new EvidenceService({ get: httpGet }),
+  ) {}
 
   get running(): boolean {
     return this.serverId != null;
@@ -157,7 +194,8 @@ export class NewDashboard {
       view: this.view(),
     });
     this.store = store;
-    this.live = createLiveAdapter(store, serverId);
+    this.live = createLiveAdapter(store, serverId, undefined, (ban) => this.onBan(ban));
+    store.set({ evidence: loadEvidence() });
 
     this.unsubscribers.push(
       onTapEvent((e) => {
@@ -168,6 +206,18 @@ export class NewDashboard {
         this.live?.handle(e);
       }),
       store.subscribe(() => this.enrichCbl()),
+      store.subscribe(() => this.archiveFlagged()),
+      this.evidence.subscribe((e) => {
+        if (this.store !== store) return;
+        store.set({ evidence: { ...store.get().evidence, [e.steamId64]: e } });
+        // Flagged players are archived quietly (the row chip shows it); bans get a toast.
+        if (!e.reasons.includes(BANNED_REASON)) return;
+        const who = e.name || 'player';
+        if (e.status === 'done') store.showToast('Steam profile archived for ' + who);
+        else if (e.status === 'failed') {
+          store.showToast("Couldn't archive " + who + "'s Steam profile — see their details");
+        }
+      }),
     );
 
     this.ensureStyle();
@@ -177,6 +227,14 @@ export class NewDashboard {
       setInterval(() => this.check(), CHECK_MS),
       setInterval(() => this.live?.tick(), TICK_MS),
     );
+    // Keep the pinned console on its slot as the window scrolls or resizes.
+    const onLayout = (): void => this.fit();
+    window.addEventListener('resize', onLayout);
+    window.addEventListener('scroll', onLayout, true);
+    this.unsubscribers.push(() => {
+      window.removeEventListener('resize', onLayout);
+      window.removeEventListener('scroll', onLayout, true);
+    });
   }
 
   stop(): void {
@@ -307,8 +365,9 @@ export class NewDashboard {
   }
 
   /**
-   * New view: fill the window from our top edge down to Battlemetrics' command
-   * form, leaving the form fully visible. Classic view: just our top bar.
+   * New view: fill the window from our top edge to the bottom (the console now
+   * sits inside our feed column), then pin the console over its slot.
+   * Classic view: just our top bar.
    */
   private fit(): void {
     const host = this.host;
@@ -318,17 +377,79 @@ export class NewDashboard {
       return;
     }
     const topInDoc = host.getBoundingClientRect().top + window.scrollY;
-    const form = findAnchors()?.form;
-    const formBlock = form ? form.getBoundingClientRect().height + FORM_GAP_PX : FORM_GAP_PX;
-    let h = Math.floor(window.innerHeight - topInDoc - formBlock - FORM_GAP_PX);
-    // Correct for anything between us and the form (margins, padding) we didn't model.
-    if (form) {
-      const overflow = form.getBoundingClientRect().bottom + window.scrollY - window.innerHeight;
-      const current = parseFloat(host.style.height) || 0;
-      if (current && overflow > -FORM_GAP_PX) h = Math.min(h, current - overflow - FORM_GAP_PX);
-    }
-    h = Math.max(MIN_HEIGHT_PX, h);
+    const h = Math.max(MIN_HEIGHT_PX, Math.floor(window.innerHeight - topInDoc - BOTTOM_GAP_PX));
     if (host.style.height !== h + 'px') host.style.height = h + 'px';
+    this.placeConsole();
+  }
+
+  /** Size the feed panel's console slot to the form, and pin the form over it. */
+  private placeConsole(): void {
+    const store = this.store;
+    const form = document.querySelector<HTMLElement>('[' + DASHBOARD_CONSOLE_ATTR + ']');
+    if (!store) return;
+    const formH = form ? Math.ceil(form.getBoundingClientRect().height) : 0;
+    if (store.get().consoleHeight !== formH) {
+      store.set({ consoleHeight: formH });
+      // The slot resizes on the next render; place the form after it.
+      requestAnimationFrame(() => this.placeConsole());
+      return;
+    }
+    const slot = this.host?.shadowRoot?.querySelector('.console-slot');
+    if (!form || !slot) return;
+    const r = slot.getBoundingClientRect();
+    const vars: [string, string][] = [
+      ['--bss-cx', Math.round(r.left) + 'px'],
+      ['--bss-cy', Math.round(r.top) + 'px'],
+      ['--bss-cw', Math.round(r.width) + 'px'],
+      ['--bss-cv', r.width > 0 ? 'visible' : 'hidden'],
+    ];
+    for (const [k, v] of vars) {
+      if (form.style.getPropertyValue(k) !== v) form.style.setProperty(k, v);
+    }
+    // Its height depends on the width it just got (wrapping): settle next frame.
+    if (Math.ceil(form.getBoundingClientRect().height) !== formH) {
+      requestAnimationFrame(() => this.placeConsole());
+    }
+  }
+
+  /**
+   * Archive the Steam profile of every connected player with a CBL record of
+   * 3+, a VAC ban or a game ban — those online now and anyone who joins later.
+   * CBL and Steam ban data can arrive after the player does, so this re-runs on
+   * every roster change; each player is only sent once per page load (the
+   * service also skips anyone archived in the last week).
+   */
+  private archiveFlagged(): void {
+    const store = this.store;
+    if (!store) return;
+    for (const p of store.get().players) {
+      if (p.leftAt || !p.steamId64 || this.flaggedSent.has(p.steamId64)) continue;
+      const reasons = riskReasons(p);
+      if (!reasons.length) continue;
+      this.flaggedSent.add(p.steamId64);
+      this.evidence.archive({ steamId64: p.steamId64, bmId: p.bmId, name: p.name, reasons });
+    }
+  }
+
+  /** A ban was seen live: archive the banned player's Steam profile as evidence. */
+  private onBan(ban: DetectedBan): void {
+    const store = this.store;
+    if (!store) return;
+    const players = store.get().players;
+    const p =
+      (ban.bmId && players.find((x) => x.bmId === ban.bmId)) ||
+      (ban.steamId64 && players.find((x) => x.steamId64 === ban.steamId64)) ||
+      (ban.name ? players.find((x) => x.name.trim() === ban.name) : undefined);
+    const steamId64 = ban.steamId64 || p?.steamId64 || null;
+    const name = ban.name || p?.name || 'Unknown player';
+    if (!steamId64) {
+      store.showToast('Ban seen for ' + name + ' but no SteamID is known — not archived');
+      return;
+    }
+    const reasons = [BANNED_REASON, ...(p ? riskReasons(p) : [])];
+    if (this.evidence.archive({ steamId64, bmId: ban.bmId || p?.bmId || null, name, reasons })) {
+      store.showToast('Banned: ' + name + ' — archiving their Steam profile…');
+    }
   }
 
   /** Look up CBL reputation for players that have a SteamID and no result yet. */
@@ -361,6 +482,7 @@ export class NewDashboard {
         'https://steamcommunity.com/profiles/' + encodeURIComponent(steamId64),
       banSearchUrl: (steamId64) =>
         'https://bansearch.com/?steamid=' + encodeURIComponent(steamId64),
+      watchManualArchive: (steamId64) => this.evidence.watchManual(steamId64),
       setView: (v) => this.setView(v),
       openSettings: () => SettingsPanel.toggle(),
       openActions: (bmId) => openActionWindow('/rcon/players/' + encodeURIComponent(bmId)),

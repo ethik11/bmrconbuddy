@@ -1,3 +1,4 @@
+import { detectBan, type DetectedBan } from '../evidence/ban-detect';
 import { isAdminBadgeTitle } from '../players/admin-tag';
 import {
   DISCONNECTED_KEEP_MS,
@@ -73,6 +74,7 @@ export function blankPlayer(bmId: string, name: string): UiPlayer {
     squad: null,
     squadLeader: false,
     role: null,
+    vehicle: null,
     playTimeSec: 0,
     joinedAt: null,
     leftAt: null,
@@ -102,7 +104,8 @@ const noFlags: FlagResolver = (f) => {
 /**
  * Session metadata → team/squad/leader/role/flags. Battlemetrics sends
  * `[{key, value}]` with keys teamID, squadID, isSquadLeader, role, flags (plus
- * id, partyID, partySize, vehicle, which the UI doesn't use). Updates carry only
+ * vehicle ("BAF_HX60-LOG (Driver)", null on foot), plus id, partyID and partySize,
+ * which the UI doesn't use). Updates carry only
  * the changed keys; a null value clears the field.
  */
 export function applySessionMetadata(
@@ -126,6 +129,8 @@ export function applySessionMetadata(
       out.squadLeader = v === true || v === 1 || v === '1' || v === 'true';
     } else if (key === 'role') {
       out.role = str(v);
+    } else if (key === 'vehicle') {
+      out.vehicle = str(v);
     } else if (key === 'flags') {
       const flags: PlayerFlag[] = [];
       if (Array.isArray(v)) {
@@ -260,6 +265,8 @@ export function createLiveAdapter(
   store: UiStore,
   serverId: string,
   onMatch?: (m: MatchInfo) => void,
+  /** A ban seen live on this server (never from history), for evidence capture. */
+  onBan?: (ban: DetectedBan) => void,
 ): LiveAdapter {
   const sessionStart = new Map<string, string>();
   /** Player flags by id, from any `/_api/player-flags` payload the page loads. */
@@ -387,7 +394,12 @@ export function createLiveAdapter(
 
       if (e.via === 'ws') {
         if (body.t === 'ACTIVITY' && body.p && typeof body.p === 'object') {
-          onActivity(body.p as BmActivityMessage);
+          const msg = body.p as BmActivityMessage;
+          onActivity(msg);
+          if (onBan && isForServer(msg, serverId)) {
+            const ban = detectBan(msg);
+            if (ban) onBan(ban);
+          }
         } else if (body.t === 'SERVER_UPDATE' && body.p && typeof body.p === 'object') {
           onServerUpdate(body.p as Record<string, unknown>);
         }

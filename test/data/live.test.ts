@@ -261,6 +261,23 @@ describe('createLiveAdapter', () => {
     expect(store.get().players.map((p) => p.bmId)).toEqual(['p5']);
   });
 
+  it('reports live bans for this server only, never from history', () => {
+    const store = new UiStore();
+    const bans: string[] = [];
+    const live = createLiveAdapter(store, SERVER, undefined, (b) => bans.push(b.bmId ?? ''));
+    const ban = (id: string, server = SERVER) =>
+      activity(id, 'adminLog:squad:ban', { metadata: { playerName: 'Cheater' } }, 'p7', server);
+    // History page (REST) — old bans must not trigger an archive.
+    live.handle({ via: 'fetch', url: '/_api/activity', body: { data: [ban('1')] } });
+    live.handle(ws('ACTIVITY', ban('2', '999')));
+    live.handle(
+      ws('ACTIVITY', activity('3', 'adminLog:squad:warn', { metadata: { playerName: 'A' } }, 'p8')),
+    );
+    expect(bans).toEqual([]);
+    live.handle(ws('ACTIVITY', ban('4')));
+    expect(bans).toEqual(['p7']);
+  });
+
   it('stamps team and admin onto feed names', () => {
     const store = new UiStore();
     const live = createLiveAdapter(store, SERVER);
@@ -333,6 +350,7 @@ describe('createLiveAdapter', () => {
               { key: 'squadID', value: null, private: false },
               { key: 'isSquadLeader', value: false, private: false },
               { key: 'role', value: 'RGF_Rifleman_01', private: false },
+              { key: 'vehicle', value: 'RGF_BTR-82A (Driver)', private: false },
               {
                 key: 'flags',
                 value: ['f-admin', { name: 'Sus', color: '#e67e22' }, 'unknown-id'],
@@ -352,6 +370,7 @@ describe('createLiveAdapter', () => {
       team: 2,
       squad: null,
       role: 'RGF_Rifleman_01',
+      vehicle: 'RGF_BTR-82A (Driver)',
       steamId64: '76561198000010007',
       eosId: '0002bbbb',
       gameBans: 1,

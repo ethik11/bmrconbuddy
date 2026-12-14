@@ -66,7 +66,7 @@ export function App({ store, actions }: { store: UiStore; actions: UiActions }) 
         {view === 'new' ? (
           <div class="body">
             <PlayerPanel store={store} actions={actions} />
-            <FeedPanel store={store} />
+            <FeedPanel store={store} actions={actions} />
           </div>
         ) : null}
       </div>

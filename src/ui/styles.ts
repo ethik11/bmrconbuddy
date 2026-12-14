@@ -44,7 +44,8 @@ a { color: inherit; text-decoration: none; }
   height: 100%;
   background: var(--bg);
   border: 1px solid var(--border);
-  border-left: 4px solid var(--accent);
+  /* Server colour as a thin top line; the left edge is kept for row stripes. */
+  border-top: 2px solid var(--accent);
   border-radius: var(--radius);
   overflow: hidden;
 }
@@ -141,13 +142,14 @@ svg.i { width: 15px; height: 15px; flex: none; }
 .toolbar--sub { padding-top: 6px; padding-bottom: 6px; gap: 10px; background: var(--panel-2); }
 .ctl { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; font-weight: 600; }
 .ctl .select { height: 26px; }
-.ctl--group .select { color: #c4b5fd; border-color: rgba(167,139,250,.45); background: rgba(167,139,250,.08); }
+.ctl--sort .select { color: #c4b5fd; border-color: rgba(167,139,250,.45); background: rgba(167,139,250,.08); }
+.head--click { cursor: pointer; }
+.head--click:hover { filter: brightness(1.25); }
 .ctl--filter .select { color: var(--text-2); }
 .ctl--active > span { color: var(--accent); }
 .select--team1 { color: var(--team1) !important; border-color: color-mix(in srgb, var(--team1) 55%, transparent) !important; }
 .select--team2 { color: var(--team2) !important; border-color: color-mix(in srgb, var(--team2) 55%, transparent) !important; }
 .select:disabled { opacity: .45; }
-.ctl-sep { width: 1px; height: 18px; background: var(--border); }
 .view-toggle { width: 172px; justify-content: center; }
 .view-toggle--classic { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
 .btn--action { color: #fde68a; border-color: rgba(250,204,21,.4); }
@@ -169,10 +171,9 @@ svg.i { width: 15px; height: 15px; flex: none; }
   position: sticky; top: 0; z-index: 3;
   display: flex; align-items: center; gap: 8px;
   height: 30px;
-  padding: 0 12px;
+  padding: 0 12px 0 14px;
   background: linear-gradient(var(--tc-bg), var(--tc-bg)), var(--panel);
-  border-bottom: 1px solid var(--border-soft);
-  border-left: 4px solid var(--tc);
+  border-bottom: 2px solid color-mix(in srgb, var(--tc) 70%, transparent);
   font-size: 12px; font-weight: 800; letter-spacing: .6px; text-transform: uppercase;
   color: var(--tc);
 }
@@ -186,7 +187,6 @@ svg.i { width: 15px; height: 15px; flex: none; }
   padding: 0 12px 0 14px;
   font-size: 12px; font-weight: 700; color: var(--text);
   border-bottom: 1px solid var(--border-soft);
-  border-left: 4px solid var(--tc);
   background: linear-gradient(color-mix(in srgb, var(--tc-bg) 45%, transparent), color-mix(in srgb, var(--tc-bg) 45%, transparent)), var(--panel-2);
 }
 .squad-head .n { color: var(--muted); font-weight: 600; }
@@ -206,7 +206,9 @@ svg.i { width: 15px; height: 15px; flex: none; }
   border-bottom: 1px solid var(--border-soft);
   cursor: pointer;
 }
-.player:hover { background: var(--row-hover); }
+/* Hover and open are light overlays on top of the row's own colour, so a red
+   (attention) row stays red and the join flash keeps going. */
+.player:hover { background-image: linear-gradient(rgba(255,255,255,.045), rgba(255,255,255,.045)); }
 .player::before {
   content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: transparent;
 }
@@ -214,10 +216,34 @@ svg.i { width: 15px; height: 15px; flex: none; }
 .player--high { background: var(--red-bg); }
 .player--medium::before { background: var(--orange); }
 .player--admin::before { background: var(--admin); }
+/* Join flash: a green gradient sweeps across the row 12 times over 15 s. */
+.player--flash::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0;
+  background: linear-gradient(100deg, transparent 15%, rgba(74,222,128,.42) 45%, rgba(45,212,191,.3) 55%, transparent 85%);
+  background-size: 250% 100%;
+  animation: bss-join-flash 1.25s ease-in-out 12;
+  animation-delay: var(--flash-delay, 0ms);
+}
+/* Same flash in red when the player joins with CBL 3+ or a ban. */
+.player--flash-red::after {
+  background: linear-gradient(100deg, transparent 15%, rgba(248,113,113,.5) 45%, rgba(239,68,68,.35) 55%, transparent 85%);
+  background-size: 250% 100%;
+}
+@keyframes bss-join-flash {
+  0% { background-position: 110% 0; opacity: .35; }
+  50% { opacity: 1; }
+  100% { background-position: -10% 0; opacity: .35; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .player--flash::after { background: rgba(74,222,128,.18); animation: bss-join-fade 15s linear 1; }
+  .player--flash-red::after { background: rgba(248,113,113,.22); }
+}
+@keyframes bss-join-fade { from { opacity: 1; } to { opacity: 0; } }
 .player--left { opacity: .5; }
 .player--left:hover { opacity: .8; }
 .player--focused { outline: 2px solid var(--accent); outline-offset: -2px; }
-.player--open { background: var(--panel-2); }
+.player--open { background-image: linear-gradient(rgba(255,255,255,.035), rgba(255,255,255,.035)); }
+.player--open:hover { background-image: linear-gradient(rgba(255,255,255,.06), rgba(255,255,255,.06)); }
 
 .p-main { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; }
 .p-name { font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 260px; }
@@ -241,15 +267,7 @@ svg.i { width: 15px; height: 15px; flex: none; }
 .chip--admin { color: var(--admin); background: rgba(34,211,238,.1); border-color: rgba(34,211,238,.4); }
 .chip--muted { color: var(--muted); }
 .chip--cbl { border-color: rgba(255,255,255,.24); }
-.chip--new {
-  color: #052e16; background: var(--green); border-color: var(--green);
-  animation: bss-new-pulse 1.2s ease-in-out infinite;
-}
-@keyframes bss-new-pulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(74,222,128,.55); opacity: 1; }
-  50% { box-shadow: 0 0 0 4px rgba(74,222,128,0); opacity: .7; }
-}
-@media (prefers-reduced-motion: reduce) { .chip--new { animation: none; } }
+.chip--evidence { color: #bfdbfe; border-color: rgba(96,165,250,.45); background: rgba(96,165,250,.1); }
 .chip--team1 { color: var(--team1); border-color: color-mix(in srgb, var(--team1) 45%, transparent); }
 .chip--team2 { color: var(--team2); border-color: color-mix(in srgb, var(--team2) 45%, transparent); }
 .chip--sl { color: var(--yellow); border-color: rgba(250,204,21,.4); background: rgba(250,204,21,.08); }
@@ -265,7 +283,8 @@ svg.i { width: 15px; height: 15px; flex: none; }
   margin-top: 8px;
   padding: 10px 12px;
   border-radius: var(--radius);
-  background: var(--bg);
+  /* See-through, so the row's highlight shows behind the details too. */
+  background: rgba(10, 12, 15, 0.55);
   border: 1px solid var(--border-soft);
   font-size: 12px;
   cursor: default;
@@ -362,6 +381,7 @@ svg.i { width: 15px; height: 15px; flex: none; }
   background: var(--accent); color: #062925; font-weight: 700; font-size: 12px;
   border: 0; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.4);
 }
+.console-slot { flex: none; border-top: 1px solid var(--border); background: var(--panel); }
 .feed-wrap { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .feed-wrap .scroll { overflow-anchor: none; }
 

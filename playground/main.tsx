@@ -45,6 +45,7 @@ const actions: UiActions = {
   cblUrl: (id) => 'https://communitybanlist.com/search/' + id,
   steamUrl: (id) => 'https://steamcommunity.com/profiles/' + id,
   banSearchUrl: (id) => 'https://bansearch.com/?steamid=' + id,
+  watchManualArchive: (id) => store.showToast('Watching for an archive.ph snapshot of ' + id),
   setView(view) {
     store.set({ view });
     document.getElementById('host')!.classList.toggle('bar-only', view === 'classic');
@@ -59,3 +60,55 @@ const actions: UiActions = {
 };
 
 mountDashboard(document.getElementById('host')!, store, actions);
+
+// Stand-in for Battlemetrics' console form, pinned over the feed's console slot
+// the same way the userscript pins the real one.
+store.set({ consoleHeight: 46 });
+const fakeConsole = document.createElement('form');
+fakeConsole.className = 'fake-console';
+fakeConsole.innerHTML =
+  '<input placeholder="Nickname" /><input placeholder="Message or command (stand-in)" /><button type="button">Send</button>';
+document.body.appendChild(fakeConsole);
+const pinConsole = (): void => {
+  const slot = document.getElementById('host')!.shadowRoot?.querySelector('.console-slot');
+  const r = slot?.getBoundingClientRect();
+  fakeConsole.style.display = r && r.width ? 'flex' : 'none';
+  if (r)
+    Object.assign(fakeConsole.style, {
+      left: r.left + 'px',
+      top: r.top + 'px',
+      width: r.width + 'px',
+    });
+  requestAnimationFrame(pinConsole);
+};
+pinConsole();
+
+// Sample profile archives (made-up): archived, archiving, queued, failed.
+{
+  const [a, b, c, d] = [players[19], players[27], players[36], players[3]];
+  type Status = 'done' | 'archiving' | 'queued' | 'failed';
+  const entry = (p: (typeof players)[number], status: Status, reasons: string[]) => ({
+    steamId64: p.steamId64!,
+    bmId: p.bmId,
+    name: p.name,
+    at: new Date().toISOString(),
+    reasons,
+    status,
+    ...(status === 'done'
+      ? {
+          url: 'https://archive.ph/AbC12',
+          source: 'archive.ph' as const,
+          capturedAt: new Date().toISOString(),
+        }
+      : {}),
+    ...(status === 'failed' ? { error: 'No Wayback snapshot appeared' } : {}),
+  });
+  store.set({
+    evidence: {
+      [a.steamId64!]: entry(a, 'done', ['2 VAC bans', '1 game ban']),
+      [b.steamId64!]: entry(b, 'archiving', ['Banned']),
+      [c.steamId64!]: entry(c, 'failed', ['CBL 5']),
+      [d.steamId64!]: entry(d, 'queued', ['CBL 14']),
+    },
+  });
+}

@@ -1,4 +1,6 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { createContext } from 'preact';
+import { useContext, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import type { UiActions } from '../actions';
 import {
   isAdminMessage,
   type ChatChannel,
@@ -35,14 +37,27 @@ const CHANNELS: { id: ChatChannel; label: string }[] = [
 const timeFmt = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
 const fullFmt = new Intl.DateTimeFormat(undefined, { dateStyle: 'full', timeStyle: 'medium' });
 
+/** Lets feed names open profiles without threading actions through every line. */
+const ActionsContext = createContext<UiActions | null>(null);
+
+/**
+ * A player name in the feed. Connected: jump to them in the player list.
+ * Disconnected (or never seen): open their Battlemetrics profile in a new tab.
+ */
 function Who({ who, store }: { who: FeedPlayerRef; store: UiStore }) {
+  const actions = useContext(ActionsContext);
   const focus = (): void => {
     const s = store.get();
     const match =
       (who.bmId && s.players.find((p) => p.bmId === who.bmId)) ||
       s.players.find((p) => p.name.trim() === who.name.trim());
-    if (match) {
+    if (match && !match.leftAt) {
       store.set({ focusedPlayer: match.bmId });
+      return;
+    }
+    const bmId = who.bmId || match?.bmId;
+    if (bmId && actions) {
+      window.open(actions.profileUrl(bmId), '_blank', 'noopener');
     } else {
       store.showToast(who.name + ' is not connected');
     }
@@ -54,7 +69,7 @@ function Who({ who, store }: { who: FeedPlayerRef; store: UiStore }) {
       class={cls}
       role="button"
       tabIndex={0}
-      title="Show in player list"
+      title="Show in player list (opens their Battlemetrics profile if they left)"
       onClick={focus}
       onKeyDown={(e) => e.key === 'Enter' && focus()}
     >
@@ -216,9 +231,10 @@ function FeedFilterBar({ store }: { store: UiStore }) {
   );
 }
 
-export function FeedPanel({ store }: { store: UiStore }) {
+export function FeedPanel({ store, actions }: { store: UiStore; actions: UiActions }) {
   const feed = useStore(store, (s) => s.feed);
   const prefs = useStore(store, (s) => s.prefs);
+  const consoleHeight = useStore(store, (s) => s.consoleHeight);
   const scrollRef = useRef<HTMLDivElement>(null);
   const [pinned, setPinned] = useState(true);
   const [seenCount, setSeenCount] = useState(0);
@@ -266,60 +282,66 @@ export function FeedPanel({ store }: { store: UiStore }) {
   const unseen = pinned ? 0 : Math.max(0, visible.length - seenCount);
 
   return (
-    <section class="panel" aria-label="Live feed">
-      <div class="toolbar">
-        <input
-          class="search"
-          type="search"
-          placeholder="Filter feed…"
-          value={prefs.feedQuery}
-          onInput={(e) => store.setPrefs({ feedQuery: (e.target as HTMLInputElement).value })}
-          aria-label="Filter feed"
-        />
-      </div>
-      <FeedFilterBar store={store} />
-      <div class="feed-wrap">
-        <div class="scroll" ref={scrollRef} onScroll={onScroll} role="log" aria-live="off">
-          {visible.length === 0 ? (
-            <div class="empty">
-              {feed.length ? 'Nothing matches these filters.' : 'Waiting for activity…'}
-            </div>
-          ) : (
-            visible.map((ev) => {
-              const d = new Date(ev.at);
-              return (
-                <div
-                  key={ev.id}
-                  class={
-                    'ev ev--' +
-                    ev.category +
-                    (isAdminMessage(ev) ? ' ev--adminmsg' : '') +
-                    (ev.category === 'trigger' && prefs.dimTrigger ? ' dim' : '')
-                  }
-                >
-                  <time dateTime={ev.at} title={fullFmt.format(d)}>
-                    {timeFmt.format(d)}
-                  </time>
-                  <span class="bar" />
-                  <span class="msg">
-                    <EventBody ev={ev} store={store} />
-                  </span>
-                </div>
-              );
-            })
-          )}
+    <ActionsContext.Provider value={actions}>
+      <section class="panel" aria-label="Live feed">
+        <div class="toolbar">
+          <input
+            class="search"
+            type="search"
+            placeholder="Filter feed…"
+            value={prefs.feedQuery}
+            onInput={(e) => store.setPrefs({ feedQuery: (e.target as HTMLInputElement).value })}
+            aria-label="Filter feed"
+          />
         </div>
-        {!pinned ? (
-          <button
-            class="new-pill"
-            onClick={() => {
-              setPinned(true);
-            }}
-          >
-            <Icon name="down" /> {unseen > 0 ? unseen + ' new' : 'Latest'}
-          </button>
+        <FeedFilterBar store={store} />
+        <div class="feed-wrap">
+          <div class="scroll" ref={scrollRef} onScroll={onScroll} role="log" aria-live="off">
+            {visible.length === 0 ? (
+              <div class="empty">
+                {feed.length ? 'Nothing matches these filters.' : 'Waiting for activity…'}
+              </div>
+            ) : (
+              visible.map((ev) => {
+                const d = new Date(ev.at);
+                return (
+                  <div
+                    key={ev.id}
+                    class={
+                      'ev ev--' +
+                      ev.category +
+                      (isAdminMessage(ev) ? ' ev--adminmsg' : '') +
+                      (ev.category === 'trigger' && prefs.dimTrigger ? ' dim' : '')
+                    }
+                  >
+                    <time dateTime={ev.at} title={fullFmt.format(d)}>
+                      {timeFmt.format(d)}
+                    </time>
+                    <span class="bar" />
+                    <span class="msg">
+                      <EventBody ev={ev} store={store} />
+                    </span>
+                  </div>
+                );
+              })
+            )}
+          </div>
+          {!pinned ? (
+            <button
+              class="new-pill"
+              onClick={() => {
+                setPinned(true);
+              }}
+            >
+              <Icon name="down" /> {unseen > 0 ? unseen + ' new' : 'Latest'}
+            </button>
+          ) : null}
+        </div>
+        {consoleHeight > 0 ? (
+          // Battlemetrics' console is pinned over this slot by the page integration.
+          <div class="console-slot" style={{ height: consoleHeight + 'px' }} aria-hidden="true" />
         ) : null}
-      </div>
-    </section>
+      </section>
+    </ActionsContext.Provider>
   );
 }

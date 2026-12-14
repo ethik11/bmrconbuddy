@@ -34,9 +34,11 @@ export interface UiPlayer {
   squad: number | null;
   squadLeader: boolean;
   role: string | null;
+  /** Squad vehicle and seat as Battlemetrics sends it, e.g. "BAF_HX60-LOG (Driver)"; null on foot. */
+  vehicle: string | null;
   /** Seconds connected this session. */
   playTimeSec: number;
-  /** When this session started (ISO); drives the 60 s "NEW" chip. */
+  /** When this session started (ISO); drives the 15 s join flash and Newest sort. */
   joinedAt: string | null;
   /** Set when the player disconnected; they stay greyed out for a while. */
   leftAt: string | null;
@@ -154,6 +156,7 @@ export function playerSearchText(p: UiPlayer): string {
     p.eosId,
     p.role,
     formatRole(p.role),
+    formatVehicle(p.vehicle)?.name,
     p.flags.map((f) => f.name + ' ' + displayFlagName(f.name)).join(' '),
   ]
     .filter(Boolean)
@@ -171,13 +174,43 @@ export function formatPlayTime(sec: number): string {
 
 /** How long a disconnected player stays in the list (greyed out). */
 export const DISCONNECTED_KEEP_MS = 30 * 60_000;
-/** How long the pulsing "NEW" chip shows after someone joins. */
-const NEW_PLAYER_MS = 60_000;
 
-export function isNewPlayer(p: UiPlayer, now: number): boolean {
-  if (p.leftAt || !p.joinedAt) return false;
-  const t = Date.parse(p.joinedAt);
-  return Number.isFinite(t) && now - t >= -5_000 && now - t < NEW_PLAYER_MS;
+/** How long a newly joined player's whole row flashes. */
+const JOIN_FLASH_MS = 15_000;
+
+/**
+ * CSS animation delay that lines a row's join flash up with the real join time
+ * (negative = already partway through), or null when the flash is over.
+ */
+export function joinFlashDelayMs(p: UiPlayer, now: number): number | null {
+  if (p.leftAt || !p.joinedAt) return null;
+  const elapsed = Math.max(0, now - Date.parse(p.joinedAt));
+  return Number.isFinite(elapsed) && elapsed < JOIN_FLASH_MS ? -elapsed : null;
+}
+
+/** CBL reputation points at or above this make a join flash red. */
+const RISKY_JOIN_CBL_POINTS = 3;
+
+/**
+ * A join worth a second look: CBL reputation of 3+ or any Steam ban. Its join
+ * flash is red instead of green. The CBL result can arrive a moment after the
+ * join; the flash turns red then, keeping its timing.
+ */
+export function isRiskyJoin(p: UiPlayer): boolean {
+  return riskReasons(p).length > 0;
+}
+
+/**
+ * Why a player is risky: CBL record of 3+, VAC bans, game bans. Also decides
+ * whose Steam profile is archived as evidence.
+ */
+export function riskReasons(p: UiPlayer): string[] {
+  const out: string[] = [];
+  const pts = p.cbl.kind === 'ok' ? p.cbl.reputationPoints : null;
+  if (pts != null && pts >= RISKY_JOIN_CBL_POINTS) out.push('CBL ' + Math.round(pts * 10) / 10);
+  if (p.vacBans > 0) out.push(p.vacBans + (p.vacBans === 1 ? ' VAC ban' : ' VAC bans'));
+  if (p.gameBans > 0) out.push(p.gameBans + (p.gameBans === 1 ? ' game ban' : ' game bans'));
+  return out;
 }
 
 /** Short display names for long flag names. */
@@ -212,17 +245,41 @@ const ROLE_WORDS: Record<string, string> = {
  * split; anything unknown just loses its underscores.
  */
 export function formatRole(role: string | null): string | null {
+  const r = roleParts(role);
+  if (!r) return null;
+  return r.faction ? r.faction + ' · ' + r.kit : r.kit;
+}
+
+function roleParts(role: string | null): { faction: string | null; kit: string } | null {
   if (!role) return null;
   const parts = role.split(/[_\s]+/).filter(Boolean);
   while (parts.length > 1 && /^\d+$/.test(parts[parts.length - 1])) parts.pop();
-  if (!parts.length) return role;
+  if (!parts.length) return { faction: null, kit: role };
   let faction: string | null = null;
   if (parts.length > 1 && /^[A-Z]{2,5}$/.test(parts[0])) faction = parts.shift()!;
   const words = parts.map(
     (w) => ROLE_WORDS[w.toLowerCase()] ?? w.replace(/([a-z])([A-Z])/g, '$1 $2'),
   );
-  const kit = words.join(' ');
-  return faction ? faction + ' · ' + kit : kit;
+  return { faction, kit: words.join(' ') };
+}
+
+/** "BAF_HX60-LOG (Driver)" → { name: "HX60-LOG", seat: "Driver" }; null on foot. */
+export function formatVehicle(raw: string | null): { name: string; seat: string | null } | null {
+  if (!raw || !raw.trim()) return null;
+  const m = /^(.*?)\s*\(([^)]*)\)\s*$/.exec(raw.trim());
+  const parts = (m ? m[1] : raw).trim().split('_').filter(Boolean);
+  if (parts.length > 1 && /^[A-Z]{2,5}$/.test(parts[0])) parts.shift();
+  const name = parts.join(' ');
+  if (!name) return null;
+  return { name, seat: m && m[2].trim() ? m[2].trim() : null };
+}
+
+/** The row's second line: "USA - Rifleman - HX60-LOG" (vehicle only when in one). */
+export function kitLine(p: Pick<UiPlayer, 'role' | 'vehicle'>): string | null {
+  const r = roleParts(p.role);
+  const v = formatVehicle(p.vehicle);
+  const out = [r?.faction, r?.kit, v?.name].filter(Boolean).join(' - ');
+  return out || null;
 }
 
 /**

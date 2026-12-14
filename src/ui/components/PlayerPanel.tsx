@@ -1,8 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import type { EvidenceEntry } from '../../evidence/model';
 import type { UiActions } from '../actions';
-import { formatPlayTime, formatRole, playerAttention, type UiPlayer } from '../model';
-import { filterPlayers, groupPlayers, squadOptions, viewCounts } from '../player-list';
-import { useStore, type GroupBy, type PlayerView, type TeamFilter, type UiStore } from '../store';
+import {
+  formatPlayTime,
+  formatRole,
+  formatVehicle,
+  kitLine,
+  isRiskyJoin,
+  joinFlashDelayMs,
+  playerAttention,
+  type UiPlayer,
+} from '../model';
+import { filterPlayers, groupPlayers, squadOptions, teamFaction, viewCounts } from '../player-list';
+import { useStore, type SortBy, type PlayerView, type TeamFilter, type UiStore } from '../store';
+import { EvidenceChip, EvidenceDetail } from './evidence';
 import { PlayerChips } from './chips';
 import { Icon } from './icons';
 
@@ -20,8 +31,10 @@ function PlayerRow({
   now,
   onToggle,
   onActions,
+  evidence,
 }: {
   p: UiPlayer;
+  evidence: EvidenceEntry | undefined;
   actions: UiActions;
   open: boolean;
   focused: boolean;
@@ -31,6 +44,10 @@ function PlayerRow({
 }) {
   const att = p.leftAt ? null : playerAttention(p);
   const role = formatRole(p.role);
+  const line = kitLine(p);
+  const vehicle = formatVehicle(p.vehicle);
+  // Computed once per join (not every tick) so the CSS flash keeps its timing.
+  const flashDelay = useMemo(() => joinFlashDelayMs(p, Date.now()), [p.joinedAt, p.leftAt]);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (focused && ref.current) ref.current.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -41,6 +58,7 @@ function PlayerRow({
     p.leftAt ? 'player--left' : att ? 'player--' + att.level : p.isAdmin ? 'player--admin' : '',
     open ? 'player--open' : '',
     focused ? 'player--focused' : '',
+    flashDelay != null ? 'player--flash' + (isRiskyJoin(p) ? ' player--flash-red' : '') : '',
   ].join(' ');
 
   const stop = (e: Event): void => e.stopPropagation();
@@ -49,6 +67,7 @@ function PlayerRow({
     <div
       ref={ref}
       class={cls}
+      style={flashDelay != null ? { '--flash-delay': flashDelay + 'ms' } : undefined}
       onClick={onToggle}
       role="button"
       tabIndex={0}
@@ -64,7 +83,8 @@ function PlayerRow({
         <span class={'p-name' + (p.isAdmin ? ' p-name--admin' : '')} title={p.name}>
           {p.name}
         </span>
-        <PlayerChips p={p} now={now} />
+        <PlayerChips p={p} />
+        <EvidenceChip e={evidence} />
       </div>
       <div class="p-sub">
         {p.leftAt ? (
@@ -74,7 +94,9 @@ function PlayerRow({
         ) : (
           <span title="Play time this session">{formatPlayTime(p.playTimeSec)}</span>
         )}
-        {role ? <span title={p.role ?? undefined}>{role}</span> : null}
+        {line ? (
+          <span title={[p.role, p.vehicle].filter(Boolean).join(' · ') || undefined}>{line}</span>
+        ) : null}
         {att ? <span class="reasons">{att.reasons.join(' · ')}</span> : null}
       </div>
       <div class="p-actions" onClick={stop}>
@@ -139,12 +161,30 @@ function PlayerRow({
               </dd>
             </>
           ) : null}
+          {vehicle ? (
+            <>
+              <dt>Vehicle</dt>
+              <dd>
+                {vehicle.name}
+                {vehicle.seat ? ' · ' + vehicle.seat : ''}{' '}
+                <span class="mono muted">{p.vehicle}</span>
+              </dd>
+            </>
+          ) : null}
           <dt>Flags</dt>
           <dd>{p.flags.length ? p.flags.map((f) => f.name).join(', ') : 'None'}</dd>
           {att ? (
             <>
               <dt>Why flagged</dt>
               <dd class="reasons">{att.reasons.join(' · ')}</dd>
+            </>
+          ) : null}
+          {evidence ? (
+            <>
+              <dt>Profile archive</dt>
+              <dd>
+                <EvidenceDetail e={evidence} actions={actions} />
+              </dd>
             </>
           ) : null}
           <div class="links">
@@ -202,7 +242,7 @@ const VIEWS: { id: PlayerView; label: string; title: string }[] = [
   },
 ];
 
-/** Re-render every few seconds so "NEW" chips and "left 3m ago" stay current. */
+/** Re-render every few seconds so "left 3m ago" stays current. */
 function useNow(intervalMs: number): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -216,32 +256,47 @@ export function PlayerPanel({ store, actions }: { store: UiStore; actions: UiAct
   const players = useStore(store, (s) => s.players);
   const prefs = useStore(store, (s) => s.prefs);
   const focused = useStore(store, (s) => s.focusedPlayer);
+  const evidence = useStore(store, (s) => s.evidence);
   const [openId, setOpenId] = useState<string | null>(null);
   const now = useNow(5_000);
 
   const counts = useMemo(() => viewCounts(players), [players]);
-  const squads = useMemo(
-    () => squadOptions(players, prefs.teamFilter),
-    [players, prefs.teamFilter],
+  // Filter choices: each team, then the squads that exist on it.
+  const scopes = useMemo(
+    () =>
+      ([1, 2] as const).map((team) => ({
+        team,
+        faction: teamFaction(players.filter((p) => !p.leftAt && p.team === team)),
+        squads: squadOptions(players, team),
+      })),
+    [players],
   );
   const where = { team: prefs.teamFilter, squad: prefs.squadFilter };
   const groups = useMemo(
     () =>
       groupPlayers(
         filterPlayers(players, prefs.playerView, prefs.playerQuery, where),
-        prefs.groupBy,
+        prefs.sortBy,
       ),
     [
       players,
       prefs.playerView,
       prefs.playerQuery,
-      prefs.groupBy,
+      prefs.sortBy,
       prefs.teamFilter,
       prefs.squadFilter,
     ],
   );
   const filtering = prefs.teamFilter !== 0 || prefs.squadFilter != null;
   const leftView = prefs.playerView === 'disconnected';
+  const scopeValue = prefs.teamFilter + ':' + (prefs.squadFilter ?? '');
+  /** Narrow to a team or squad; choosing the current one again shows everyone. */
+  const setScope = (team: TeamFilter, squad: number | null): void => {
+    const same = prefs.teamFilter === team && prefs.squadFilter === squad;
+    store.setPrefs(
+      same ? { teamFilter: 0, squadFilter: null } : { teamFilter: team, squadFilter: squad },
+    );
+  };
   const shown = groups.reduce((n, g) => n + g.count, 0);
 
   return (
@@ -271,71 +326,71 @@ export function PlayerPanel({ store, actions }: { store: UiStore; actions: UiAct
         </div>
       </div>
       <div class="toolbar toolbar--sub">
-        <label class="ctl ctl--group">
-          <span>Group by</span>
+        <label class="ctl ctl--sort">
+          <span>Sort by</span>
           <select
             class="select"
-            value={prefs.groupBy}
+            value={prefs.sortBy}
             onChange={(e) =>
-              store.setPrefs({ groupBy: (e.target as HTMLSelectElement).value as GroupBy })
+              store.setPrefs({ sortBy: (e.target as HTMLSelectElement).value as SortBy })
             }
+            title="Team and Squad also group the list; Name and Newest are one list"
           >
             <option value="team">Team</option>
             <option value="squad">Squad</option>
-            <option value="none">No Grouping</option>
+            <option value="name">Name</option>
+            <option value="recent">Newest</option>
           </select>
         </label>
-        <span class="ctl-sep" />
-        <div class={'ctl ctl--filter' + (filtering ? ' ctl--active' : '')}>
-          <span>Filter by</span>
+        <label class={'ctl ctl--filter' + (filtering ? ' ctl--active' : '')}>
+          <span>Filter</span>
           <select
             class={'select' + (prefs.teamFilter ? ' select--team' + prefs.teamFilter : '')}
-            value={String(prefs.teamFilter)}
+            value={scopeValue}
             disabled={leftView}
-            onChange={(e) =>
-              store.setPrefs({
-                teamFilter: Number((e.target as HTMLSelectElement).value) as TeamFilter,
-                squadFilter: null,
-              })
-            }
-            aria-label="Filter by team"
-          >
-            <option value="0">All Teams</option>
-            <option value="1">Team 1</option>
-            <option value="2">Team 2</option>
-          </select>
-          <select
-            class="select"
-            value={prefs.squadFilter == null ? '' : String(prefs.squadFilter)}
-            disabled={leftView}
+            title="Show one team or one squad (tip: click a team or squad header)"
             onChange={(e) => {
-              const v = (e.target as HTMLSelectElement).value;
-              store.setPrefs({ squadFilter: v === '' ? null : Number(v) });
+              const [t, sq] = (e.target as HTMLSelectElement).value.split(':');
+              store.setPrefs({
+                teamFilter: Number(t) as TeamFilter,
+                squadFilter: sq === '' ? null : Number(sq),
+              });
             }}
-            aria-label="Filter by squad"
           >
-            <option value="">All Squads</option>
-            {squads.map((o) => (
-              <option key={o.squad} value={String(o.squad)}>
-                {(o.squad === 0 ? 'No Squad' : 'Squad ' + o.squad) + ' (' + o.count + ')'}
-              </option>
+            <option value="0:">Everyone</option>
+            {scopes.map((sc) => (
+              <optgroup
+                key={sc.team}
+                label={'Team ' + sc.team + (sc.faction ? ' · ' + sc.faction : '')}
+              >
+                <option value={sc.team + ':'}>All of Team {sc.team}</option>
+                {sc.squads.map((sq) => (
+                  <option key={sq} value={sc.team + ':' + sq}>
+                    {sq === 0 ? 'No Squad' : 'Squad ' + sq}
+                  </option>
+                ))}
+              </optgroup>
             ))}
-            {prefs.squadFilter != null && !squads.some((o) => o.squad === prefs.squadFilter) ? (
-              <option value={String(prefs.squadFilter)}>
-                {prefs.squadFilter === 0 ? 'No Squad' : 'Squad ' + prefs.squadFilter} (0)
+            {prefs.squadFilter != null &&
+            !scopes.some(
+              (sc) => sc.team === prefs.teamFilter && sc.squads.includes(prefs.squadFilter!),
+            ) ? (
+              <option value={scopeValue}>
+                Team {prefs.teamFilter} ·{' '}
+                {prefs.squadFilter === 0 ? 'No Squad' : 'Squad ' + prefs.squadFilter} (empty)
               </option>
             ) : null}
           </select>
-          {filtering ? (
-            <button
-              class="icon-btn"
-              title="Clear team / squad filter"
-              onClick={() => store.setPrefs({ teamFilter: 0, squadFilter: null })}
-            >
-              <Icon name="close" />
-            </button>
-          ) : null}
-        </div>
+        </label>
+        {filtering ? (
+          <button
+            class="icon-btn"
+            title="Show everyone"
+            onClick={() => store.setPrefs({ teamFilter: 0, squadFilter: null })}
+          >
+            <Icon name="close" />
+          </button>
+        ) : null}
       </div>
       <div class="scroll">
         {shown === 0 ? (
@@ -355,7 +410,13 @@ export function PlayerPanel({ store, actions }: { store: UiStore; actions: UiAct
                     : ' group--none')
               }
             >
-              <div class="group-head">
+              <div
+                class={'group-head' + (g.team ? ' head--click' : '')}
+                title={
+                  g.team ? 'Show only Team ' + g.team + ' (click again for everyone)' : undefined
+                }
+                onClick={g.team ? () => setScope(g.team!, null) : undefined}
+              >
                 <span class="swatch" />
                 {g.label}
                 <span class="n">{g.count}</span>
@@ -363,10 +424,15 @@ export function PlayerPanel({ store, actions }: { store: UiStore; actions: UiAct
               {g.squads.map((s) => (
                 <div key={s.key}>
                   {s.label ? (
-                    <div class="squad-head">
+                    <div
+                      class={'squad-head' + (g.team ? ' head--click' : '')}
+                      title={g.team ? 'Show only this squad (click again for everyone)' : undefined}
+                      onClick={
+                        g.team && s.squad != null ? () => setScope(g.team!, s.squad) : undefined
+                      }
+                    >
                       {g.team ? <span class="sq-team">T{g.team}</span> : null}
                       <span class="sq-name">{s.label}</span>
-                      <span class="n">{s.players.length}</span>
                     </div>
                   ) : null}
                   {s.players.map((p) => (
@@ -379,6 +445,7 @@ export function PlayerPanel({ store, actions }: { store: UiStore; actions: UiAct
                       now={now}
                       onToggle={() => setOpenId(openId === p.bmId ? null : p.bmId)}
                       onActions={() => actions.openActions(p.bmId)}
+                      evidence={p.steamId64 ? evidence[p.steamId64] : undefined}
                     />
                   ))}
                 </div>

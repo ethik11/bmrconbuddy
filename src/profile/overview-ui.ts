@@ -1,5 +1,8 @@
 import { PROFILE_OVERVIEW_ACTIONS_ATTR, PROFILE_PATH_ATTR } from '../constants';
+import { EvidenceService, evidenceForBmId } from '../evidence/service';
+import { httpGet } from '../platform/http';
 import { copyTextToClipboard } from '../platform/clipboard';
+import { EVIDENCE_PANEL_ATTR, buildEvidencePanel, evidencePanelKey } from './evidence-panel';
 import { extractProfilePlayerCopyInfo, formatCopyPlayerInfoBlock } from './copy-info';
 import { findProfileCopyAnchorH1, isProfileOverviewTab } from './identifiers';
 import {
@@ -14,6 +17,16 @@ import {
  * outside-click listener is bound exactly once for the page's lifetime (and, as
  * in the original, never unbound).
  */
+function escapeHtml(s: string): string {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+/** Watches for a capture the admin makes on archive.ph from this page. */
+let archiver: EvidenceService | null = null;
+function manualArchiver(): EvidenceService {
+  return (archiver ??= new EvidenceService({ get: httpGet }));
+}
+
 export const PlayerProfileOverviewUi = {
   outsideClickBound: false,
 
@@ -118,6 +131,41 @@ export const PlayerProfileOverviewUi = {
     });
   },
 
+  /**
+   * When this player's Steam profile was archived (banned, or flagged for CBL /
+   * VAC / game bans), show the archive under the buttons. "Insert into note"
+   * only fills the note editor; the admin reviews and saves it. Re-renders as
+   * the capture moves from queued to done.
+   */
+  ensureEvidencePanel(root: HTMLElement): void {
+    const m = /\/rcon\/players\/(\d+)/.exec(location.pathname);
+    const entry = m ? evidenceForBmId(m[1]) : null;
+    const current = root.querySelector('[' + EVIDENCE_PANEL_ATTR + ']');
+    if (!entry) {
+      current?.remove();
+      return;
+    }
+    if (current && current.getAttribute(EVIDENCE_PANEL_ATTR) === evidencePanelKey(entry)) return;
+    const steamId64 = entry.steamId64;
+    const panel = buildEvidencePanel(
+      entry,
+      (text, btn) => {
+        if (fillProfileNoteEditor(escapeHtml(text))) {
+          btn.textContent = 'Inserted — review and click Save';
+        } else {
+          copyTextToClipboard(text);
+          btn.textContent = 'No note box open — copied instead';
+        }
+        setTimeout(() => {
+          btn.textContent = 'Insert into note';
+        }, 2500);
+      },
+      () => manualArchiver().watchManual(steamId64),
+    );
+    if (current) current.replaceWith(panel);
+    else root.appendChild(panel);
+  },
+
   run(): void {
     if (!/\/rcon\/players\/\d+/.test(location.pathname)) return;
 
@@ -140,6 +188,8 @@ export const PlayerProfileOverviewUi = {
       existing.getAttribute(PROFILE_PATH_ATTR) === location.pathname &&
       existing.previousElementSibling === h1
     ) {
+      // The archive may finish while this page is open (e.g. the action popup).
+      this.ensureEvidencePanel(existing as HTMLElement);
       return;
     }
 
@@ -161,6 +211,7 @@ export const PlayerProfileOverviewUi = {
     root.appendChild(copyBtn);
 
     this.buildNoteMenu(root);
+    this.ensureEvidencePanel(root);
     h1.insertAdjacentElement('afterend', root);
   },
 };

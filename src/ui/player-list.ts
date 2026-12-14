@@ -1,5 +1,5 @@
 import { playerAttention, playerSearchText, type UiPlayer } from './model';
-import type { GroupBy, PlayerView, TeamFilter } from './store';
+import type { PlayerView, SortBy, TeamFilter } from './store';
 
 /** Pure list shaping for the player panel (filter → sort → group). */
 
@@ -9,8 +9,8 @@ export interface PlayerGroup {
   team: 1 | 2 | null;
   /** The greyed-out "Disconnected" group (players who left recently). */
   disconnected?: boolean;
-  /** Squad sub-groups when grouping by squad; otherwise one unnamed bucket. */
-  squads: { key: string; label: string | null; players: UiPlayer[] }[];
+  /** Squad sub-groups when sorting by squad; otherwise one unnamed bucket. */
+  squads: { key: string; label: string | null; squad: number | null; players: UiPlayer[] }[];
   count: number;
 }
 
@@ -58,9 +58,9 @@ export interface TeamSquadFilter {
 const NO_FILTER: TeamSquadFilter = { team: 0, squad: null };
 
 /**
- * Players matching the view, team / squad filter and search. Disconnected
- * players only appear under the "Disconnected" view (they have no team, so the
- * team / squad filter does not apply there).
+ * Players matching the view, team / squad filter and search. Players who left
+ * show under All (in their own group) and Disconnected; they have no team, so a
+ * team / squad filter hides them.
  */
 export function filterPlayers(
   players: UiPlayer[],
@@ -73,7 +73,10 @@ export function filterPlayers(
       if (!p.leftAt) return false;
       return matchesQuery(playerSearchText(p), query);
     }
-    if (p.leftAt) return false;
+    if (p.leftAt) {
+      if (view !== 'all' || where.team || where.squad != null) return false;
+      return matchesQuery(playerSearchText(p), query);
+    }
     if (where.team && p.team !== where.team) return false;
     if (where.squad != null && (p.squad ?? 0) !== where.squad) return false;
     if (view === 'attention' && !playerAttention(p)) return false;
@@ -99,24 +102,17 @@ export function viewCounts(players: UiPlayer[]): Record<PlayerView, number> {
   };
 }
 
-/** Squads present (optionally on one team), with sizes, for the squad filter. */
-export function squadOptions(
-  players: UiPlayer[],
-  team: TeamFilter,
-): { squad: number; count: number }[] {
-  const counts = new Map<number, number>();
+/** Squad numbers present on a team (0 = no squad, listed last), for the filter. */
+export function squadOptions(players: UiPlayer[], team: 1 | 2): number[] {
+  const squads = new Set<number>();
   for (const p of players) {
-    if (p.leftAt || (team && p.team !== team)) continue;
-    const s = p.squad ?? 0;
-    counts.set(s, (counts.get(s) ?? 0) + 1);
+    if (!p.leftAt && p.team === team) squads.add(p.squad ?? 0);
   }
-  return [...counts.entries()]
-    .sort(([a], [b]) => (a === 0 ? 1 : b === 0 ? -1 : a - b))
-    .map(([squad, count]) => ({ squad, count }));
+  return [...squads].sort((a, b) => (a === 0 ? 1 : b === 0 ? -1 : a - b));
 }
 
 /** The faction most of a team's kits belong to (`USA_Rifleman_01` → USA). */
-function teamFaction(players: UiPlayer[]): string | null {
+export function teamFaction(players: UiPlayer[]): string | null {
   const counts = new Map<string, number>();
   for (const p of players) {
     const m = p.role ? /^([A-Z]{2,5})_/.exec(p.role) : null;
@@ -145,27 +141,37 @@ function disconnectedGroup(players: UiPlayer[]): PlayerGroup[] {
       label: 'Disconnected',
       team: null,
       disconnected: true,
-      squads: [{ key: 'left', label: null, players: list }],
+      squads: [{ key: 'left', label: null, squad: null, players: list }],
       count: list.length,
     },
   ];
 }
 
-export function groupPlayers(players: UiPlayer[], groupBy: GroupBy): PlayerGroup[] {
+function joinedMs(p: UiPlayer): number {
+  const t = p.joinedAt ? Date.parse(p.joinedAt) : NaN;
+  return Number.isFinite(t) ? t : -p.playTimeSec * 1000;
+}
+
+export function groupPlayers(players: UiPlayer[], sortBy: SortBy): PlayerGroup[] {
   const left = disconnectedGroup(players.filter((p) => p.leftAt));
-  const sorted = players.filter((p) => !p.leftAt).sort(comparePlayers);
-  if (groupBy === 'none') {
+  const connected = players.filter((p) => !p.leftAt);
+  if (sortBy === 'name' || sortBy === 'recent') {
+    const flat =
+      sortBy === 'name'
+        ? connected.sort(byName)
+        : connected.sort((a, b) => joinedMs(b) - joinedMs(a) || byName(a, b));
     return [
       {
         key: 'all',
-        label: 'Players',
+        label: sortBy === 'name' ? 'Players · A–Z' : 'Players · Newest First',
         team: null,
-        squads: [{ key: 'all', label: null, players: sorted }],
-        count: sorted.length,
+        squads: [{ key: 'all', label: null, squad: null, players: flat }],
+        count: flat.length,
       },
       ...left,
     ];
   }
+  const sorted = connected.sort(comparePlayers);
 
   const teams = new Map<string, UiPlayer[]>();
   for (const p of sorted) {
@@ -182,7 +188,7 @@ export function groupPlayers(players: UiPlayer[], groupBy: GroupBy): PlayerGroup
     if (!list) continue;
     const team = k === '0' ? null : (Number(k) as 1 | 2);
     let squads: PlayerGroup['squads'];
-    if (groupBy === 'squad') {
+    if (sortBy === 'squad') {
       const bySquad = new Map<number, UiPlayer[]>();
       for (const p of list) {
         const s = p.squad ?? 0;
@@ -195,6 +201,7 @@ export function groupPlayers(players: UiPlayer[], groupBy: GroupBy): PlayerGroup
         .map((s) => ({
           key: k + ':' + s,
           label: s === 0 ? 'No Squad' : 'Squad ' + s,
+          squad: s,
           // Squad leader first inside a squad.
           players: bySquad
             .get(s)!
@@ -202,7 +209,7 @@ export function groupPlayers(players: UiPlayer[], groupBy: GroupBy): PlayerGroup
             .sort((a, b) => (a.squadLeader === b.squadLeader ? 0 : a.squadLeader ? -1 : 1)),
         }));
     } else {
-      squads = [{ key: k, label: null, players: list }];
+      squads = [{ key: k, label: null, squad: null, players: list }];
     }
     groups.push({ key: k, label: teamLabel(team, list), team, squads, count: list.length });
   }

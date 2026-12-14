@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NewDashboard, cblStateFromPayload } from '../../src/app/new-dashboard';
+import { blankPlayer } from '../../src/data/live';
+import type { EvidenceService } from '../../src/evidence/service';
+import type { UiPlayer } from '../../src/ui/model';
+import type { UiStore } from '../../src/ui/store';
 import {
+  DASHBOARD_CONSOLE_ATTR,
   DASHBOARD_FIT_ATTR,
   DASHBOARD_HIDE_ATTR,
   DASHBOARD_HOST_ATTR,
@@ -124,6 +129,9 @@ describe('NewDashboard', () => {
     expect(hidden('.feed-area')).toBe(false);
     // The console stays usable; the drawer's filter form (first in the DOM) is hidden.
     const consoleForm = document.querySelector('form.console')!;
+    // It is marked to be pinned beside the feed (CSS applies only in the new view).
+    expect(consoleForm.hasAttribute(DASHBOARD_CONSOLE_ATTR)).toBe(true);
+    expect(document.querySelectorAll('[' + DASHBOARD_CONSOLE_ATTR + ']')).toHaveLength(1);
     expect(consoleForm.hasAttribute(DASHBOARD_HIDE_ATTR)).toBe(false);
     expect(consoleForm.closest('[' + DASHBOARD_HIDE_ATTR + ']')).toBeNull();
     expect(
@@ -171,12 +179,53 @@ describe('NewDashboard', () => {
     }
   });
 
+  it('archives connected players with CBL 3+, VAC or game bans — once each', () => {
+    const requests: { steamId64: string; reasons: string[] }[] = [];
+    const evidence = {
+      archive: vi.fn((r: { steamId64: string; reasons: string[] }) => {
+        requests.push(r);
+        return true;
+      }),
+      subscribe: vi.fn(() => () => undefined),
+    };
+    dash.stop();
+    dash = new NewDashboard(() => null, evidence as unknown as EvidenceService);
+    dash.start('40375266');
+    const store = (dash as unknown as { store: UiStore }).store;
+    const p = (id: string, over: Partial<UiPlayer>): UiPlayer => ({
+      ...blankPlayer(id, 'P' + id),
+      steamId64: '7656119800000000' + id,
+      ...over,
+    });
+    store.set({
+      players: [
+        p('1', { vacBans: 1 }),
+        p('2', {}),
+        p('3', { gameBans: 1, leftAt: '2026-12-13T19:00:00Z' }),
+        p('4', { cbl: { kind: 'loading' } }),
+      ],
+    });
+    expect(requests.map((r) => r.steamId64)).toEqual(['76561198000000001']);
+    // CBL arrives later for player 4: archived then; player 1 isn't sent again.
+    store.set({
+      players: [
+        p('1', { vacBans: 1 }),
+        p('4', { cbl: { kind: 'ok', reputationPoints: 3, riskRating: null, severity: 0.4 } }),
+      ],
+    });
+    expect(requests).toEqual([
+      expect.objectContaining({ steamId64: '76561198000000001', reasons: ['1 VAC ban'] }),
+      expect.objectContaining({ steamId64: '76561198000000004', reasons: ['CBL 3'] }),
+    ]);
+  });
+
   it('stop() restores the page completely', () => {
     dash.start('40375266');
     dash.stop();
     expect(document.querySelector('[' + DASHBOARD_HOST_ATTR + ']')).toBeNull();
     expect(document.querySelector('[' + DASHBOARD_HIDE_ATTR + ']')).toBeNull();
     expect(document.querySelector('[' + DASHBOARD_FIT_ATTR + ']')).toBeNull();
+    expect(document.querySelector('[' + DASHBOARD_CONSOLE_ATTR + ']')).toBeNull();
     expect(document.documentElement.hasAttribute(DASHBOARD_VIEW_ATTR)).toBe(false);
   });
 

@@ -42,7 +42,15 @@ export default defineConfig({
         // document-start: the passive network tap (src/data/tap.ts) must wrap
         // fetch/XHR/WebSocket before Battlemetrics' bundle runs.
         'run-at': 'document-start',
-        connect: ['communitybanlist.com', 'www.battlemetrics.com', 'api.steampowered.com'],
+        connect: [
+          'communitybanlist.com',
+          'www.battlemetrics.com',
+          'api.steampowered.com',
+          // Profile archives: archive.ph (default), Wayback Machine (backup).
+          'archive.ph',
+          'web.archive.org',
+          'archive.org',
+        ],
         downloadURL: `${RELEASE_BASE}/${USERSCRIPT_FILE}`,
         updateURL: `${RELEASE_BASE}/${META_FILE}`,
       },

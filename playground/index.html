@@ -34,6 +34,32 @@
         margin: 0 16px 16px;
         height: calc(100vh - 140px);
       }
+      .fake-console {
+        position: fixed;
+        gap: 6px;
+        height: 46px;
+        padding: 6px 8px;
+        box-sizing: border-box;
+        background: #181c22;
+      }
+      .fake-console input {
+        flex: 1;
+        background: #0f1216;
+        border: 1px solid #2a313c;
+        color: #ddd;
+        border-radius: 4px;
+        padding: 0 8px;
+      }
+      .fake-console input:first-child {
+        flex: 0 0 120px;
+      }
+      .fake-console button {
+        background: #2563eb;
+        color: #fff;
+        border: 0;
+        border-radius: 4px;
+        padding: 0 14px;
+      }
     </style>
   </head>
   <body>
