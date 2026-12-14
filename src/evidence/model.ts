@@ -36,3 +36,18 @@ export function evidenceNoteText(e: EvidenceEntry): string {
     (when ? ' — captured ' + when : '')
   );
 }
+
+/** A queued or in-progress archive older than this is given up on. */
+export const PENDING_TIMEOUT_MS = 30 * 60_000;
+export const TIMED_OUT_ERROR = 'Stopped after 30 minutes';
+
+/**
+ * An archive still "queued" or "archiving" 30 minutes after it was asked for is
+ * cancelled: usually the tab doing it was closed or reloaded. It then reads as
+ * failed, which offers the "Archive on archive.ph" button.
+ */
+export function cancelIfStale(e: EvidenceEntry, now: number): EvidenceEntry {
+  if (e.status !== 'queued' && e.status !== 'archiving') return e;
+  const age = now - Date.parse(e.at);
+  return age >= PENDING_TIMEOUT_MS ? { ...e, status: 'failed', error: TIMED_OUT_ERROR } : e;
+}

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   buildNoteTemplateText,
+  appendToProfileNoteEditor,
   fillProfileNoteEditor,
   NOTE_TEMPLATE_REASONS,
 } from '../../src/profile/note-templates';
@@ -41,5 +42,27 @@ describe('fillProfileNoteEditor', () => {
     expect(fillProfileNoteEditor('Player was Warned for Trolling')).toBe(true);
     const editor = document.querySelector('.tiptap.ProseMirror');
     expect(editor?.innerHTML).toBe('<p>Player was Warned for Trolling</p>');
+  });
+});
+
+describe('appendToProfileNoteEditor', () => {
+  it('keeps what the admin already typed and adds a new paragraph', () => {
+    document.body.innerHTML =
+      '<div class="tiptap ProseMirror" contenteditable="true"><p>Teamkilled at main</p></div>';
+    expect(appendToProfileNoteEditor('Steam profile archived: https://archive.ph/AbC12')).toBe(
+      true,
+    );
+    expect(document.querySelector('.tiptap.ProseMirror')?.innerHTML).toBe(
+      '<p>Teamkilled at main</p><p>Steam profile archived: https://archive.ph/AbC12</p>',
+    );
+  });
+
+  it('fills an empty editor, and reports a missing one', () => {
+    document.body.innerHTML =
+      '<div class="tiptap ProseMirror" contenteditable="true"><p><br class="ProseMirror-trailingBreak"></p></div>';
+    expect(appendToProfileNoteEditor('line')).toBe(true);
+    expect(document.querySelector('.tiptap.ProseMirror')?.innerHTML).toBe('<p>line</p>');
+    document.body.innerHTML = '';
+    expect(appendToProfileNoteEditor('line')).toBe(false);
   });
 });

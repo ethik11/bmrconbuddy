@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { evidenceNoteText, type EvidenceEntry } from '../../src/evidence/model';
+import { evidenceNoteText, TIMED_OUT_ERROR, type EvidenceEntry } from '../../src/evidence/model';
 import {
   BANNED_REASON,
   EvidenceService,
@@ -154,6 +154,76 @@ describe('EvidenceService', () => {
       status: 'done',
       reasons: ['CBL 3', BANNED_REASON],
     });
+  });
+
+  it('cancels an archive still pending after 30 minutes', async () => {
+    // Left "archiving" by a tab that was closed 31 minutes ago.
+    const stale: EvidenceEntry = {
+      steamId64: SID,
+      bmId: 'p1',
+      name: 'Gone',
+      at: new Date(NOW - 31 * 60_000).toISOString(),
+      reasons: ['CBL 4'],
+      status: 'archiving',
+    };
+    storageSet('banEvidence', { [SID]: stale });
+    expect(loadEvidence(NOW)[SID]).toMatchObject({ status: 'failed', error: TIMED_OUT_ERROR });
+    expect(loadEvidence(NOW - 5 * 60_000)[SID].status).toBe('archiving');
+
+    // Waiting in this tab's own queue for over 30 minutes: cancelled, not archived late.
+    let now = NOW;
+    const log: string[] = [];
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const svc = new EvidenceService({
+      get: async (url) => {
+        if (!log.length) await gate;
+        return okGet(log, () => now)(url);
+      },
+      now: () => now,
+      sleep: async () => undefined,
+    });
+    svc.archive({ steamId64: '1', bmId: 'a', name: 'A', reasons: ['CBL 3'] });
+    svc.archive({ steamId64: '2', bmId: 'b', name: 'B', reasons: ['CBL 3'] });
+    await flush();
+    now += 31 * 60_000;
+    release();
+    await flush(60);
+    expect(log.map(idOf)).toEqual(['1']);
+    expect(loadEvidence(now)['2']).toMatchObject({ status: 'failed', error: TIMED_OUT_ERROR });
+    // A cancelled one may be asked for again straight away.
+    expect(svc.archive({ steamId64: '2', bmId: 'b', name: 'B', reasons: ['CBL 3'] })).toBe(true);
+  });
+
+  it('after a captcha, leaves archive.ph alone for ten minutes', async () => {
+    let now = NOW;
+    const asked: string[] = [];
+    const svc = new EvidenceService({
+      get: async (url) => {
+        asked.push(url.startsWith('https://archive.ph/') ? 'ph' : 'wb');
+        return url.startsWith('https://archive.ph/')
+          ? { status: 200, finalUrl: url, text: '<div class="g-recaptcha">' }
+          : {
+              status: 200,
+              finalUrl:
+                'https://web.archive.org/web/' + stamp(now + 5_000) + '/' + profile(idOf(url)),
+              text: '',
+            };
+      },
+      now: () => now,
+      sleep: async () => undefined,
+    });
+    svc.archive({ steamId64: SID, bmId: 'p1', name: 'A', reasons: ['CBL 3'] });
+    svc.archive({ steamId64: SID2, bmId: 'p2', name: 'B', reasons: ['CBL 3'] });
+    await flush(60);
+    // The first hit the captcha; the second went straight to Wayback.
+    expect(asked.filter((a) => a === 'ph')).toHaveLength(1);
+    expect(loadEvidence(now)[SID2]).toMatchObject({ status: 'done', source: 'wayback' });
+
+    now += 11 * 60_000;
+    svc.archive({ steamId64: '76561198000000044', bmId: 'p3', name: 'C', reasons: ['CBL 3'] });
+    await flush(60);
+    expect(asked.filter((a) => a === 'ph')).toHaveLength(2);
   });
 
   it('falls back to the Wayback Machine when archive.ph asks for a captcha', async () => {

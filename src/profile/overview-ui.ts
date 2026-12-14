@@ -8,6 +8,7 @@ import { findProfileCopyAnchorH1, isProfileOverviewTab } from './identifiers';
 import {
   NOTE_TEMPLATE_REASONS,
   buildNoteTemplateText,
+  appendToProfileNoteEditor,
   fillProfileNoteEditor,
 } from './note-templates';
 
@@ -150,7 +151,7 @@ export const PlayerProfileOverviewUi = {
     const panel = buildEvidencePanel(
       entry,
       (text, btn) => {
-        if (fillProfileNoteEditor(escapeHtml(text))) {
+        if (appendToProfileNoteEditor(escapeHtml(text))) {
           btn.textContent = 'Inserted — review and click Save';
         } else {
           copyTextToClipboard(text);

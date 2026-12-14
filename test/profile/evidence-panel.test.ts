@@ -12,7 +12,7 @@ const entry = (status: string, extra: Record<string, unknown> = {}) => ({
       steamId64: SID,
       bmId: '555',
       name: 'Cheater',
-      at: '2026-12-13T20:00:00Z',
+      at: new Date().toISOString(),
       reasons: ['CBL 4.5', '1 VAC ban'],
       status,
       ...extra,

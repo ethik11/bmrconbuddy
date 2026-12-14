@@ -57,3 +57,25 @@ export function fillProfileNoteEditor(text: string): boolean {
   } catch {}
   return true;
 }
+
+/**
+ * Add `html` as a new paragraph at the end of the note editor, keeping whatever
+ * the admin has already typed (an empty editor is simply filled). Only ever
+ * called from the admin's own click; nothing is saved. Returns false when the
+ * editor is absent.
+ */
+export function appendToProfileNoteEditor(html: string): boolean {
+  const t = document.querySelector<HTMLElement>('.tiptap.ProseMirror[contenteditable="true"]');
+  if (!t) return false;
+  if (!(t.textContent || '').trim()) return fillProfileNoteEditor(html);
+  t.insertAdjacentHTML('beforeend', '<p>' + html + '</p>');
+  t.focus();
+  try {
+    const sel = window.getSelection();
+    if (sel) {
+      sel.selectAllChildren(t);
+      sel.collapseToEnd();
+    }
+  } catch {}
+  return true;
+}

@@ -62,7 +62,7 @@ export function buildEvidencePanel(
     btn.type = 'button';
     btn.className = 'bss-toolkit-btn bss-toolkit-btn--block bss-toolkit-btn--primary';
     btn.textContent = 'Insert into note';
-    btn.title = 'Fills the note box with the link; review it and click Save';
+    btn.title = 'Adds the link to the note box (keeping what you typed); review it and click Save';
     btn.addEventListener('click', () => onInsert(evidenceNoteText(e), btn));
     box.appendChild(btn);
   } else if (e.status === 'failed') {

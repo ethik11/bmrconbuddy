@@ -1,6 +1,6 @@
 import { storageGet, storageSet } from '../platform/storage';
 import type { HttpResult } from '../platform/http';
-import type { EvidenceEntry } from './model';
+import { cancelIfStale, PENDING_TIMEOUT_MS, TIMED_OUT_ERROR, type EvidenceEntry } from './model';
 import { captureArchivePh, findArchivePhSnapshot } from './archive-ph';
 import { captureSteamProfile, type WaybackCapture } from './wayback';
 
@@ -22,8 +22,8 @@ const FLAGGED_REPEAT_MS = 7 * 24 * 3600_000;
 const BAN_REPEAT_MS = 24 * 3600_000;
 /** A failed capture may be tried again after this. */
 const RETRY_FAILED_MS = 3600_000;
-/** Another tab's queued/archiving entry older than this was abandoned. */
-const STALE_PENDING_MS = 30 * 60_000;
+/** After archive.ph asks for a captcha, go straight to the Wayback Machine for this long. */
+const CAPTCHA_PAUSE_MS = 10 * 60_000;
 /** Pause between captures. */
 const GAP_MS = 20_000;
 /** Wait after the Wayback Machine says "too many requests". */
@@ -51,11 +51,14 @@ function normalize(e: EvidenceEntry & { bannedAt?: string }): EvidenceEntry {
   };
 }
 
-export function loadEvidence(): Entries {
+/** Every record; an archive left queued or in progress for 30 minutes reads as cancelled. */
+export function loadEvidence(now: number = Date.now()): Entries {
   const raw = storageGet<Entries | null>(STORAGE_KEY, null);
   if (!raw || typeof raw !== 'object') return {};
   const out: Entries = {};
-  for (const [k, e] of Object.entries(raw)) if (e && e.steamId64) out[k] = normalize(e);
+  for (const [k, e] of Object.entries(raw)) {
+    if (e && e.steamId64) out[k] = cancelIfStale(normalize(e), now);
+  }
   return out;
 }
 
@@ -96,6 +99,8 @@ export class EvidenceService {
   private running = false;
   /** SteamIDs whose manual archive.ph capture this tab is looking for. */
   private watching = new Set<string>();
+  /** archive.ph asked for a captcha: it is skipped until this time. */
+  private archivePhPausedUntil = 0;
 
   constructor(private readonly deps: EvidenceDeps) {}
 
@@ -114,7 +119,7 @@ export class EvidenceService {
   }
 
   private put(e: EvidenceEntry): void {
-    const all = loadEvidence();
+    const all = loadEvidence(0);
     all[e.steamId64] = e;
     saveEvidence(all);
     // One listener failing must not stop the others, or stall the capture queue.
@@ -134,17 +139,21 @@ export class EvidenceService {
   archive(req: ArchiveRequest): boolean {
     const now = this.now();
     const banned = req.reasons.includes(BANNED_REASON);
-    const prev = loadEvidence()[req.steamId64];
+    const prev = loadEvidence(now)[req.steamId64];
     if (prev) {
       const age = now - Date.parse(prev.at);
       const pendingHere = this.pending.has(req.steamId64);
-      const pendingElsewhere =
-        (prev.status === 'queued' || prev.status === 'archiving') && age < STALE_PENDING_MS;
+      // (One left pending for 30 minutes already reads as failed: see `cancelIfStale`.)
+      const pendingElsewhere = prev.status === 'queued' || prev.status === 'archiving';
       const skip =
         pendingHere ||
         pendingElsewhere ||
         (prev.status === 'done' && age < (banned ? BAN_REPEAT_MS : FLAGGED_REPEAT_MS)) ||
-        (prev.status === 'failed' && !banned && age < RETRY_FAILED_MS);
+        // A cancelled (timed-out) one was never really tried, so it may go again at once.
+        (prev.status === 'failed' &&
+          prev.error !== TIMED_OUT_ERROR &&
+          !banned &&
+          age < RETRY_FAILED_MS);
       if (skip) {
         const added = req.reasons.filter((r) => !prev.reasons.includes(r));
         if (added.length || (req.bmId && !prev.bmId)) {
@@ -176,7 +185,8 @@ export class EvidenceService {
   }
 
   private latest(id: string, fallback: EvidenceEntry): EvidenceEntry {
-    return loadEvidence()[id] ?? fallback;
+    // Raw on purpose: a capture that is running must not read as timed out to itself.
+    return loadEvidence(0)[id] ?? fallback;
   }
 
   private async pump(): Promise<void> {
@@ -188,9 +198,16 @@ export class EvidenceService {
         if (!first) await this.sleep(GAP_MS);
         first = false;
         const id = this.queue.shift()!;
-        const entry = loadEvidence()[id];
+        const entry = loadEvidence(0)[id];
         if (!entry) {
           this.pending.delete(id);
+          continue;
+        }
+        // Waited in line for 30 minutes: cancel it rather than archive that late.
+        if (this.now() - Date.parse(entry.at) >= PENDING_TIMEOUT_MS) {
+          this.put({ ...entry, status: 'failed', error: TIMED_OUT_ERROR });
+          this.pending.delete(id);
+          first = true;
           continue;
         }
         this.put({ ...entry, status: 'archiving' });
@@ -228,11 +245,18 @@ export class EvidenceService {
   /** archive.ph first; the Wayback Machine if archive.ph won't take it. */
   private async capture(id: string): Promise<Capture> {
     try {
+      // A captcha won't go away by asking again: leave archive.ph alone for a while.
+      if (this.now() < this.archivePhPausedUntil) {
+        throw new Error('archive.ph asked for a captcha a moment ago');
+      }
       return {
         ...(await captureArchivePh(id, this.deps.get, this.deps.sleep, this.deps.now)),
         source: 'archive.ph',
       };
     } catch (phErr) {
+      if (/asked for a captcha$/.test(errorText(phErr))) {
+        this.archivePhPausedUntil = this.now() + CAPTCHA_PAUSE_MS;
+      }
       try {
         return {
           ...(await captureSteamProfile(id, this.deps.get, this.deps.sleep, this.deps.now)),
@@ -249,11 +273,17 @@ export class EvidenceService {
    * capture failed): watch for their snapshot and record it when it appears.
    */
   watchManual(steamId64: string): void {
-    const entry = loadEvidence()[steamId64];
+    const entry = loadEvidence(this.now())[steamId64];
     if (!entry || this.watching.has(steamId64) || this.pending.has(steamId64)) return;
     this.watching.add(steamId64);
     const since = this.now();
-    this.put({ ...entry, status: 'archiving', error: undefined });
+    // A fresh attempt: restart its clock, or an old record would read as timed out.
+    this.put({
+      ...entry,
+      at: new Date(since).toISOString(),
+      status: 'archiving',
+      error: undefined,
+    });
     void (async () => {
       try {
         for (let i = 0; i < MANUAL_TRIES; i++) {
