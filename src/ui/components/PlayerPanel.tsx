@@ -177,7 +177,6 @@ function PlayerRow({
   actions,
   open,
   focused,
-  focusTick,
   now,
   onToggle,
   onActions,
@@ -190,9 +189,8 @@ function PlayerRow({
   teamkillAt: string | null;
   actions: UiActions;
   open: boolean;
+  /** This player is being jumped to: scroll here once their details are open. */
   focused: boolean;
-  /** The jump that focused this row (0 when not focused); a new one scrolls again. */
-  focusTick: number;
   now: number;
   onToggle: () => void;
   onActions: () => void;
@@ -204,17 +202,16 @@ function PlayerRow({
   const tkDelay = useMemo(() => teamkillBlinkDelayMs(teamkillAt, Date.now()), [teamkillAt]);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (focusTick && ref.current) {
+    if (focused && open && ref.current) {
       ref.current.scrollIntoView({ block: 'center', behavior: 'smooth' });
     }
-  }, [focusTick]);
+  }, [focused, open]);
 
   const cls = [
     'player',
     tkDelay != null ? 'row--tk-blink' : '',
     p.leftAt ? 'player--left' : att ? 'player--' + att.level : p.isAdmin ? 'player--admin' : '',
     open ? 'player--open' : '',
-    focused ? 'player--focused' : '',
     flashDelay != null ? 'player--flash' + (isRiskyJoin(p) ? ' player--flash-red' : '') : '',
   ].join(' ');
 
@@ -314,11 +311,14 @@ export function PlayerPanel({ store, actions }: { store: UiStore; actions: UiAct
   const players = useStore(store, (s) => s.players);
   const prefs = useStore(store, (s) => s.prefs);
   const focused = useStore(store, (s) => s.focusedPlayer);
-  const focusTick = useStore(store, (s) => s.focusTick);
   const evidence = useStore(store, (s) => s.evidence);
   const teamkills = useStore(store, (s) => s.teamkills);
   const squadNames = useStore(store, (s) => s.squadNames);
   const [openId, setOpenId] = useState<string | null>(null);
+  // A jump from the feed opens that player's details.
+  useEffect(() => {
+    if (focused) setOpenId(focused);
+  }, [focused]);
   const now = useNow(5_000);
 
   const counts = useMemo(() => viewCounts(players), [players]);
@@ -336,7 +336,7 @@ export function PlayerPanel({ store, actions }: { store: UiStore; actions: UiAct
   const groups = useMemo(
     () =>
       groupPlayers(
-        filterPlayers(players, prefs.playerView, prefs.playerQuery, where),
+        filterPlayers(players, prefs.playerView, prefs.playerQuery, where, squadNames),
         prefs.sortBy,
         squadNames,
       ),
@@ -368,7 +368,7 @@ export function PlayerPanel({ store, actions }: { store: UiStore; actions: UiAct
         <input
           class="search"
           type="search"
-          placeholder="Search name, SteamID, EOS, kit, flag…"
+          placeholder="Search name, SteamID, kit, vehicle, squad, flag…"
           value={prefs.playerQuery}
           onInput={(e) => store.setPrefs({ playerQuery: (e.target as HTMLInputElement).value })}
           aria-label="Search players"
@@ -505,7 +505,6 @@ export function PlayerPanel({ store, actions }: { store: UiStore; actions: UiAct
                       actions={actions}
                       open={openId === p.bmId}
                       focused={focused === p.bmId}
-                      focusTick={focused === p.bmId ? focusTick : 0}
                       now={now}
                       onToggle={() => setOpenId(openId === p.bmId ? null : p.bmId)}
                       onActions={() => actions.openActions(p.bmId)}

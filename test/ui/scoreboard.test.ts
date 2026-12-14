@@ -13,7 +13,7 @@ import {
 import { KIT_ICONS } from '../../src/ui/kit-icons';
 import { VEHICLE_ICONS } from '../../src/ui/vehicle-icons';
 import { mountDashboard } from '../../src/ui/mount';
-import { scoreboardTeams } from '../../src/ui/player-list';
+import { filterPlayers, scoreboardTeams } from '../../src/ui/player-list';
 import { UiStore } from '../../src/ui/store';
 
 function p(bmId: string, name: string, over: Partial<UiPlayer> = {}): UiPlayer {
@@ -113,6 +113,35 @@ describe('scoreboardTeams', () => {
     expect(t1.count).toBe(6);
     expect(t1.squads.map((s) => s.squad)).toEqual([2]);
     expect(t1.squads[0].players.map((x) => x.name)).toEqual(['Moss']);
+  });
+});
+
+describe('search by team, squad and squad name', () => {
+  const players = [
+    p('a', 'Alder', { team: 1, squad: 3 }),
+    p('b', 'Birch', { team: 2, squad: 3, role: 'RGF_Rifleman_01' }),
+    p('c', 'Cobalt', { team: 2, squad: 7, role: 'RGF_Medic_01' }),
+    p('d', 'Dune', { team: null, squad: null, leftAt: '2026-12-13T20:00:00Z' }),
+  ];
+  const names = { '2:3': { name: 'ARMOR', at: '2026-12-13T19:00:00Z' } };
+  const found = (q: string) =>
+    filterPlayers(players, 'all', q, undefined, names)
+      .map((x) => x.name)
+      .sort();
+
+  it('finds players by team, squad number, squad name and faction', () => {
+    expect(found('team 2')).toEqual(['Birch', 'Cobalt']);
+    expect(found('squad 3')).toEqual(['Alder', 'Birch']);
+    expect(found('armor')).toEqual(['Birch']);
+    expect(found('rgf')).toEqual(['Birch', 'Cobalt']);
+    // Players who left have no team or squad to match.
+    expect(found('dune')).toEqual(['Dune']);
+  });
+
+  it('works in the Scoreboard search too', () => {
+    const [t1, t2] = scoreboardTeams(players, 'armor', names);
+    expect(t1.squads).toHaveLength(0);
+    expect(t2.squads.map((s) => s.players.map((x) => x.name))).toEqual([['Birch']]);
   });
 });
 

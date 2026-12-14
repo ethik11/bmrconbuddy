@@ -94,7 +94,7 @@ function Who({ who, store }: { who: FeedPlayerRef; store: UiStore }) {
       class={cls}
       role="button"
       tabIndex={0}
-      title="Show in player list (opens their Battlemetrics profile if they left)"
+      title="Jump to this player and open their details (opens their Battlemetrics profile if they left)"
       onClick={focus}
       onKeyDown={(e) => e.key === 'Enter' && focus()}
     >

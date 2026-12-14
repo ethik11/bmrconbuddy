@@ -1,14 +1,13 @@
 import type { EvidenceEntry } from '../evidence/model';
 import { useLayoutEffect, useState } from 'preact/hooks';
 import {
-  playerSearchText,
   stampFeedEvent,
   type ChatChannel,
   type FeedCategory,
   type UiFeedEvent,
   type UiPlayer,
 } from './model';
-import { filterPlayers, matchesQuery } from './player-list';
+import { filterPlayers, matchesQuery, playerHaystack } from './player-list';
 
 /**
  * Tiny observable store for the dashboard UI. Data adapters push players and feed
@@ -68,10 +67,8 @@ export interface UiState {
   /** Names players gave their squads, from "created squad" lines (see `SquadNames`). */
   squadNames: SquadNames;
   prefs: UiPrefs;
-  /** bmId of a player the user jumped to (scroll + highlight). */
+  /** bmId of a player being jumped to (scroll to them, open their details); cleared a moment later. */
   focusedPlayer: string | null;
-  /** Counts jumps, so jumping to the same player again scrolls to them again. */
-  focusTick: number;
   view: DashboardView;
   /** Ban evidence (archived Steam profiles) by SteamID64. */
   evidence: Record<string, EvidenceEntry>;
@@ -81,6 +78,8 @@ export interface UiState {
 }
 
 const FEED_LIMIT = 600;
+/** How long a jump stays "in progress" (long enough for the list to redraw and scroll). */
+const FOCUS_MS = 1_000;
 
 const DEFAULT_PREFS: UiPrefs = {
   playerView: 'all',
@@ -186,6 +185,7 @@ export class UiStore {
   private state: UiState;
   private listeners = new Set<Listener>();
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
+  private focusTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(initial?: Partial<UiState>) {
     this.state = {
@@ -204,7 +204,6 @@ export class UiStore {
       squadNames: {},
       prefs: DEFAULT_PREFS,
       focusedPlayer: null,
-      focusTick: 0,
       view: 'new',
       consoleHeight: 0,
       evidence: {},
@@ -287,15 +286,18 @@ export class UiStore {
   }
 
   /**
-   * Jump to a connected player: scroll to their row and outline it. If the
-   * search, the view (Attention / Admins / Disconnected) or the team / squad
+   * Jump to a connected player: scroll to their row and open their details. If
+   * the search, the view (Attention / Admins / Disconnected) or the team / squad
    * filter is hiding them, only what hides them is cleared, so the jump always
    * lands. The Scoreboard has no view or team filter, so only its search counts.
+   * The jump is forgotten a moment later, so nothing scrolls again on its own
+   * and jumping to the same player again works.
    */
   focusPlayer(p: UiPlayer): void {
     const prefs = this.state.prefs;
+    const names = this.state.squadNames;
     const patch: Partial<UiPrefs> = {};
-    if (!matchesQuery(playerSearchText(p), prefs.playerQuery)) patch.playerQuery = '';
+    if (!matchesQuery(playerHaystack(p, names), prefs.playerQuery)) patch.playerQuery = '';
     if (this.state.view !== 'scoreboard') {
       const where = { team: prefs.teamFilter, squad: prefs.squadFilter };
       if (!filterPlayers([p], prefs.playerView, '').length) patch.playerView = 'all';
@@ -304,11 +306,12 @@ export class UiStore {
         patch.squadFilter = null;
       }
     }
+    if (this.focusTimer) clearTimeout(this.focusTimer);
     this.set({
       focusedPlayer: p.bmId,
-      focusTick: this.state.focusTick + 1,
       ...(Object.keys(patch).length ? { prefs: { ...prefs, ...patch } } : {}),
     });
+    this.focusTimer = setTimeout(() => this.set({ focusedPlayer: null }), FOCUS_MS);
   }
 
   showToast(text: string): void {

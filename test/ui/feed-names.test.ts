@@ -60,22 +60,36 @@ describe('feed player names', () => {
     expect(open).toHaveBeenCalledWith('/rcon/players/p2', '_blank', 'noopener');
   });
 
-  it('clicking the same name again scrolls to the player again', async () => {
+  it("a jump opens the player's details and scrolls there; a later jump scrolls again", async () => {
     const scrolled = vi.fn();
     Element.prototype.scrollIntoView = scrolled;
     const store = new UiStore();
-    store.upsertPlayers([blankPlayer('p1', 'Here')]);
+    store.upsertPlayers([blankPlayer('p1', 'Here'), blankPlayer('p2', 'Other')]);
     store.addFeed([chat('1', 'p1', 'Here')]);
     const host = document.createElement('div');
     document.body.appendChild(host);
     unmount = mountDashboard(host, store, actions);
-    const name = host.shadowRoot!.querySelector<HTMLElement>('.ev .who')!;
+    const root = host.shadowRoot!;
+    const name = root.querySelector<HTMLElement>('.ev .who')!;
+    const row = (): HTMLElement =>
+      [...root.querySelectorAll<HTMLElement>('.player')].find((r) =>
+        r.textContent!.includes('Here'),
+      )!;
+    expect(row().getAttribute('aria-expanded')).toBe('false');
 
     name.click();
-    await new Promise((r) => setTimeout(r, 50));
+    await new Promise((r) => setTimeout(r, 80));
+    expect(row().getAttribute('aria-expanded')).toBe('true');
+    expect(root.querySelectorAll('.p-detail')).toHaveLength(1);
     expect(scrolled).toHaveBeenCalledTimes(1);
+
+    // The jump is over a moment later (nothing stays highlighted)…
+    await new Promise((r) => setTimeout(r, 1100));
+    expect(store.get().focusedPlayer).toBeNull();
+    expect(row().getAttribute('aria-expanded')).toBe('true');
+    // …so clicking the name again jumps again.
     name.click();
-    await new Promise((r) => setTimeout(r, 50));
+    await new Promise((r) => setTimeout(r, 80));
     expect(scrolled).toHaveBeenCalledTimes(2);
   });
 

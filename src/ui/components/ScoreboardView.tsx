@@ -69,7 +69,6 @@ function ScoreRow({
   p,
   open,
   focused,
-  focusTick,
   evidence,
   actions,
   onToggle,
@@ -77,9 +76,8 @@ function ScoreRow({
 }: {
   p: UiPlayer;
   open: boolean;
+  /** This player is being jumped to: scroll here once their details are open. */
   focused: boolean;
-  /** The jump that focused this row (0 when not focused); a new one scrolls again. */
-  focusTick: number;
   evidence: EvidenceEntry | undefined;
   /** When this player last team-killed (ISO), if they have. */
   teamkillAt: string | null;
@@ -95,10 +93,10 @@ function ScoreRow({
   const tkDelay = useMemo(() => teamkillBlinkDelayMs(teamkillAt, Date.now()), [teamkillAt]);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (focusTick && ref.current) {
+    if (focused && open && ref.current) {
       ref.current.scrollIntoView({ block: 'center', behavior: 'smooth' });
     }
-  }, [focusTick]);
+  }, [focused, open]);
 
   const cls = [
     'sb-row',
@@ -106,7 +104,6 @@ function ScoreRow({
     att ? 'sb-row--' + att.level : '',
     p.isAdmin ? 'sb-row--admin' : '',
     open ? 'sb-row--open' : '',
-    focused ? 'sb-row--focused' : '',
     flashDelay != null ? 'player--flash' + (isRiskyJoin(p) ? ' player--flash-red' : '') : '',
   ].join(' ');
   const why = att ? att.reasons.join(' · ') : undefined;
@@ -177,7 +174,6 @@ function TeamTable({
   t,
   openId,
   focused,
-  focusTick,
   evidence,
   actions,
   onToggle,
@@ -188,7 +184,6 @@ function TeamTable({
   teamkills: Record<string, string>;
   openId: string | null;
   focused: string | null;
-  focusTick: number;
   evidence: Record<string, EvidenceEntry>;
   actions: UiActions;
   onToggle: (bmId: string) => void;
@@ -244,7 +239,6 @@ function TeamTable({
                   p={p}
                   open={openId === p.bmId}
                   focused={focused === p.bmId}
-                  focusTick={focused === p.bmId ? focusTick : 0}
                   evidence={p.steamId64 ? evidence[p.steamId64] : undefined}
                   actions={actions}
                   onToggle={() => onToggle(p.bmId)}
@@ -282,10 +276,13 @@ export function ScoreboardView({ store, actions }: { store: UiStore; actions: Ui
   const query = useStore(store, (s) => s.prefs.playerQuery);
   const evidence = useStore(store, (s) => s.evidence);
   const focused = useStore(store, (s) => s.focusedPlayer);
-  const focusTick = useStore(store, (s) => s.focusTick);
   const teamkills = useStore(store, (s) => s.teamkills);
   const saved = useStore(store, (s) => s.scoreboardFeedWidth);
   const [openId, setOpenId] = useState<string | null>(null);
+  // A jump from the feed opens that player's details.
+  useEffect(() => {
+    if (focused) setOpenId(focused);
+  }, [focused]);
   /** Feed width while the divider is being dragged (px), before it is saved. */
   const [dragging, setDragging] = useState<number | null>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -356,7 +353,6 @@ export function ScoreboardView({ store, actions }: { store: UiStore; actions: Ui
       t={t}
       openId={openId}
       focused={focused}
-      focusTick={focusTick}
       evidence={evidence}
       actions={actions}
       onToggle={(id) => setOpenId(openId === id ? null : id)}

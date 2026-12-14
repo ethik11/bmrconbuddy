@@ -49,6 +49,23 @@ export function matchesQuery(haystack: string, query: string): boolean {
   return haystack.indexOf(q.toLowerCase()) !== -1;
 }
 
+/**
+ * Everything the player search looks through: the player's own text (name, ids,
+ * kit, vehicle, flags; the kit carries the faction, e.g. "usa") plus where they
+ * are: "team 1", "squad 3" and the squad's name when we know it.
+ */
+export function playerHaystack(p: UiPlayer, squadNames: SquadNames = {}): string {
+  let text = playerSearchText(p);
+  if (!p.leftAt && p.team) {
+    text += ' team ' + p.team;
+    if (p.squad) {
+      const name = squadName(squadNames, p.team, p.squad);
+      text += ' squad ' + p.squad + (name ? ' ' + name.toLowerCase() : '');
+    }
+  }
+  return text;
+}
+
 export interface TeamSquadFilter {
   team: TeamFilter;
   /** null = every squad; 0 = players in no squad. */
@@ -67,21 +84,22 @@ export function filterPlayers(
   view: PlayerView,
   query: string,
   where: TeamSquadFilter = NO_FILTER,
+  squadNames: SquadNames = {},
 ): UiPlayer[] {
   return players.filter((p) => {
     if (view === 'disconnected') {
       if (!p.leftAt) return false;
-      return matchesQuery(playerSearchText(p), query);
+      return matchesQuery(playerHaystack(p, squadNames), query);
     }
     if (p.leftAt) {
       if (view !== 'all' || where.team || where.squad != null) return false;
-      return matchesQuery(playerSearchText(p), query);
+      return matchesQuery(playerHaystack(p, squadNames), query);
     }
     if (where.team && p.team !== where.team) return false;
     if (where.squad != null && (p.squad ?? 0) !== where.squad) return false;
     if (view === 'attention' && !playerAttention(p)) return false;
     if (view === 'admins' && !p.isAdmin) return false;
-    return matchesQuery(playerSearchText(p), query);
+    return matchesQuery(playerHaystack(p, squadNames), query);
   });
 }
 
@@ -301,7 +319,7 @@ export function scoreboardTeams(
           name: squadName(squadNames, team, s),
           vehicle: s === 0 ? null : commonVehicle(members),
           players: members
-            .filter((p) => matchesQuery(playerSearchText(p), query))
+            .filter((p) => matchesQuery(playerHaystack(p, squadNames), query))
             .sort((a, b) =>
               a.squadLeader !== b.squadLeader ? (a.squadLeader ? -1 : 1) : byName(a, b),
             ),

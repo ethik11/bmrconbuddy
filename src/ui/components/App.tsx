@@ -44,7 +44,7 @@ function Header({ store, actions }: { store: UiStore; actions: UiActions }) {
         <input
           class="search header-search"
           type="search"
-          placeholder="Find player, kit, SteamID…"
+          placeholder="Find player, kit, squad, SteamID…"
           value={query}
           onInput={(e) => store.setPrefs({ playerQuery: (e.target as HTMLInputElement).value })}
           aria-label="Search players"
