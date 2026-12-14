@@ -20,7 +20,7 @@ afterEach(() => {
 
 describe('applyServerIdentity', () => {
   it('paints the teal bar and NL #1 pill on the known beginner server', () => {
-    setPath('/rcon/servers/34935347');
+    setPath('/rcon/servers/40375266');
     document.body.innerHTML = '<h1>Northern Lights #1</h1>';
 
     applyServerIdentity();
@@ -31,23 +31,21 @@ describe('applyServerIdentity', () => {
 
     const pill = document.querySelector('[' + SERVER_IDENTITY_ATTR + ']');
     expect(pill?.textContent).toBe('NL #1');
-    expect(pill?.getAttribute(SERVER_IDENTITY_ATTR)).toBe('34935347');
+    expect(pill?.getAttribute(SERVER_IDENTITY_ATTR)).toBe('40375266');
     expect(document.querySelector('h1')?.classList.contains(SERVER_H1_WITH_PILL_CLASS)).toBe(true);
   });
 
-  it('updates the chrome when switching from NL #1 to NL #2', () => {
-    setPath('/rcon/servers/34935347');
+  it('drops the NL pill when switching from NL #1 to an unknown server', () => {
+    setPath('/rcon/servers/40375266');
     document.body.innerHTML = '<h1>Northern Lights #1</h1>';
     applyServerIdentity();
 
-    setPath('/rcon/servers/40375266');
-    document.body.innerHTML = '<h1>Northern Lights #2</h1>';
+    setPath('/rcon/servers/22222222');
+    document.body.innerHTML = '<h1>Some Other Server</h1>';
     applyServerIdentity();
 
-    expect(document.documentElement.style.getPropertyValue(SERVER_ACCENT_VAR)).toBe('#fbbf24');
-    const pills = document.querySelectorAll('[' + SERVER_IDENTITY_ATTR + ']');
-    expect(pills).toHaveLength(1);
-    expect(pills[0].textContent).toBe('NL #2');
+    expect(document.documentElement.style.getPropertyValue(SERVER_ACCENT_VAR)).toBe('#64748b');
+    expect(document.querySelectorAll('[' + SERVER_IDENTITY_ATTR + ']')).toHaveLength(0);
   });
 
   it('keeps a slate bar and no named pill on an unknown server', () => {
@@ -63,7 +61,7 @@ describe('applyServerIdentity', () => {
 
   it('retries the pill once after 400ms if the dashboard h1 is not ready', () => {
     vi.useFakeTimers();
-    setPath('/rcon/servers/34935347');
+    setPath('/rcon/servers/40375266');
     document.body.innerHTML = '';
 
     applyServerIdentity();
@@ -79,7 +77,7 @@ describe('applyServerIdentity', () => {
 
 describe('clearServerIdentity', () => {
   it('removes the bar, CSS variable, and pill', () => {
-    setPath('/rcon/servers/34935347');
+    setPath('/rcon/servers/40375266');
     document.body.innerHTML = '<h1>Northern Lights #1</h1>';
     applyServerIdentity();
 

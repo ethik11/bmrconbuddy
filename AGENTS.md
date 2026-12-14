@@ -29,8 +29,8 @@ importing `src/app/routing.ts`** (the lifecycle orchestrator). That inversion is
 apparent `highlight ↔ routing` and `feed ↔ main` cycles from being real. Don't move settings/
 singleton accessors into `routing.ts`.
 
-GM APIs (`$` import) appear in exactly five modules: `platform/storage`, `platform/clipboard`,
-`platform/menu`, `cbl/graphql`, `steam/ban-lookup`. Keep pure/DOM logic free of `$` so it stays unit-testable.
+GM APIs (`$` import) appear in exactly seven modules: `platform/storage`, `platform/clipboard`,
+`platform/menu`, `platform/page-window`, `platform/http`, `cbl/graphql`, `steam/ban-lookup`. Keep pure/DOM logic free of `$` so it stays unit-testable.
 
 ## Invariants — do not "clean these up"
 
@@ -48,7 +48,7 @@ These were deliberate in the original and are load-bearing:
   causes duplicate DOM injection.
 - **`@match` is any RCON server** (`https://www.battlemetrics.com/rcon/servers/*`) plus all player
   profiles. The runtime guard in `src/server-config.ts` is `/rcon/servers/<digits>` so the servers
-  index does not start the dashboard. Known-id accents (NL #1 teal, NL #2 gold) live in the same
+  index does not start the dashboard. Known-id accents (NL #1 teal; NL #2 is shut down) live in the same
   module; do not hardcode those ids in routing or CSS.
 - **Timing constants** (400/50/300/750/60/350/40/200 ms) and the three separate MutationObservers
   are behaviour — keep them. The `history.pushState/replaceState` patch must run exactly once.
@@ -79,11 +79,17 @@ read them from `app/state.ts` rather than importing `app/routing.ts`. Add its `d
 
 Bump `version` in `package.json`, commit, then `git tag v<version> && git push --tags`. The
 [release workflow](.github/workflows/release.yml) builds and attaches `bmr-con-buddy.user.js` +
-`.meta.js` to a GitHub Release **and then deploys GitHub Pages** from `docs/` so
-https://ethik11.github.io/bmrconbuddy/ picks up the new tag and release notes. Installed
-clients auto-update via the banner's `@updateURL`. Docs-only edits on `main` also republish
-via [pages.yml](.github/workflows/pages.yml). The repo Pages source must be **GitHub Actions**
-(Settings → Pages → Source), not the legacy `main` `/docs` branch, or those deploy jobs fail.
+`.meta.js` to a GitHub Release. Installed clients auto-update via the banner's `@updateURL`.
+The install site https://ethik11.github.io/bmrconbuddy/ is served by GitHub Pages from
+`main` `/docs` and republishes whenever `docs/` changes on `main`; it reads the latest
+version and release notes live from the GitHub API, so a new release shows up there at once
+with no redeploy.
+
+The install page is also an updater: the script `@match`es it and, there only, writes its
+`@version` on `<html data-bmr-con-buddy>` (`src/app/install-page.ts`; nothing else runs on
+that page). `docs/index.html` compares that with the latest release to show "Update
+available", "You're up to date" or the first-install steps. Write release notes as `- `
+bullet lists: the page's timeline shows those bullets.
 
 ## Dependencies
 

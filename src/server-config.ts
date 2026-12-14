@@ -9,10 +9,15 @@
  * build time, where those globals do not exist.
  */
 
+/** The GitHub Pages install / update page (docs/index.html). */
+const INSTALL_PAGE_MATCH = 'https://ethik11.github.io/bmrconbuddy/*';
+
 /** `@match` patterns for the generated userscript banner. */
 export const MATCH_PATTERNS: string[] = [
   'https://www.battlemetrics.com/rcon/servers/*',
   'https://www.battlemetrics.com/rcon/players/*',
+  // The install page: the script only tells it which version is installed.
+  INSTALL_PAGE_MATCH,
 ];
 
 /**
@@ -29,10 +34,15 @@ export interface KnownServerIdentity {
   accent: string;
 }
 
-/** Named identity chrome for community servers we care about at a glance. */
+/**
+ * Named identity chrome for community servers we care about at a glance.
+ *
+ * 40375266 is the live "Northern Lights #1" listing. The old NL #1 id (34935347)
+ * was removed from Battlemetrics, and NL #2 has been shut down, so neither is
+ * listed. A future server gets its own entry (e.g. gold `#fbbf24` was NL #2's).
+ */
 export const KNOWN_SERVERS: Readonly<Record<string, KnownServerIdentity>> = {
-  '34935347': { label: 'NL #1', accent: '#2dd4bf' },
-  '40375266': { label: 'NL #2', accent: '#fbbf24' },
+  '40375266': { label: 'NL #1', accent: '#2dd4bf' },
 };
 
 export interface ServerIdentityLook {

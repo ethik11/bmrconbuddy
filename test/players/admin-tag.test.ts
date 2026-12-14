@@ -1,5 +1,7 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
+import { ADMIN_TAG_NAME_CLASS, ADMIN_TAG_NAME_MARK_ATTR } from '../../src/constants';
 import {
+  AdminTagNameStyler,
   isAdminBadgeTitle,
   badgeTitlesIncludeAdminTag,
   scopeHasAdminTag,
@@ -47,5 +49,48 @@ describe('scopeHasAdminTag (jsdom)', () => {
   it('is false when only non-admin flags are present', () => {
     document.body.innerHTML = '<div id="s"><span title="Sus"></span></div>';
     expect(scopeHasAdminTag(document.getElementById('s'))).toBe(false);
+  });
+
+  it('ignores past names in the Identifiers table (e.g. "AdminSlayer")', () => {
+    document.body.innerHTML =
+      '<div id="s"><table><tr><td data-title="Identifier">' +
+      '<span title="AdminSlayer">AdminSlayer</span></td></tr></table></div>';
+    expect(scopeHasAdminTag(document.getElementById('s'))).toBe(false);
+  });
+});
+
+describe('AdminTagNameStyler.applyToProfileHeader (jsdom)', () => {
+  afterEach(() => {
+    document.body.innerHTML = '';
+    window.history.pushState({}, '', '/');
+  });
+
+  it('colors a plain-text profile h1 (current Battlemetrics markup) for an admin', () => {
+    window.history.pushState({}, '', '/rcon/players/65198');
+    document.body.innerHTML =
+      '<main><h1 title=" Brot"> Brot</h1><svg title="NL Squad Admin"></svg></main>';
+    AdminTagNameStyler.applyToProfileHeader();
+    const h1 = document.querySelector('h1')!;
+    expect(h1.classList.contains(ADMIN_TAG_NAME_CLASS)).toBe(true);
+    expect(h1.getAttribute(ADMIN_TAG_NAME_MARK_ATTR)).toBe('1');
+  });
+
+  it('leaves a non-admin plain-text h1 alone', () => {
+    window.history.pushState({}, '', '/rcon/players/65198');
+    document.body.innerHTML = '<main><h1 title=" Brot"> Brot</h1></main>';
+    AdminTagNameStyler.applyToProfileHeader();
+    const h1 = document.querySelector('h1')!;
+    expect(h1.classList.contains(ADMIN_TAG_NAME_CLASS)).toBe(false);
+    expect(h1.style.color).toBe('');
+  });
+
+  it('still colors the player link inside a legacy h1', () => {
+    window.history.pushState({}, '', '/rcon/players/65198');
+    document.body.innerHTML =
+      '<main><h1><a href="/rcon/players/65198">Brot</a></h1>' +
+      '<span title="NL Squad Admin"></span></main>';
+    AdminTagNameStyler.applyToProfileHeader();
+    expect(document.querySelector('h1 a')!.classList.contains(ADMIN_TAG_NAME_CLASS)).toBe(true);
+    expect(document.querySelector('h1')!.classList.contains(ADMIN_TAG_NAME_CLASS)).toBe(false);
   });
 });

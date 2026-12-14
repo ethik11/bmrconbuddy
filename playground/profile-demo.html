@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Player page stand-in — profile archive</title>
+    <style>
+      body {
+        margin: 0;
+        font:
+          14px system-ui,
+          sans-serif;
+        background: #121519;
+        color: #aab4c3;
+      }
+      .page {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 28px;
+        padding: 24px 32px;
+        max-width: 1100px;
+      }
+      .stand-in {
+        grid-column: 1 / -1;
+        font-size: 12px;
+        color: #6b7585;
+        border: 1px dashed #3a4352;
+        border-radius: 6px;
+        padding: 6px 10px;
+      }
+      h1 {
+        color: #dde3ec;
+        font-size: 24px;
+        margin: 0;
+      }
+      .tabs {
+        display: flex;
+        gap: 18px;
+        border-bottom: 1px solid #262c35;
+        margin: 12px 0 0;
+      }
+      .tabs span {
+        padding: 8px 0;
+        color: #8b97a8;
+      }
+      .tabs span.on {
+        color: #dde3ec;
+        border-bottom: 2px solid #3b82f6;
+      }
+      .callout {
+        position: relative;
+        outline: 2px dashed #22c55e;
+        outline-offset: 8px;
+        border-radius: 4px;
+        width: 260px;
+      }
+      .callout::after {
+        content: 'Added by RCON Buddy';
+        position: absolute;
+        left: 280px;
+        top: 0;
+        color: #4ade80;
+        font-weight: 700;
+        white-space: nowrap;
+      }
+      .card {
+        background: #171b21;
+        border: 1px solid #262c35;
+        border-radius: 8px;
+        padding: 14px 16px;
+        margin-bottom: 14px;
+      }
+      .card h3 {
+        margin: 0 0 10px;
+        color: #dde3ec;
+        font-size: 14px;
+      }
+      .row {
+        display: flex;
+        justify-content: space-between;
+        padding: 4px 0;
+        border-bottom: 1px solid #1e232b;
+      }
+      .editor {
+        min-height: 70px;
+        background: #0f1216;
+        border: 1px solid #2a3340;
+        border-radius: 6px;
+        padding: 10px;
+        color: #c9d2de;
+      }
+      .save {
+        margin-top: 8px;
+        display: inline-block;
+        background: #2563eb;
+        color: #fff;
+        border-radius: 6px;
+        padding: 6px 14px;
+        font-weight: 600;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <div class="stand-in">
+        Stand-in for a Battlemetrics player page, Overview tab (made-up player). The green outline
+        marks what RCON Buddy adds.
+      </div>
+      <div>
+        <h1>Paperclip</h1>
+        <div class="tabs">
+          <span class="on">Overview</span><span>Sessions</span><span>Identifiers</span
+          ><span>Notes</span>
+        </div>
+        <div id="root" class="bss-toolkit-profile-actions callout">
+          <button
+            type="button"
+            class="bss-toolkit-btn bss-toolkit-btn--block bss-toolkit-btn--primary"
+          >
+            Copy Player Info
+          </button>
+          <button type="button" class="bss-toolkit-btn bss-toolkit-btn--block">Note Menu</button>
+        </div>
+        <div class="card">
+          <h3>Player info</h3>
+          <div class="row"><span>First seen</span><span>Mar 2, 2025</span></div>
+          <div class="row"><span>Time played</span><span>412 h</span></div>
+          <div class="row"><span>Servers</span><span>3</span></div>
+        </div>
+      </div>
+      <div>
+        <div class="card">
+          <h3>Add note</h3>
+          <div class="editor tiptap ProseMirror" contenteditable="true"></div>
+          <span class="save">Save</span>
+        </div>
+        <div class="card">
+          <h3>Recent sessions</h3>
+          <div class="row"><span>NL #1</span><span>2 h ago</span></div>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="./profile-demo.ts"></script>
+  </body>
+</html>

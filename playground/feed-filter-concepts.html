@@ -1,0 +1,606 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Feed filter concepts (made-up data)</title>
+    <style>
+      :root {
+        --bg: #121519;
+        --panel: #181c22;
+        --panel-2: #1e232b;
+        --row-hover: #232a34;
+        --border: #2a313c;
+        --border-soft: #222831;
+        --text: #dde3ec;
+        --text-2: #aab4c3;
+        --muted: #7d8899;
+        --accent: #2dd4bf;
+        --red: #f87171;
+        --yellow: #facc15;
+        --blue: #60a5fa;
+        --purple: #c084fc;
+        --slate: #94a3b8;
+        --dark: #64748b;
+        --t1: #60a5fa;
+        --t2: #f59e0b;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #0b0d10;
+        color: var(--text);
+        font:
+          13px/1.4 system-ui,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
+      }
+      .stage {
+        padding: 34px 18px 18px;
+        display: grid;
+        grid-template-columns: 640px 1fr;
+        gap: 22px;
+        align-items: start;
+      }
+      .notes h2 {
+        margin: 0 0 4px;
+        font-size: 18px;
+      }
+      .notes .kicker {
+        color: var(--accent);
+        font-weight: 700;
+        font-size: 12px;
+        letter-spacing: 0.6px;
+        text-transform: uppercase;
+      }
+      .notes p {
+        color: var(--text-2);
+        margin: 8px 0;
+      }
+      .notes ul {
+        color: var(--text-2);
+        padding-left: 18px;
+        margin: 6px 0;
+      }
+      .notes li {
+        margin: 3px 0;
+      }
+      .notes b {
+        color: var(--text);
+      }
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        overflow: visible;
+        position: relative;
+      }
+      .bar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 10px;
+        border-bottom: 1px solid var(--border-soft);
+        position: relative;
+      }
+      .search {
+        flex: 1;
+        min-width: 0;
+        height: 30px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 0 10px;
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        color: var(--muted);
+      }
+      .btn {
+        height: 30px;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 0 10px;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        background: var(--panel-2);
+        color: var(--text-2);
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .btn.on {
+        color: var(--text);
+        border-color: #3a4352;
+      }
+      .badge {
+        min-width: 18px;
+        height: 18px;
+        padding: 0 5px;
+        border-radius: 9px;
+        background: var(--accent);
+        color: #0b0e12;
+        font-size: 11px;
+        font-weight: 800;
+        display: inline-grid;
+        place-items: center;
+      }
+      .badge.warn {
+        background: var(--yellow);
+      }
+      .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--c);
+        display: inline-block;
+        flex: none;
+      }
+      .muted {
+        color: var(--muted);
+      }
+      /* menu */
+      .menu {
+        position: absolute;
+        z-index: 5;
+        top: 44px;
+        right: 10px;
+        width: 300px;
+        background: #12161b;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        box-shadow: 0 12px 30px #0009;
+        padding: 6px;
+      }
+      .menu.left {
+        left: 10px;
+        right: auto;
+      }
+      .mt {
+        padding: 8px 8px 4px;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.6px;
+        text-transform: uppercase;
+        color: var(--muted);
+        display: flex;
+        justify-content: space-between;
+      }
+      .mt a {
+        color: var(--accent);
+        text-transform: none;
+        letter-spacing: 0;
+        font-weight: 600;
+      }
+      .mi {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 8px;
+        border-radius: 6px;
+        color: var(--text-2);
+      }
+      .mi:hover {
+        background: var(--panel-2);
+      }
+      .mi .n {
+        margin-left: auto;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .mi.off {
+        color: var(--muted);
+      }
+      .mi.off .dot {
+        opacity: 0.35;
+      }
+      .ck {
+        width: 15px;
+        height: 15px;
+        border-radius: 4px;
+        border: 1px solid #3a4352;
+        display: grid;
+        place-items: center;
+        font-size: 11px;
+        color: #0b0e12;
+        flex: none;
+      }
+      .ck.on {
+        background: var(--accent);
+        border-color: var(--accent);
+      }
+      .sep {
+        height: 1px;
+        background: var(--border-soft);
+        margin: 6px 4px;
+      }
+      .sw {
+        margin-left: auto;
+        width: 28px;
+        height: 16px;
+        border-radius: 8px;
+        background: #3a4352;
+        position: relative;
+        flex: none;
+      }
+      .sw::after {
+        content: '';
+        position: absolute;
+        top: 2px;
+        left: 2px;
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: #cbd5e1;
+      }
+      .sw.on {
+        background: var(--accent);
+      }
+      .sw.on::after {
+        left: 14px;
+        background: #0b0e12;
+      }
+      .chg {
+        display: flex;
+        gap: 4px;
+        padding: 2px 8px 6px;
+        flex-wrap: wrap;
+      }
+      .chan {
+        padding: 3px 8px;
+        border-radius: 5px;
+        border: 1px solid var(--border);
+        color: var(--text-2);
+        font-size: 12px;
+        font-weight: 600;
+      }
+      .chan.on {
+        background: #60a5fa22;
+        border-color: #60a5fa66;
+        color: #bfdbfe;
+      }
+      .chan.off {
+        color: var(--muted);
+        text-decoration: line-through;
+      }
+      /* feed */
+      .feed {
+        padding: 4px 0;
+      }
+      .ev {
+        display: grid;
+        grid-template-columns: 58px 4px 1fr;
+        gap: 8px;
+        padding: 5px 10px;
+        align-items: start;
+      }
+      .ev time {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .ev .b {
+        width: 3px;
+        align-self: stretch;
+        border-radius: 2px;
+        background: var(--c);
+      }
+      .ev .who1 {
+        color: var(--t1);
+        font-weight: 600;
+      }
+      .ev .who2 {
+        color: var(--t2);
+        font-weight: 600;
+      }
+      .tag {
+        font-size: 10px;
+        font-weight: 800;
+        padding: 1px 5px;
+        border-radius: 4px;
+        background: #ffffff12;
+        color: var(--text-2);
+        margin-right: 4px;
+      }
+      .ev.tk {
+        background: #f8717114;
+      }
+      .ev.dim {
+        opacity: 0.5;
+      }
+      .foot {
+        padding: 8px 10px;
+        border-top: 1px solid var(--border-soft);
+        display: flex;
+        gap: 8px;
+      }
+      .foot span {
+        flex: 1;
+        height: 30px;
+        border-radius: 6px;
+        background: var(--bg);
+        border: 1px solid var(--border);
+        color: var(--muted);
+        padding: 6px 10px;
+      }
+      .foot b {
+        background: #2563eb;
+        color: #fff;
+        border-radius: 6px;
+        padding: 6px 14px;
+      }
+      /* design-specific */
+      .icon-tog {
+        width: 30px;
+        height: 30px;
+        border-radius: 6px;
+        display: grid;
+        place-items: center;
+        border: 1px solid var(--border);
+        background: var(--panel-2);
+        font-size: 12px;
+        font-weight: 800;
+        color: var(--c);
+        position: relative;
+      }
+      .icon-tog.off {
+        color: var(--muted);
+        background: transparent;
+        border-style: dashed;
+        opacity: 0.55;
+      }
+      .tip {
+        position: absolute;
+        top: -26px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: #000;
+        color: #fff;
+        padding: 3px 7px;
+        border-radius: 4px;
+        font-size: 11px;
+        white-space: nowrap;
+        font-weight: 600;
+        z-index: 6;
+      }
+      .tabs {
+        display: flex;
+        gap: 2px;
+        background: var(--bg);
+        padding: 3px;
+        border-radius: 7px;
+        border: 1px solid var(--border);
+      }
+      .tab {
+        padding: 4px 10px;
+        border-radius: 5px;
+        color: var(--muted);
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .tab.on {
+        background: var(--panel-2);
+        color: var(--text);
+        box-shadow: inset 0 -2px 0 var(--accent);
+      }
+      .token {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        height: 22px;
+        padding: 0 6px;
+        border-radius: 5px;
+        font-size: 12px;
+        font-weight: 600;
+        background: #ffffff0d;
+        color: var(--text-2);
+        border: 1px solid var(--border);
+        white-space: nowrap;
+      }
+      .token.hide {
+        color: #fca5a5;
+        border-color: #f8717155;
+        background: #f8717110;
+      }
+      .token .x {
+        color: var(--muted);
+      }
+      .pill {
+        height: 26px;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 0 9px;
+        border-radius: 13px;
+        border: 1px solid var(--border);
+        color: var(--text-2);
+        font-weight: 600;
+        font-size: 12px;
+        white-space: nowrap;
+      }
+      .pill.on {
+        border-color: color-mix(in srgb, var(--c) 60%, transparent);
+        background: color-mix(in srgb, var(--c) 14%, transparent);
+        color: var(--text);
+      }
+      .pill.off {
+        color: var(--muted);
+      }
+      .search .kbd {
+        margin-left: auto;
+        font-size: 11px;
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        padding: 0 5px;
+        color: var(--muted);
+      }
+      .stack {
+        display: flex;
+        flex-direction: column;
+        gap: 0;
+      }
+      .legend {
+        display: flex;
+        gap: 10px;
+        padding: 0 10px 8px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app" class="stage"></div>
+    <script>
+      // Made-up feed lines.
+      const FEED = [
+        [
+          '4:58 PM',
+          'tk',
+          '--red',
+          '<span class="who2">Mossy</span> team killed <span class="who2">Rookie Ray</span>',
+        ],
+        [
+          '4:58 PM',
+          'chat',
+          '--blue',
+          '<span class="tag">ALL</span><span class="who1">Pumice</span> need a medic at C',
+        ],
+        [
+          '4:58 PM',
+          'admin',
+          '--yellow',
+          '<span class="who1">Lt. Waffles</span> warned <span class="who2">Umber</span> (Stop mic spamming)',
+        ],
+        ['4:59 PM', 'join', '--slate', '<span class="who2">Indigo</span> joined'],
+        [
+          '4:59 PM',
+          'chat',
+          '--blue',
+          '<span class="tag">TEAM</span><span class="who2">Juniper</span> logi on the way',
+        ],
+        [
+          '4:59 PM',
+          'trigger',
+          '--dark',
+          'Auto-Warn | Vehicles requiring crewman → <span class="who1">Rowan</span>',
+        ],
+        [
+          '5:00 PM',
+          'squad',
+          '--purple',
+          '<span class="who2">Halcyon</span> created squad 5 “ARMOR”',
+        ],
+        [
+          '5:00 PM',
+          'chat',
+          '--blue',
+          '<span class="tag">SQUAD</span><span class="who2">Mossy</span> sry tk',
+        ],
+        [
+          '5:01 PM',
+          'tk',
+          '--red',
+          '<span class="who1">Bramble</span> team killed <span class="who1">Alder</span>',
+        ],
+        [
+          '5:01 PM',
+          'chat',
+          '--blue',
+          '<span class="tag">TEAM</span><span class="who1">Cobalt</span> who has the FOB?',
+        ],
+      ];
+      const CATS = [
+        ['Team Kills', '--red', 41],
+        ['Admin', '--yellow', 12],
+        ['Chat', '--blue', 318],
+        ['Squads', '--purple', 27],
+        ['Joins & leaves', '--slate', 96],
+        ['Triggers', '--dark', 33],
+      ];
+      const feed = (hide = []) =>
+        `<div class="feed">${FEED.filter((e) => !hide.includes(e[1]))
+          .map(
+            (e) =>
+              `<div class="ev ${e[1] === 'tk' ? 'tk' : ''} ${e[1] === 'trigger' ? 'dim' : ''}"><time>${e[0]}</time><span class="b" style="--c:var(${e[2]})"></span><span>${e[3]}</span></div>`,
+          )
+          .join('')}</div>`;
+      const foot = `<div class="foot"><span>Message or command…</span><b>Send</b></div>`;
+      const ck = (on) => `<span class="ck ${on ? 'on' : ''}">${on ? '✓' : ''}</span>`;
+      const catItems = (offIdx = [5]) =>
+        CATS.map(
+          (c, i) =>
+            `<div class="mi ${offIdx.includes(i) ? 'off' : ''}">${ck(!offIdx.includes(i))}<span class="dot" style="--c:var(${c[1]})"></span>${c[0]}<span class="n">${c[2]}</span></div>`,
+        ).join('');
+      const chans = `<div class="chg"><span class="chan on">All</span><span class="chan on">Team</span><span class="chan on">Squad</span><span class="chan off">Admin</span></div>`;
+      const options = `<div class="mi">Dim trigger lines<span class="sw on"></span></div><div class="mi">System messages<span class="sw"></span></div>`;
+      const panel = (bar, menu, hide) =>
+        `<div class="panel">${bar}${menu || ''}${feed(hide)}${foot}</div>`;
+
+      const D = [
+        {
+          k: 'One button',
+          t: 'Search + a single Filters menu',
+          html: panel(
+            `<div class="bar"><div class="search">⌕ Filter feed…</div><span class="btn on">Filters <span class="badge warn">2 hidden</span> ▾</span></div>`,
+            `<div class="menu"><div class="mt">Show <a>Show all</a></div>${catItems([5])}<div class="sep"></div><div class="mt">Chat channels</div>${chans}<div class="sep"></div><div class="mt">Display</div>${options}</div>`,
+            ['trigger'],
+          ),
+          notes: `<p>The whole filter row disappears. Search and one <b>Filters</b> button share a single line, and the button says how much is hidden.</p><ul><li>Everything lives in one menu: categories with live counts, chat channels, display options.</li><li>Cleanest look; one extra click to change a category.</li></ul>`,
+        },
+        {
+          k: 'Icon toggles',
+          t: 'Search + colour-coded icon toggles + ⋯',
+          html: panel(
+            `<div class="bar"><div class="search">⌕ Filter feed…</div>${CATS.map((c, i) => `<span class="icon-tog ${i === 5 ? 'off' : ''}" style="--c:var(${c[1]})">${['TK', 'A', '💬', 'S', '±', '⚙'][i]}${i === 0 ? '<span class="tip">Team Kills — double-click for only these</span>' : ''}</span>`).join('')}<span class="btn" style="width:30px;padding:0;justify-content:center">⋯</span></div>`,
+            `<div class="menu" style="width:240px"><div class="mt">Chat channels</div>${chans}<div class="sep"></div><div class="mt">Display</div>${options}</div>`,
+            ['trigger'],
+          ),
+          notes: `<p>One row. The six categories become small colour-coded icon buttons (matching each line's colour bar) beside the search; hover shows the name.</p><ul><li>Category changes stay one click; double-click shows only that category.</li><li>Rarely used settings (chat channels, dim triggers, system messages) move to the <b>⋯</b> menu.</li></ul>`,
+        },
+        {
+          k: 'Presets',
+          t: 'Preset views + Custom menu',
+          html: panel(
+            `<div class="bar"><div class="tabs"><span class="tab on">Everything</span><span class="tab">Moderation</span><span class="tab">Chat</span><span class="tab">Custom ▾</span></div><div class="search" style="flex:1">⌕ Filter…</div></div>`,
+            `<div class="menu" style="right:auto;left:236px"><div class="mt">Custom view</div>${catItems([3, 5])}<div class="sep"></div><div class="mt">Chat channels</div>${chans}<div class="sep"></div><div class="mt">Display</div>${options}</div>`,
+            [],
+          ),
+          notes: `<p>Pick what you're doing instead of toggling categories:</p><ul><li><b>Everything</b>: all lines.</li><li><b>Moderation</b>: team kills, admin actions, joins, admin chat.</li><li><b>Chat</b>: chat only.</li><li><b>Custom ▾</b>: opens the full list (categories, channels, display) and remembers your mix.</li></ul><p>One click covers the common cases.</p>`,
+        },
+        {
+          k: 'Filter tokens',
+          t: 'Filters live inside the search box',
+          html: panel(
+            `<div class="bar"><div class="search" style="gap:5px">⌕ <span class="token hide">− Triggers <span class="x">×</span></span><span class="token hide">− Admin chat <span class="x">×</span></span><span style="margin-left:4px">Filter feed…</span><span class="kbd">+ Filter</span></div></div>`,
+            `<div class="menu"><div class="mt">Add filter</div><div class="mi">Hide team kills</div><div class="mi">Hide admin actions</div><div class="mi">Hide chat ▸</div><div class="mi">Hide squads</div><div class="mi">Hide joins &amp; leaves</div><div class="mi">Only this player… <span class="n">name</span></div><div class="sep"></div><div class="mt">Display</div>${options}</div>`,
+            ['trigger'],
+          ),
+          notes: `<p>A single search field. Whatever is filtered shows as removable tokens inside it ("− Triggers ×"), so you always see why lines are missing.</p><ul><li><b>+ Filter</b> opens the list.</li><li>Nothing is shown at all when nothing is filtered: the most minimal default.</li><li>Could also take a player filter.</li></ul>`,
+        },
+        {
+          k: 'Top three + More',
+          t: 'Most-used pills, the rest in More',
+          html: panel(
+            `<div class="bar"><div class="search" style="max-width:190px">⌕ Filter…</div><span class="pill on" style="--c:var(--red)"><span class="dot" style="--c:var(--red)"></span>Team Kills</span><span class="pill on" style="--c:var(--yellow)"><span class="dot" style="--c:var(--yellow)"></span>Admin</span><span class="pill on" style="--c:var(--blue)"><span class="dot" style="--c:var(--blue)"></span>Chat</span><span style="flex:1"></span><span class="btn on">More <span class="badge warn">1</span> ▾</span></div>`,
+            `<div class="menu"><div class="mt">More categories</div>${CATS.slice(3)
+              .map(
+                (c, i) =>
+                  `<div class="mi ${i === 2 ? 'off' : ''}">${ck(i !== 2)}<span class="dot" style="--c:var(${c[1]})"></span>${c[0]}<span class="n">${c[2]}</span></div>`,
+              )
+              .join(
+                '',
+              )}<div class="sep"></div><div class="mt">Chat channels</div>${chans}<div class="sep"></div><div class="mt">Display</div>${options}<div class="sep"></div><div class="mi" style="color:var(--accent)">Show everything</div></div>`,
+            ['trigger'],
+          ),
+          notes: `<p>One row. The three categories admins switch most (Team Kills, Admin, Chat) stay as one-click pills.</p><ul><li>Squads, joins, triggers, chat channels and display options go under <b>More</b>.</li><li>A badge on More counts anything hidden in there.</li><li>Closest to today, with half the buttons.</li></ul>`,
+        },
+      ];
+
+      const i = Math.max(0, Math.min(4, (parseInt(location.hash.slice(1), 10) || 1) - 1));
+      const d = D[i];
+      document.getElementById('app').innerHTML =
+        `${d.html}<div class="notes"><div class="kicker">Feed filter · design ${i + 1} of 5</div><h2>${d.k}</h2><div class="muted">${d.t}</div>${d.notes}<p class="muted" style="margin-top:14px">Made-up feed lines. Menu shown open.</p></div>`;
+    </script>
+  </body>
+</html>

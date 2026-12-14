@@ -59,12 +59,16 @@ export function parsePlayerRow(rowEl: HTMLElement): ParsedPlayerRow | null {
     : rowEl.querySelector('div.name a[href*="/rcon/players/"]');
   const displayName = nameAnchor ? normalizeWs(nameAnchor.textContent || '') : '';
 
+  // Battlemetrics used to wrap the role in `.player-detail .text-muted`; it now renders
+  // "Role: …" as direct text of `div.player-detail`. Reading the whole detail div's text
+  // covers both shapes.
   let roleText = '';
-  const details = rowEl.querySelectorAll('div.player-detail .text-muted');
+  const details = rowEl.querySelectorAll('div.player-detail');
   for (let i = 0; i < details.length; i++) {
     const t = normalizeWs(details[i].textContent || '');
-    if (t.indexOf('Role:') === 0) {
-      roleText = t;
+    const at = t.indexOf('Role:');
+    if (at !== -1) {
+      roleText = t.slice(at);
       break;
     }
   }

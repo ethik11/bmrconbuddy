@@ -26,6 +26,9 @@ export function GM_xmlhttpRequest(_details: unknown): void {
   /* no-op in tests; service tests override via vi.mock('$') */
 }
 
+/** jsdom's window stands in for the page window. */
+export const unsafeWindow = window;
+
 /** Test helper: clear persisted values between tests. */
 export function __resetGmStore(): void {
   store.clear();

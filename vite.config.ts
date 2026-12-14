@@ -23,7 +23,17 @@ const ICON_DATA_URI = `data:image/png;base64,${ICON_PNG.toString('base64')}`;
 //   - @version    auto-filled from package.json (bump the version there, then tag v<version>)
 //   - @icon       inlined data URI from assets/icon.png so Tampermonkey needs no extra fetch
 //   - @connect    listed explicitly below — these are NOT auto-detected
+// The version the script reports to the install page (same value as @version).
+const SCRIPT_VERSION =
+  process.env.BSS_DEV_VERSION ||
+  (
+    JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as {
+      version: string;
+    }
+  ).version;
+
 export default defineConfig({
+  define: { __BSS_VERSION__: JSON.stringify(SCRIPT_VERSION) },
   plugins: [
     monkey({
       entry: 'src/main.ts',
@@ -35,8 +45,22 @@ export default defineConfig({
         author: 'Ethik',
         license: 'MIT',
         icon: ICON_DATA_URI,
+        // Local test builds can override @version (BSS_DEV_VERSION=1.9.0.901 pnpm build)
+        // so Tampermonkey treats each one as an update; releases use package.json.
+        ...(process.env.BSS_DEV_VERSION ? { version: process.env.BSS_DEV_VERSION } : {}),
         match: MATCH_PATTERNS,
-        connect: ['communitybanlist.com', 'www.battlemetrics.com', 'api.steampowered.com'],
+        // document-start: the passive network tap (src/data/tap.ts) must wrap
+        // fetch/XHR/WebSocket before Battlemetrics' bundle runs.
+        'run-at': 'document-start',
+        connect: [
+          'communitybanlist.com',
+          'www.battlemetrics.com',
+          'api.steampowered.com',
+          // Profile archives: archive.ph (default), Wayback Machine (backup).
+          'archive.ph',
+          'web.archive.org',
+          'archive.org',
+        ],
         downloadURL: `${RELEASE_BASE}/${USERSCRIPT_FILE}`,
         updateURL: `${RELEASE_BASE}/${META_FILE}`,
       },

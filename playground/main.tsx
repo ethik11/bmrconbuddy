@@ -1,0 +1,276 @@
+import { classifyActivityPage } from '../src/data/activity';
+import type { BmActivityMessage } from '../src/data/activity';
+import type { UiActions } from '../src/ui/actions';
+import { stampFeedEvent, type UiPlayer } from '../src/ui/model';
+import { mountDashboard } from '../src/ui/mount';
+import { UI_ZOOM } from '../src/ui/styles';
+import { UiStore } from '../src/ui/store';
+import { sampleActivity, samplePlayers, sampleSquadCreations } from './fixtures';
+
+/**
+ * Local design playground: renders the replacement dashboard with made-up data and
+ * a fake live feed. Nothing here talks to Battlemetrics. Run with `pnpm playground`.
+ */
+
+const params = new URLSearchParams(location.search);
+const players = samplePlayers();
+// ?settled: nobody just joined and no recent team kill, so a recording starts calm.
+const settled = params.has('settled');
+if (settled) {
+  for (const p of players) {
+    if (p.joinedAt && Date.now() - Date.parse(p.joinedAt) < 90_000) {
+      p.joinedAt = new Date(Date.now() - 5 * 60_000).toISOString();
+      p.playTimeSec = 300;
+    }
+  }
+}
+const store = new UiStore({
+  serverName: 'Sample server',
+  serverLabel: 'NL #1',
+  serverAccent: '#2dd4bf',
+  playerCount: players.length,
+  maxPlayers: 98,
+  map: 'Narva RAAS v1',
+  queue: 3,
+  // Open with #scoreboard (or #classic) to start in that view.
+  view:
+    location.hash === '#scoreboard'
+      ? 'scoreboard'
+      : location.hash === '#classic'
+        ? 'classic'
+        : 'new',
+  players,
+});
+
+// Backfill ~10 minutes of history, then keep it ticking.
+const start = Date.now() - (settled ? 12 : 10) * 60_000;
+const backlog = [];
+backlog.push(...sampleSquadCreations(players, new Date(start)));
+for (let t = 0; t < 120; t++) backlog.push(...sampleActivity(players, new Date(start + t * 5_000)));
+store.addFeed(classifyActivityPage(backlog).map((e) => stampFeedEvent(e, players)));
+setTimeout(() => store.set({ connection: 'live' }), 600);
+// ?quiet stops the random feed, so a recording shows only what it triggers.
+if (!params.has('quiet')) {
+  setInterval(
+    () =>
+      store.addFeed(
+        classifyActivityPage(sampleActivity(players, new Date())).map((e) =>
+          stampFeedEvent(e, players),
+        ),
+      ),
+    2_500,
+  );
+}
+
+// ---- Recording helpers (playground only; all made-up data) -----------------
+// From the console or a recording script: pg.join('Newcomer'), pg.join('Trouble',
+// { risky: true }), pg.teamkill('Kettle', 'Mossy'), pg.chat('Kettle', 'hello').
+let pgSeq = 0;
+const pgLine = (
+  messageType: string,
+  message: string,
+  extra: Partial<BmActivityMessage['attributes']>,
+  playerId?: string,
+): void => {
+  const m: BmActivityMessage = {
+    type: 'activityMessage',
+    id: 'pg-' + ++pgSeq,
+    attributes: {
+      messageType,
+      timestamp: new Date().toISOString(),
+      message,
+      source: 'server',
+      ...extra,
+    },
+    relationships: playerId ? { players: { data: [{ type: 'player', id: playerId }] } } : {},
+  };
+  const now = store.get().players;
+  store.addFeed(classifyActivityPage([m]).map((e) => stampFeedEvent(e, now)));
+};
+const pgFind = (name: string): UiPlayer | undefined =>
+  store.get().players.find((p) => p.name === name);
+const pg = {
+  store,
+  /** A player joins (green flash); `risky` gives them a VAC ban and a CBL record (red flash). */
+  join(name: string, opts: { risky?: boolean; team?: 1 | 2; squad?: number } = {}): void {
+    const id = String(990000 + ++pgSeq);
+    const team = opts.team ?? 1;
+    const p: UiPlayer = {
+      ...players[0],
+      bmId: id,
+      name,
+      eosId: null,
+      squadLeader: false,
+      vehicle: null,
+      playTimeSec: 0,
+      leftAt: null,
+      firstTime: false,
+      flags: [],
+      isAdmin: false,
+      hasNote: false,
+      gameBans: 0,
+      steamId64: '7656119' + String(9000000000 + pgSeq),
+      team,
+      squad: opts.squad ?? 1,
+      role: (team === 1 ? 'USA' : 'RGF') + '_Rifleman_01',
+      joinedAt: new Date().toISOString(),
+      cbl: opts.risky
+        ? { kind: 'ok', reputationPoints: 6, riskRating: '6', severity: 0.7 }
+        : { kind: 'none' },
+      vacBans: opts.risky ? 1 : 0,
+    };
+    store.upsertPlayers([p]);
+    store.set({ playerCount: store.get().players.filter((x) => !x.leftAt).length });
+    pgLine('event:addPlayer', name + ' joined the server.', { data: { name } }, id);
+  },
+  teamkill(killer: string, victim: string): void {
+    const k = pgFind(killer);
+    const v = pgFind(victim);
+    if (!k || !v) return;
+    pgLine('squad:teamKill', killer + ' team killed ' + victim, {
+      source: 'player',
+      data: {
+        killerName: killer,
+        victimName: victim,
+        killerPlayerId: Number(k.bmId),
+        victimPlayerId: Number(v.bmId),
+      },
+    });
+  },
+  chat(name: string, message: string, channel = 'ChatAll'): void {
+    const p = pgFind(name);
+    if (!p) return;
+    pgLine(
+      'playerMessage',
+      name + ': ' + message,
+      { source: 'player', data: { playerName: name, message, channel } },
+      p.bmId,
+    );
+  },
+};
+(window as unknown as { pg: typeof pg }).pg = pg;
+
+// ?clean hides the page-chrome placeholder so the dashboard fills the window.
+if (params.has('clean')) document.body.classList.add('clean');
+
+// ?cursor draws a pointer that follows the mouse (headless recordings have none).
+if (params.has('cursor')) {
+  const c = document.createElement('div');
+  c.className = 'pg-cursor';
+  // ?cursor=2 draws it twice the size (for recordings on a large screen).
+  const size = 22 * (Number(params.get('cursor')) || 1);
+  c.style.width = c.style.height = size + 'px';
+  document.body.appendChild(c);
+  const at = (e: MouseEvent): void => {
+    c.style.transform = 'translate(' + e.clientX + 'px,' + e.clientY + 'px)';
+  };
+  window.addEventListener('mousemove', at, true);
+  window.addEventListener('pointermove', at, true);
+  window.addEventListener(
+    'mousedown',
+    () => {
+      c.classList.remove('pg-cursor--click');
+      void c.offsetWidth;
+      c.classList.add('pg-cursor--click');
+    },
+    true,
+  );
+}
+
+const actions: UiActions = {
+  copy(text, label) {
+    void navigator.clipboard?.writeText(text).catch(() => undefined);
+    store.showToast('Copied ' + label + ': ' + text);
+  },
+  profileUrl: (bmId) => '#profile-' + bmId,
+  cblUrl: (id) => 'https://communitybanlist.com/search/' + id,
+  steamUrl: (id) => 'https://steamcommunity.com/profiles/' + id,
+  banSearchUrl: (id) => 'https://bansearch.com/?steamid=' + id,
+  watchManualArchive: (id) => store.showToast('Watching for an archive.ph snapshot of ' + id),
+  setView(view) {
+    store.set({ view });
+    document.getElementById('host')!.classList.toggle('bar-only', view === 'classic');
+  },
+  saveScoreboardFeedWidth(px) {
+    store.set({ scoreboardFeedWidth: px });
+  },
+  openActions(bmId) {
+    // Stand-in for Battlemetrics' player page in the warn / kick / ban popup.
+    window.open('/player-frame.html#' + bmId, 'bss-actions', 'popup,width=900,height=600');
+  },
+};
+
+mountDashboard(document.getElementById('host')!, store, actions);
+
+// Size preview: ?scale=1.1 draws the whole dashboard 10% larger.
+const scale = Number(params.get('scale'));
+if (scale > 0) {
+  const host = document.getElementById('host')!;
+  host.style.zoom = String(scale);
+  // A variable, not an inline height: Classic (bar only) must still collapse.
+  host.style.setProperty(
+    '--pg-h',
+    'calc((100vh - ' + (params.has('clean') ? 16 : 140) + 'px) / ' + scale + ')',
+  );
+}
+
+// Stand-in for Battlemetrics' console form, pinned over the feed's console slot
+// the same way the userscript pins the real one.
+store.set({ consoleHeight: Math.ceil(46 / UI_ZOOM) });
+const fakeConsole = document.createElement('form');
+fakeConsole.className = 'fake-console';
+fakeConsole.innerHTML =
+  '<input placeholder="Nickname" /><input placeholder="Message or command (stand-in)" /><button type="button">Send</button>';
+document.body.appendChild(fakeConsole);
+const pinConsole = (): void => {
+  const slot = document.getElementById('host')!.shadowRoot?.querySelector('.console-slot');
+  const r = slot?.getBoundingClientRect();
+  fakeConsole.style.display = r && r.width ? 'flex' : 'none';
+  if (r)
+    Object.assign(fakeConsole.style, {
+      left: r.left + 'px',
+      top: r.top + 'px',
+      width: r.width + 'px',
+    });
+  requestAnimationFrame(pinConsole);
+};
+pinConsole();
+
+// Sample profile archives (made-up): archived, archiving, queued, failed.
+{
+  const [a, b, c, d] = [players[19], players[27], players[36], players[3]];
+  type Status = 'done' | 'archiving' | 'queued' | 'failed';
+  const entry = (p: (typeof players)[number], status: Status, reasons: string[]) => ({
+    steamId64: p.steamId64!,
+    bmId: p.bmId,
+    name: p.name,
+    at: new Date().toISOString(),
+    reasons,
+    status,
+    ...(status === 'done'
+      ? {
+          url: 'https://archive.ph/AbC12',
+          source: 'archive.ph' as const,
+          capturedAt: new Date().toISOString(),
+        }
+      : {}),
+    ...(status === 'failed' ? { error: 'No Wayback snapshot appeared' } : {}),
+  });
+  store.set({
+    evidence: {
+      [a.steamId64!]: entry(a, 'done', ['2 VAC bans', '1 game ban']),
+      [b.steamId64!]: entry(b, 'archiving', ['Banned']),
+      [c.steamId64!]: entry(c, 'failed', ['CBL 5']),
+      [d.steamId64!]: entry(d, 'queued', ['CBL 14']),
+    },
+  });
+}
+
+// Screenshot helper: open with #filters to show the feed Filters menu open.
+if (location.hash === '#filters') {
+  setTimeout(() => {
+    const r = document.getElementById('host')!.shadowRoot!;
+    r.querySelectorAll<HTMLButtonElement>('.cat-icon')[5]?.click();
+    r.querySelector<HTMLButtonElement>('.filters-btn')?.click();
+  }, 800);
+}

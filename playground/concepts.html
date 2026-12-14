@@ -1,0 +1,1046 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>RCON Buddy — design concepts (made-up data)</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+      }
+      body {
+        font:
+          13px/1.4 'Inter',
+          'Segoe UI',
+          system-ui,
+          sans-serif;
+        background: #0b0d10;
+        color: #e6e9ef;
+      }
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+      .frame {
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+        padding: 14px;
+        gap: 10px;
+      }
+      .concept-tag {
+        position: fixed;
+        right: 14px;
+        bottom: 12px;
+        padding: 4px 10px;
+        border-radius: 6px;
+        background: #ffffff14;
+        color: #ffffffb0;
+        font: 600 11px system-ui;
+        letter-spacing: 0.4px;
+        z-index: 9;
+      }
+      .t1 {
+        --t: #5b9dff;
+      }
+      .t2 {
+        --t: #f0a43a;
+      }
+      .mono {
+        font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* ============ Concept A: Refined ============ */
+      .A {
+        background: #0f1115;
+      }
+      .A .shell {
+        flex: 1;
+        min-height: 0;
+        display: grid;
+        grid-template-rows: auto 1fr;
+        background: #13161b;
+        border: 1px solid #1f242c;
+        border-radius: 12px;
+        overflow: hidden;
+      }
+      .A header {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 12px 18px;
+        border-bottom: 1px solid #1f242c;
+      }
+      .A .pill {
+        padding: 3px 10px;
+        border-radius: 999px;
+        background: #2dd4bf1f;
+        color: #5eead4;
+        font-weight: 700;
+        font-size: 12px;
+      }
+      .A .title {
+        font-weight: 700;
+        font-size: 15px;
+      }
+      .A .sp {
+        flex: 1;
+      }
+      .A .hbtn {
+        padding: 7px 12px;
+        border-radius: 8px;
+        background: #1b1f26;
+        color: #b8c0cc;
+        font-weight: 600;
+      }
+      .A .cols {
+        display: grid;
+        grid-template-columns: 1.05fr 1fr;
+        min-height: 0;
+      }
+      .A .col {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+      }
+      .A .col + .col {
+        border-left: 1px solid #1f242c;
+      }
+      .A .tools {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        padding: 12px 18px;
+      }
+      .A .search {
+        flex: 1;
+        height: 36px;
+        border-radius: 10px;
+        background: #0d0f13;
+        border: 1px solid #232831;
+        padding: 0 14px;
+        color: #6b7585;
+        display: flex;
+        align-items: center;
+      }
+      .A .tabs {
+        display: flex;
+        gap: 4px;
+        background: #0d0f13;
+        padding: 4px;
+        border-radius: 10px;
+      }
+      .A .tab {
+        padding: 5px 12px;
+        border-radius: 7px;
+        color: #8a94a3;
+        font-weight: 600;
+      }
+      .A .tab.on {
+        background: #1f242c;
+        color: #fff;
+      }
+      .A .tab b {
+        margin-left: 6px;
+        color: #6b7585;
+        font-weight: 600;
+      }
+      .A .tab.red {
+        color: #fca5a5;
+      }
+      .A .tab.red b {
+        color: #f87171;
+      }
+      .A .list {
+        overflow: hidden;
+        padding: 0 10px 10px;
+      }
+      .A .gh {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 14px 8px 6px;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.8px;
+        color: var(--t);
+        text-transform: uppercase;
+      }
+      .A .gh span {
+        color: #5f6878;
+        font-weight: 600;
+      }
+      .A .row {
+        display: grid;
+        grid-template-columns: 34px 1fr auto;
+        gap: 12px;
+        align-items: center;
+        padding: 8px 8px;
+        border-radius: 10px;
+      }
+      .A .row:hover,
+      .A .row.hl {
+        background: #1a1e25;
+      }
+      .A .av {
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        font-weight: 800;
+        font-size: 13px;
+        color: #0b0d10;
+        background: var(--t);
+      }
+      .A .nm {
+        font-weight: 650;
+        font-size: 14px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .A .sub {
+        color: #7a8494;
+        font-size: 12px;
+        margin-top: 1px;
+      }
+      .A .risk {
+        padding: 3px 9px;
+        border-radius: 999px;
+        font-weight: 700;
+        font-size: 12px;
+      }
+      .A .risk.h {
+        background: #ef44441f;
+        color: #fca5a5;
+      }
+      .A .risk.m {
+        background: #f59e0b1f;
+        color: #fcd34d;
+      }
+      .A .risk.ok {
+        color: #4b5563;
+      }
+      .A .tag {
+        font-size: 11px;
+        color: #9aa3b2;
+        padding: 1px 7px;
+        border-radius: 6px;
+        background: #1d2129;
+        font-weight: 600;
+      }
+      .A .tag.admin {
+        color: #67e8f9;
+        background: #22d3ee14;
+      }
+      .A .feed {
+        overflow: hidden;
+        padding: 0 18px;
+      }
+      .A .ev {
+        display: grid;
+        grid-template-columns: 54px 22px 1fr;
+        gap: 6px;
+        padding: 7px 0;
+        border-bottom: 1px solid #191d23;
+        align-items: start;
+      }
+      .A .ev time {
+        color: #5f6878;
+        font-size: 12px;
+      }
+      .A .ic {
+        width: 18px;
+        height: 18px;
+        border-radius: 5px;
+        display: grid;
+        place-items: center;
+        font-size: 10px;
+        font-weight: 800;
+      }
+      .A .ev .who {
+        font-weight: 650;
+        color: var(--t);
+      }
+      .A .ev.tk {
+        background: linear-gradient(90deg, #ef444418, transparent 70%);
+      }
+      .A .ev.adm {
+        background: linear-gradient(90deg, #3b82f61f, transparent 70%);
+      }
+      .A .console {
+        margin: 10px 18px 14px;
+        height: 42px;
+        border-radius: 10px;
+        background: #0d0f13;
+        border: 1px solid #232831;
+        display: flex;
+        align-items: center;
+        padding: 0 14px;
+        color: #6b7585;
+        justify-content: space-between;
+      }
+      .A .console b {
+        background: #2563eb;
+        color: #fff;
+        padding: 6px 14px;
+        border-radius: 7px;
+      }
+
+      /* ============ Concept B: Data table ============ */
+      .B {
+        background: #0c0e11;
+      }
+      .B .shell {
+        flex: 1;
+        min-height: 0;
+        display: grid;
+        grid-template-rows: auto auto 1fr;
+        border: 1px solid #22272f;
+        border-radius: 6px;
+        overflow: hidden;
+        background: #101318;
+      }
+      .B header {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        padding: 8px 12px;
+        background: #151920;
+        border-bottom: 1px solid #22272f;
+        font-size: 12px;
+      }
+      .B .pill {
+        padding: 2px 8px;
+        border-radius: 4px;
+        background: #2dd4bf26;
+        color: #5eead4;
+        font-weight: 700;
+      }
+      .B .bar {
+        display: flex;
+        gap: 8px;
+        padding: 8px 12px;
+        border-bottom: 1px solid #22272f;
+        align-items: center;
+      }
+      .B .search {
+        width: 340px;
+        height: 28px;
+        background: #0c0e11;
+        border: 1px solid #2a303a;
+        border-radius: 4px;
+        padding: 0 10px;
+        color: #6b7585;
+        display: flex;
+        align-items: center;
+      }
+      .B .chipf {
+        height: 26px;
+        padding: 0 10px;
+        border: 1px solid #2a303a;
+        border-radius: 4px;
+        display: flex;
+        align-items: center;
+        color: #aab3c0;
+        gap: 6px;
+      }
+      .B .chipf.on {
+        border-color: #ef4444;
+        color: #fecaca;
+        background: #ef444414;
+      }
+      .B .cols {
+        display: grid;
+        grid-template-columns: 1.35fr 1fr;
+        min-height: 0;
+      }
+      .B table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 12.5px;
+      }
+      .B th {
+        position: sticky;
+        top: 0;
+        background: #151920;
+        text-align: left;
+        color: #7c8696;
+        font-weight: 600;
+        font-size: 11px;
+        letter-spacing: 0.5px;
+        text-transform: uppercase;
+        padding: 7px 8px;
+        border-bottom: 1px solid #22272f;
+        white-space: nowrap;
+      }
+      .B th.sort {
+        color: #e6e9ef;
+      }
+      .B td {
+        padding: 5px 8px;
+        border-bottom: 1px solid #191d23;
+        white-space: nowrap;
+      }
+      .B tr.hl td {
+        background: #ef444412;
+      }
+      .B td.tb {
+        width: 4px;
+        padding: 0;
+        background: var(--t);
+      }
+      .B .n {
+        font-weight: 600;
+      }
+      .B .num {
+        text-align: right;
+      }
+      .B .bad {
+        color: #f87171;
+        font-weight: 700;
+      }
+      .B .warn {
+        color: #fbbf24;
+        font-weight: 700;
+      }
+      .B .dim {
+        color: #4b5563;
+      }
+      .B .log {
+        border-left: 1px solid #22272f;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+      .B .lh {
+        display: grid;
+        grid-template-columns: 62px 58px 1fr;
+        padding: 7px 10px;
+        background: #151920;
+        color: #7c8696;
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        border-bottom: 1px solid #22272f;
+      }
+      .B .l {
+        display: grid;
+        grid-template-columns: 62px 58px 1fr;
+        padding: 4px 10px;
+        border-bottom: 1px solid #171a20;
+        font-size: 12.5px;
+      }
+      .B .l time {
+        color: #5f6878;
+      }
+      .B .k {
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: 0.4px;
+      }
+      .B .who {
+        color: var(--t);
+        font-weight: 600;
+      }
+      .B .l.adm {
+        background: #3b82f61a;
+      }
+      .B .l.tk {
+        background: #ef444414;
+      }
+      .B .console {
+        margin-top: auto;
+        border-top: 1px solid #22272f;
+        padding: 8px 10px;
+        display: flex;
+        gap: 8px;
+      }
+      .B .console span {
+        flex: 1;
+        height: 30px;
+        background: #0c0e11;
+        border: 1px solid #2a303a;
+        border-radius: 4px;
+        padding: 0 10px;
+        display: flex;
+        align-items: center;
+        color: #6b7585;
+      }
+      .B .console b {
+        background: #2563eb;
+        color: #fff;
+        padding: 6px 14px;
+        border-radius: 4px;
+      }
+
+      /* ============ Concept C: Squad board ============ */
+      .C {
+        background: #0e1014;
+      }
+      .C .shell {
+        flex: 1;
+        min-height: 0;
+        display: grid;
+        grid-template-rows: auto 1fr;
+        gap: 10px;
+      }
+      .C header {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+      }
+      .C .pill {
+        padding: 3px 10px;
+        border-radius: 999px;
+        background: #2dd4bf1f;
+        color: #5eead4;
+        font-weight: 700;
+        font-size: 12px;
+      }
+      .C .search {
+        width: 360px;
+        height: 34px;
+        border-radius: 9px;
+        background: #15181e;
+        border: 1px solid #242a33;
+        padding: 0 12px;
+        color: #6b7585;
+        display: flex;
+        align-items: center;
+      }
+      .C .main {
+        display: grid;
+        grid-template-columns: 1fr 1fr 380px;
+        gap: 10px;
+        min-height: 0;
+      }
+      .C .team {
+        background: #13161b;
+        border-radius: 12px;
+        border-top: 3px solid var(--t);
+        padding: 10px;
+        overflow: hidden;
+      }
+      .C .th {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        padding: 2px 4px 10px;
+      }
+      .C .th b {
+        color: var(--t);
+        font-size: 15px;
+      }
+      .C .th span {
+        color: #6b7585;
+      }
+      .C .grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      .C .sq {
+        background: #181c22;
+        border-radius: 9px;
+        padding: 8px 10px;
+        border: 1px solid #20252d;
+      }
+      .C .sq.hit {
+        border-color: #f87171;
+        box-shadow: 0 0 0 1px #f8717155;
+      }
+      .C .sqh {
+        display: flex;
+        justify-content: space-between;
+        font-size: 11px;
+        color: #8a94a3;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        margin-bottom: 5px;
+      }
+      .C .sqh b {
+        color: #e6e9ef;
+      }
+      .C .p {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 2px 0;
+        font-size: 12.5px;
+      }
+      .C .p .k {
+        color: #6b7585;
+        font-size: 11px;
+        margin-left: auto;
+      }
+      .C .dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        flex: none;
+      }
+      .C .feed {
+        background: #13161b;
+        border-radius: 12px;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      .C .fh {
+        padding: 10px 12px;
+        font-weight: 700;
+        display: flex;
+        gap: 6px;
+        border-bottom: 1px solid #20252d;
+      }
+      .C .fh span {
+        font-size: 11px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: #1d2129;
+        color: #9aa3b2;
+        font-weight: 600;
+      }
+      .C .fh span.on {
+        background: #e6e9ef;
+        color: #0b0d10;
+      }
+      .C .e {
+        padding: 7px 12px;
+        border-bottom: 1px solid #191d23;
+        font-size: 12.5px;
+      }
+      .C .e time {
+        display: block;
+        color: #5f6878;
+        font-size: 11px;
+      }
+      .C .e .who {
+        color: var(--t);
+        font-weight: 650;
+      }
+      .C .e.adm {
+        box-shadow: inset 3px 0 0 #3b82f6;
+        background: #3b82f612;
+      }
+      .C .e.tk {
+        box-shadow: inset 3px 0 0 #ef4444;
+        background: #ef444410;
+      }
+      .C .console {
+        margin-top: auto;
+        padding: 10px;
+        border-top: 1px solid #20252d;
+      }
+      .C .console span {
+        display: block;
+        height: 34px;
+        border-radius: 8px;
+        background: #0e1014;
+        border: 1px solid #242a33;
+        padding: 8px 10px;
+        color: #6b7585;
+      }
+
+      /* ============ Concept D: Triage ============ */
+      .D {
+        background: #f3f4f6;
+        color: #111827;
+      }
+      .D .shell {
+        flex: 1;
+        min-height: 0;
+        display: grid;
+        grid-template-rows: auto auto 1fr;
+        gap: 10px;
+      }
+      .D header {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .D .pill {
+        padding: 3px 10px;
+        border-radius: 999px;
+        background: #0d9488;
+        color: #fff;
+        font-weight: 700;
+        font-size: 12px;
+      }
+      .D .title {
+        font-weight: 800;
+        font-size: 16px;
+      }
+      .D .sub {
+        color: #6b7280;
+      }
+      .D .queue {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 10px;
+      }
+      .D .card {
+        background: #fff;
+        border-radius: 12px;
+        padding: 12px 14px;
+        box-shadow:
+          0 1px 2px #0000000f,
+          0 0 0 1px #e5e7eb;
+        border-left: 4px solid #ef4444;
+      }
+      .D .card.m {
+        border-left-color: #f59e0b;
+      }
+      .D .card .nm {
+        font-weight: 750;
+        font-size: 14px;
+        display: flex;
+        gap: 6px;
+        align-items: center;
+      }
+      .D .card .why {
+        color: #b91c1c;
+        font-size: 12px;
+        margin: 4px 0 8px;
+      }
+      .D .card.m .why {
+        color: #b45309;
+      }
+      .D .card .acts {
+        display: flex;
+        gap: 6px;
+      }
+      .D .card .acts span {
+        font-size: 11.5px;
+        padding: 4px 9px;
+        border-radius: 7px;
+        background: #f3f4f6;
+        font-weight: 600;
+        color: #374151;
+      }
+      .D .card .acts span.p {
+        background: #111827;
+        color: #fff;
+      }
+      .D .tdot {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: var(--t);
+      }
+      .D .main {
+        display: grid;
+        grid-template-columns: 1fr 1.1fr;
+        gap: 10px;
+        min-height: 0;
+      }
+      .D .panel {
+        background: #fff;
+        border-radius: 12px;
+        box-shadow: 0 0 0 1px #e5e7eb;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+      .D .ph {
+        padding: 10px 14px;
+        border-bottom: 1px solid #eef0f3;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        font-weight: 700;
+      }
+      .D .ph .s {
+        margin-left: auto;
+        width: 240px;
+        height: 30px;
+        border-radius: 8px;
+        background: #f3f4f6;
+        color: #9ca3af;
+        font-weight: 400;
+        padding: 6px 10px;
+      }
+      .D .r {
+        display: grid;
+        grid-template-columns: 10px 1fr auto auto;
+        gap: 10px;
+        align-items: center;
+        padding: 6px 14px;
+        border-bottom: 1px solid #f3f4f6;
+      }
+      .D .r .n {
+        font-weight: 600;
+      }
+      .D .r .k {
+        color: #6b7280;
+        font-size: 12px;
+      }
+      .D .r .t {
+        color: #9ca3af;
+        font-size: 12px;
+      }
+      .D .grp {
+        padding: 8px 14px 4px;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.6px;
+        color: var(--t);
+        text-transform: uppercase;
+      }
+      .D .e {
+        display: grid;
+        grid-template-columns: 56px 1fr;
+        padding: 6px 14px;
+        border-bottom: 1px solid #f3f4f6;
+      }
+      .D .e time {
+        color: #9ca3af;
+        font-size: 12px;
+      }
+      .D .e .who {
+        font-weight: 700;
+        color: var(--t);
+      }
+      .D .t1 {
+        --t: #2563eb;
+      }
+      .D .t2 {
+        --t: #d97706;
+      }
+      .D .e.adm {
+        background: #eff6ff;
+        box-shadow: inset 3px 0 0 #2563eb;
+      }
+      .D .e.tk {
+        background: #fef2f2;
+        box-shadow: inset 3px 0 0 #dc2626;
+      }
+      .D .e.fold {
+        color: #6b7280;
+        font-size: 12px;
+      }
+      .D .console {
+        margin-top: auto;
+        padding: 10px 14px;
+        border-top: 1px solid #eef0f3;
+        display: flex;
+        gap: 8px;
+      }
+      .D .console span {
+        flex: 1;
+        height: 34px;
+        border-radius: 8px;
+        background: #f3f4f6;
+        color: #9ca3af;
+        padding: 8px 10px;
+      }
+      .D .console b {
+        background: #111827;
+        color: #fff;
+        padding: 8px 16px;
+        border-radius: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app" class="frame"></div>
+    <script>
+      // Made-up sample data only.
+      const T1 = [
+        ['Kettle', 'USA · Squad Leader', 1, '1:42', 'h', 'CBL 14 · VAC', true],
+        ['Marrow', 'USA · Rifleman', 1, '0:38'],
+        ['Pumice', 'USA · Medic', 1, '2:10'],
+        ['Lt. Waffles', 'USA · Marksman', 2, '2:28', null, null, false, true],
+        ['Alder', 'USA · Light AT', 2, '1:06'],
+        ['Bramble', 'USA · Crewman', 3, '0:54', 'm', 'Sus flag'],
+        ['Cobalt', 'USA · Squad Leader', 3, '2:20', null, null, true],
+        ['Rowan', 'USA · Automatic Rifleman', 4, '1:12'],
+        ['Sable', 'USA · Grenadier', 4, '0:12'],
+        ['Fenwick', 'USA · Rifleman', 5, '3:01'],
+      ];
+      const T2 = [
+        ['Nettle', 'RGF · Rifleman', 1, '0:02', 'h', '2 VAC bans', false],
+        ['Paperclip', 'RGF · Squad Leader', 1, '1:51', 'h', 'CBL 14 · high risk', true],
+        ['Juniper', 'RGF · Medic', 2, '2:18'],
+        ['Ember', 'RGF · Squad Leader', 2, '0:49', 'm', 'Game ban', true],
+        ['Lark', 'RGF · Heavy AT', 3, '2:45'],
+        ['Indigo', 'RGF · Medic', 3, '0:07'],
+        ['Driftwood', 'RGF · Pilot', 4, '1:33', 'm', 'CBL 5'],
+        ['Halcyon', 'RGF · Crewman', 5, '2:52'],
+        ['Mossy', 'RGF · Rifleman', 7, '0:22'],
+        ['Umber', 'RGF · Light AT', 7, '1:02'],
+      ];
+      const FEED = [
+        ['3:58 PM', 'tk', 't2', 'Mossy', 'team killed', 't2', 'Rookie Ray'],
+        ['3:58 PM', 'chat', 't1', 'Pumice', 'need a medic at C', null, null, 'ALL'],
+        [
+          '3:58 PM',
+          'adm',
+          't1',
+          'Lt. Waffles',
+          'stop mic spamming in all chat please',
+          null,
+          null,
+          'ADMIN',
+        ],
+        ['3:59 PM', 'join', 't2', 'Indigo', 'joined'],
+        ['3:59 PM', 'join', 't1', 'Sable', 'joined'],
+        ['3:59 PM', 'warn', 't2', 'Umber', 'was warned (Stop mic spamming) by Lt. Waffles'],
+        ['3:59 PM', 'chat', 't2', 'Juniper', 'logi on the way', null, null, 'TEAM'],
+        ['4:00 PM', 'squad', 't2', 'Halcyon', 'created squad 5 “ARMOR”'],
+        ['4:00 PM', 'chat', 't2', 'Mossy', 'sry tk', null, null, 'SQUAD'],
+        ['4:00 PM', 'leave', 't1', 'Wren', 'left'],
+        ['4:01 PM', 'tk', 't1', 'Bramble', 'team killed', 't1', 'Alder'],
+        ['4:01 PM', 'chat', 't1', 'Cobalt', 'who has the FOB?', null, null, 'TEAM'],
+        ['4:01 PM', 'adm', 't2', 'MAJ. Hazard', 'reminder: no main camping', null, null, 'ALL'],
+        ['4:02 PM', 'warn', 't1', 'Bramble', 'was warned (Teamkilling) by MAJ. Hazard'],
+        ['4:02 PM', 'join', 't2', 'Nettle', 'joined'],
+        ['4:02 PM', 'chat', 't1', 'Fenwick', 'nice shot', null, null, 'ALL'],
+      ];
+      const ICON = {
+        tk: ['TK', '#ef4444'],
+        chat: ['💬', '#3b82f6'],
+        adm: ['A', '#3b82f6'],
+        join: ['+', '#22c55e'],
+        leave: ['–', '#64748b'],
+        warn: ['!', '#eab308'],
+        squad: ['S', '#a855f7'],
+      };
+
+      const team = (list, t) =>
+        list.map((p) => ({
+          name: p[0],
+          kit: p[1],
+          sq: p[2],
+          time: p[3],
+          risk: p[4],
+          why: p[5],
+          sl: p[6],
+          admin: p[7],
+          t,
+        }));
+      const ALL = [...team(T1, 't1'), ...team(T2, 't2')];
+      const initials = (n) =>
+        n
+          .replace(/[^A-Za-z ]/g, '')
+          .split(' ')
+          .filter(Boolean)
+          .map((w) => w[0])
+          .join('')
+          .slice(0, 2)
+          .toUpperCase();
+      const feedText = (e) =>
+        `<span class="who ${e[2]}">${e[3]}</span> ${e[4]}${e[6] ? ` <span class="who ${e[5]}">${e[6]}</span>` : ''}`;
+
+      function A() {
+        const rows = (t, label, list) => `
+          <div class="gh ${t}">● ${label} <span>${list.length}</span></div>
+          ${list
+            .map(
+              (p) => `<div class="row ${p.risk === 'h' ? 'hl' : ''} ${p.t}">
+            <div class="av">${initials(p.name)}</div>
+            <div><div class="nm">${p.name} ${p.admin ? '<span class="tag admin">Admin</span>' : ''}${p.sl ? '<span class="tag">SL</span>' : ''}</div>
+            <div class="sub">${p.kit} · Squad ${p.sq} · ${p.time}${p.why ? ' · <span style="color:#fca5a5">' + p.why + '</span>' : ''}</div></div>
+            <span class="risk ${p.risk || 'ok'}">${p.risk === 'h' ? 'High risk' : p.risk === 'm' ? 'Watch' : '—'}</span>
+          </div>`,
+            )
+            .join('')}`;
+        return `<div class="shell">
+          <header><span class="pill">NL #1</span><span class="title">RCON Buddy</span><span style="color:#6b7585">Narva · 98 / 100 · Queue 4</span><span class="sp"></span><span class="hbtn">Classic view</span><span class="hbtn">⚙</span></header>
+          <div class="cols">
+            <div class="col"><div class="tools"><div class="search">Search players…</div>
+              <div class="tabs"><span class="tab on">All<b>98</b></span><span class="tab red">Attention<b>9</b></span><span class="tab">Admins<b>2</b></span><span class="tab">Left<b>2</b></span></div></div>
+              <div class="list">${rows('t1', 'Team 1 · USA', ALL.filter((p) => p.t === 't1').slice(0, 7))}${rows('t2', 'Team 2 · RGF', ALL.filter((p) => p.t === 't2').slice(0, 5))}</div></div>
+            <div class="col"><div class="tools"><div class="search">Filter feed…</div><div class="tabs"><span class="tab on">Everything</span><span class="tab">Chat</span><span class="tab">Admin</span><span class="tab">Kills</span></div></div>
+              <div class="feed">${FEED.map((e) => `<div class="ev ${e[1] === 'tk' ? 'tk' : e[1] === 'adm' ? 'adm' : ''}"><time>${e[0]}</time><span class="ic" style="background:${ICON[e[1]][1]}22;color:${ICON[e[1]][1]}">${ICON[e[1]][0]}</span><div>${feedText(e)}</div></div>`).join('')}</div>
+              <div class="console"><span>Type a message or command…</span><b>Send</b></div></div>
+          </div></div><div class="concept-tag">A · REFINED</div>`;
+      }
+
+      function B() {
+        const rows = ALL.slice()
+          .sort((a, b) => (a.risk === 'h' ? -1 : 0) - (b.risk === 'h' ? -1 : 0))
+          .map(
+            (p) => `<tr class="${p.risk === 'h' ? 'hl' : ''} ${p.t}">
+          <td class="tb"></td><td class="n">${p.name}${p.admin ? ' <span style="color:#67e8f9">[A]</span>' : ''}${p.sl ? ' <span style="color:#facc15">★</span>' : ''}</td>
+          <td class="mono">${p.t === 't1' ? '1' : '2'}·${p.sq}</td><td>${p.kit.split(' · ')[1]}</td><td class="mono num">${p.time}</td>
+          <td class="mono num ${p.risk === 'h' ? 'bad' : p.risk === 'm' ? 'warn' : 'dim'}">${p.why && /CBL (\d+)/.test(p.why) ? p.why.match(/CBL (\d+)/)[1] : '0'}</td>
+          <td class="${/VAC|Game/.test(p.why || '') ? 'bad' : 'dim'}">${/VAC|Game/.test(p.why || '') ? (p.why.match(/\d? ?(VAC|Game)[^·]*/) || [''])[0] : '—'}</td>
+          <td style="color:#9aa3b2">${p.risk === 'm' && /Sus/.test(p.why) ? 'Sus' : ''}</td></tr>`,
+          )
+          .join('');
+        return `<div class="shell">
+          <header><span class="pill">NL #1</span><b>RCON Buddy</b><span style="color:#6b7585">Narva · 98/100 · Q4</span><span style="flex:1"></span><span style="color:#9aa3b2">Classic view</span><span>⚙</span></header>
+          <div class="bar"><div class="search">Search name, SteamID, kit…</div><span class="chipf">All 98</span><span class="chipf on">Attention 9</span><span class="chipf">Admins 2</span><span class="chipf">Left 2</span><span style="flex:1"></span><span class="chipf">Team ▾</span><span class="chipf">Squad ▾</span></div>
+          <div class="cols"><div style="overflow:hidden"><table><thead><tr><th></th><th class="sort">Player ▴</th><th>T·Sq</th><th>Kit</th><th class="num">Time</th><th class="num">CBL</th><th>Bans</th><th>Flags</th></tr></thead><tbody>${rows}</tbody></table></div>
+          <div class="log"><div class="lh"><span>Time</span><span>Type</span><span>Event</span></div>
+            ${FEED.map((e) => `<div class="l ${e[1] === 'adm' ? 'adm' : e[1] === 'tk' ? 'tk' : ''}"><time class="mono">${e[0].replace(' PM', '')}</time><span class="k" style="color:${ICON[e[1]][1]}">${(e[7] || e[1]).toUpperCase()}</span><span>${feedText(e)}</span></div>`).join('')}
+            <div class="console"><span>Message or command…</span><b>Send</b></div></div></div>
+        </div><div class="concept-tag">B · DATA TABLE</div>`;
+      }
+
+      function C() {
+        const board = (t, label) => {
+          const list = ALL.filter((p) => p.t === t);
+          const sqs = [...new Set(list.map((p) => p.sq))];
+          return `<div class="team ${t}"><div class="th"><b>${label}</b><span>${list.length * 5} players · ${sqs.length + 3} squads</span></div><div class="grid">${sqs
+            .map((s) => {
+              const ps = list.filter((p) => p.sq === s);
+              return `<div class="sq ${ps.some((p) => p.risk === 'h') ? 'hit' : ''}"><div class="sqh"><span><b>Squad ${s}</b> · ${['INF', 'ARMOR', 'LOGI', 'HELI', 'MORTAR', '', 'CAS'][s - 1] || 'INF'}</span><span>${ps.length + 3}/9</span></div>${ps.map((p) => `<div class="p"><span class="dot" style="background:${p.risk === 'h' ? '#ef4444' : p.risk === 'm' ? '#f59e0b' : p.admin ? '#22d3ee' : '#3a4250'}"></span>${p.sl ? '★ ' : ''}${p.name}<span class="k">${p.kit.split(' · ')[1]}</span></div>`).join('')}</div>`;
+            })
+            .join('')}</div></div>`;
+        };
+        return `<div class="shell"><header><span class="pill">NL #1</span><b style="font-size:15px">RCON Buddy</b><span style="color:#6b7585">Narva · 98 / 100</span><span style="flex:1"></span><div class="search">Find player or squad (e.g. “t2 s7”)…</div></header>
+          <div class="main">${board('t1', 'Team 1 · USA')}${board('t2', 'Team 2 · RGF')}
+          <div class="feed"><div class="fh">Live feed <span class="on">All</span><span>Chat</span><span>Admin</span><span>Kills</span></div>
+            ${FEED.slice(4)
+              .map(
+                (e) =>
+                  `<div class="e ${e[1] === 'adm' ? 'adm' : e[1] === 'tk' ? 'tk' : ''}"><time>${e[0]}${e[7] ? ' · ' + e[7] : ''}</time>${feedText(e)}</div>`,
+              )
+              .join('')}
+            <div class="console"><span>Message or command…</span></div></div></div></div><div class="concept-tag">C · SQUAD BOARD</div>`;
+      }
+
+      function D() {
+        const risky = ALL.filter((p) => p.risk).slice(0, 4);
+        const roster = (t, label) =>
+          `<div class="grp ${t}">${label}</div>` +
+          ALL.filter((p) => p.t === t && !p.risk)
+            .slice(0, 6)
+            .map(
+              (p) =>
+                `<div class="r ${p.t}"><span class="tdot"></span><span class="n">${p.name}${p.admin ? ' <span style="color:#0891b2;font-size:11px">ADMIN</span>' : ''}</span><span class="k">${p.kit.split(' · ')[1]} · Sq ${p.sq}</span><span class="t mono">${p.time}</span></div>`,
+            )
+            .join('');
+        let joins = 0;
+        const feed = FEED.map((e) => {
+          if (e[1] === 'join') {
+            joins++;
+            return joins === 1
+              ? '<div class="e fold"><time></time><span>+ 3 players joined (Indigo, Sable, Nettle) — expand</span></div>'
+              : '';
+          }
+          return `<div class="e ${e[1] === 'adm' ? 'adm' : e[1] === 'tk' ? 'tk' : ''}"><time>${e[0]}</time><span>${e[7] ? `<b style="font-size:10px;color:#6b7280">${e[7]}</b> ` : ''}${feedText(e)}</span></div>`;
+        }).join('');
+        return `<div class="shell"><header><span class="pill">NL #1</span><span class="title">RCON Buddy</span><span class="sub">Narva · 98 / 100 · Queue 4</span></header>
+          <div class="queue">${risky.map((p) => `<div class="card ${p.risk === 'm' ? 'm' : ''} ${p.t}"><div class="nm"><span class="tdot"></span>${p.name}<span class="sub" style="font-weight:400;font-size:12px">· ${p.t === 't1' ? 'T1' : 'T2'} Sq ${p.sq}</span></div><div class="why">${p.why}</div><div class="acts"><span class="p">Warn / kick / ban</span><span>Profile</span><span>Dismiss</span></div></div>`).join('')}</div>
+          <div class="main"><div class="panel"><div class="ph">Players <span style="color:#9ca3af;font-weight:500">98</span><span class="s">Search…</span></div>${roster('t1', 'Team 1 · USA')}${roster('t2', 'Team 2 · RGF')}</div>
+          <div class="panel"><div class="ph">Live feed <span style="color:#9ca3af;font-weight:500">grouped</span></div>${feed}<div class="console"><span>Message or command…</span><b>Send</b></div></div></div></div><div class="concept-tag">D · TRIAGE (LIGHT)</div>`;
+      }
+
+      const which = (location.hash || '#A').slice(1).toUpperCase();
+      const render = { A, B, C, D }[which] || A;
+      document.body.className = which;
+      document.getElementById('app').innerHTML = render();
+    </script>
+  </body>
+</html>

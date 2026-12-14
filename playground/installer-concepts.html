@@ -1,0 +1,561 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Installer page concepts (made-up versions and notes)</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+      }
+      body {
+        font:
+          15px/1.5 'Inter',
+          'Segoe UI',
+          system-ui,
+          sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+      .tag {
+        position: fixed;
+        right: 14px;
+        bottom: 12px;
+        padding: 4px 10px;
+        border-radius: 6px;
+        background: #ffffff14;
+        color: #ffffffb0;
+        font: 600 11px system-ui;
+        letter-spacing: 0.4px;
+      }
+      .logo {
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
+        display: grid;
+        place-items: center;
+        font-weight: 900;
+        font-size: 18px;
+        color: #06231f;
+        background: linear-gradient(135deg, #5eead4, #2dd4bf 50%, #0d9488);
+        box-shadow: 0 6px 24px #2dd4bf40;
+      }
+      .mono {
+        font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+      }
+
+      /* ===== A: Single card ===== */
+      .A {
+        background: radial-gradient(1200px 600px at 50% -10%, #12302c 0%, #0b0e12 55%);
+        color: #e6edf3;
+        display: grid;
+        place-items: center;
+      }
+      .A .card {
+        width: 460px;
+        background: #11161c;
+        border: 1px solid #1f2933;
+        border-radius: 18px;
+        padding: 30px;
+        box-shadow: 0 30px 80px #0008;
+      }
+      .A .head {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+      .A h1 {
+        margin: 0;
+        font-size: 20px;
+      }
+      .A .sub {
+        color: #7d8899;
+        font-size: 13px;
+      }
+      .A .status {
+        margin: 24px 0 18px;
+        padding: 14px 16px;
+        border-radius: 12px;
+        background: #2dd4bf12;
+        border: 1px solid #2dd4bf33;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .A .status b {
+        display: block;
+        color: #5eead4;
+      }
+      .A .ver {
+        margin-left: auto;
+        font-size: 13px;
+        color: #9fb0c0;
+        white-space: nowrap;
+      }
+      .A .ver s {
+        color: #5f6b7a;
+      }
+      .A .cta {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        height: 48px;
+        border-radius: 12px;
+        background: #2dd4bf;
+        color: #04201c;
+        font-weight: 800;
+        font-size: 16px;
+      }
+      .A .note {
+        text-align: center;
+        color: #5f6b7a;
+        font-size: 12px;
+        margin-top: 8px;
+      }
+      .A details {
+        margin-top: 20px;
+        border-top: 1px solid #1f2933;
+        padding-top: 14px;
+      }
+      .A summary {
+        list-style: none;
+        display: flex;
+        justify-content: space-between;
+        color: #c7d2dd;
+        font-weight: 700;
+        font-size: 14px;
+      }
+      .A ul {
+        margin: 10px 0 0;
+        padding-left: 18px;
+        color: #9fb0c0;
+        font-size: 14px;
+      }
+      .A li {
+        margin: 5px 0;
+      }
+      .A .foot {
+        margin-top: 20px;
+        display: flex;
+        justify-content: space-between;
+        font-size: 12px;
+        color: #5f6b7a;
+      }
+      .A .foot a {
+        color: #7d8899;
+      }
+
+      /* ===== B: Split hero ===== */
+      .B {
+        background: #0a0c10;
+        color: #e6edf3;
+        display: grid;
+        grid-template-columns: 1.05fr 1fr;
+      }
+      .B .left {
+        padding: 64px 56px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        background: linear-gradient(160deg, #0f1a1c, #0a0c10 60%);
+        border-right: 1px solid #161c24;
+      }
+      .B .eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        color: #fbbf24;
+        font-weight: 700;
+        font-size: 13px;
+        letter-spacing: 0.4px;
+        text-transform: uppercase;
+      }
+      .B .eyebrow i {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #fbbf24;
+        box-shadow: 0 0 0 4px #fbbf2426;
+      }
+      .B h1 {
+        font-size: 44px;
+        line-height: 1.08;
+        margin: 14px 0 12px;
+        letter-spacing: -0.5px;
+      }
+      .B h1 span {
+        color: #5eead4;
+      }
+      .B p {
+        color: #8b97a8;
+        max-width: 420px;
+        margin: 0 0 26px;
+      }
+      .B .row {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+      }
+      .B .cta {
+        height: 50px;
+        padding: 0 22px;
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        border-radius: 10px;
+        background: #e6edf3;
+        color: #0a0c10;
+        font-weight: 800;
+      }
+      .B .ghost {
+        height: 50px;
+        padding: 0 18px;
+        display: inline-flex;
+        align-items: center;
+        border-radius: 10px;
+        border: 1px solid #263040;
+        color: #aab4c3;
+        font-weight: 600;
+      }
+      .B .meta {
+        margin-top: 22px;
+        color: #5f6b7a;
+        font-size: 13px;
+      }
+      .B .right {
+        padding: 56px 48px;
+        overflow: hidden;
+      }
+      .B h2 {
+        font-size: 13px;
+        color: #7d8899;
+        text-transform: uppercase;
+        letter-spacing: 0.8px;
+        margin: 0 0 18px;
+      }
+      .B .rel {
+        position: relative;
+        padding: 0 0 22px 24px;
+        border-left: 2px solid #1c2430;
+      }
+      .B .rel::before {
+        content: '';
+        position: absolute;
+        left: -7px;
+        top: 3px;
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: #0a0c10;
+        border: 2px solid #2a3442;
+      }
+      .B .rel.new::before {
+        border-color: #5eead4;
+        background: #5eead4;
+        box-shadow: 0 0 0 4px #5eead422;
+      }
+      .B .rel h3 {
+        margin: 0;
+        font-size: 16px;
+        display: flex;
+        gap: 10px;
+        align-items: baseline;
+      }
+      .B .rel h3 small {
+        color: #5f6b7a;
+        font-weight: 500;
+        font-size: 12px;
+      }
+      .B .rel ul {
+        margin: 6px 0 0;
+        padding-left: 18px;
+        color: #8b97a8;
+        font-size: 14px;
+      }
+      .B .rel.you h3::after {
+        content: 'You have this';
+        font-size: 11px;
+        font-weight: 700;
+        color: #7d8899;
+        border: 1px solid #263040;
+        border-radius: 999px;
+        padding: 1px 8px;
+      }
+
+      /* ===== C: Stepper ===== */
+      .C {
+        background: #f6f7f9;
+        color: #0f172a;
+        display: grid;
+        place-items: center;
+      }
+      .C .box {
+        width: 620px;
+      }
+      .C .head {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        margin-bottom: 22px;
+      }
+      .C h1 {
+        font-size: 22px;
+        margin: 0;
+      }
+      .C .sub {
+        color: #64748b;
+        font-size: 14px;
+      }
+      .C .step {
+        display: grid;
+        grid-template-columns: 36px 1fr auto;
+        gap: 14px;
+        align-items: center;
+        background: #fff;
+        border: 1px solid #e5e7eb;
+        border-radius: 14px;
+        padding: 16px 18px;
+        margin-bottom: 10px;
+      }
+      .C .n {
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        font-weight: 800;
+        background: #f1f5f9;
+        color: #64748b;
+      }
+      .C .done .n {
+        background: #dcfce7;
+        color: #16a34a;
+      }
+      .C .now {
+        border-color: #0d9488;
+        box-shadow: 0 0 0 4px #0d948814;
+      }
+      .C .now .n {
+        background: #0d9488;
+        color: #fff;
+      }
+      .C .step b {
+        display: block;
+        font-size: 15px;
+      }
+      .C .step span {
+        color: #64748b;
+        font-size: 13px;
+      }
+      .C .done b {
+        color: #64748b;
+        font-weight: 600;
+      }
+      .C .btn {
+        height: 40px;
+        padding: 0 16px;
+        border-radius: 10px;
+        display: inline-flex;
+        align-items: center;
+        font-weight: 700;
+        font-size: 14px;
+        background: #0f172a;
+        color: #fff;
+      }
+      .C .btn.lite {
+        background: #f1f5f9;
+        color: #334155;
+      }
+      .C .ok {
+        color: #16a34a;
+        font-weight: 700;
+        font-size: 13px;
+      }
+      .C .notes {
+        background: #fff;
+        border: 1px solid #e5e7eb;
+        border-radius: 14px;
+        padding: 16px 18px;
+        margin-top: 16px;
+      }
+      .C .notes h3 {
+        margin: 0 0 6px;
+        font-size: 14px;
+      }
+      .C .notes ul {
+        margin: 0;
+        padding-left: 18px;
+        color: #475569;
+        font-size: 14px;
+      }
+
+      /* ===== D: Patch notes ===== */
+      .D {
+        background: #07090c;
+        color: #e6edf3;
+      }
+      .D .bar {
+        position: sticky;
+        top: 0;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 14px 40px;
+        background: #0b0f14ee;
+        border-bottom: 1px solid #161c24;
+        backdrop-filter: blur(8px);
+      }
+      .D .bar .logo {
+        width: 34px;
+        height: 34px;
+        border-radius: 9px;
+        font-size: 14px;
+      }
+      .D .bar b {
+        font-size: 15px;
+      }
+      .D .bar .sp {
+        flex: 1;
+      }
+      .D .bar .st {
+        color: #fbbf24;
+        font-size: 13px;
+        font-weight: 700;
+      }
+      .D .bar .cta {
+        height: 38px;
+        padding: 0 16px;
+        border-radius: 9px;
+        background: #2dd4bf;
+        color: #04201c;
+        font-weight: 800;
+        display: inline-flex;
+        align-items: center;
+      }
+      .D .hero {
+        padding: 54px 40px 30px;
+        max-width: 980px;
+        margin: 0 auto;
+      }
+      .D .hero .k {
+        color: #5eead4;
+        font-weight: 800;
+        letter-spacing: 1.2px;
+        font-size: 12px;
+        text-transform: uppercase;
+      }
+      .D .hero h1 {
+        font-size: 52px;
+        margin: 8px 0 6px;
+        letter-spacing: -1px;
+      }
+      .D .hero p {
+        color: #7d8899;
+        margin: 0;
+      }
+      .D .grid {
+        max-width: 980px;
+        margin: 0 auto;
+        padding: 0 40px;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 14px;
+      }
+      .D .c {
+        background: #0e1319;
+        border: 1px solid #18202a;
+        border-radius: 14px;
+        padding: 18px;
+      }
+      .D .c h3 {
+        margin: 0 0 10px;
+        font-size: 12px;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .D .c h3 i {
+        width: 8px;
+        height: 8px;
+        border-radius: 2px;
+      }
+      .D .c ul {
+        margin: 0;
+        padding-left: 16px;
+        color: #9fb0c0;
+        font-size: 14px;
+      }
+      .D .c li {
+        margin: 6px 0;
+      }
+      .D .older {
+        max-width: 980px;
+        margin: 22px auto 0;
+        padding: 0 40px;
+        color: #5f6b7a;
+        font-size: 13px;
+        display: flex;
+        gap: 18px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app" style="height: 100%"></div>
+    <script>
+      // Made-up versions and release notes.
+      const NOTES = [
+        'Steam profiles archived for bans and flagged players',
+        'Vehicle shown next to each player’s kit',
+        'New feed filters: icon toggles plus a Filters menu',
+        'Highlights stay when a row is hovered or opened',
+      ];
+      const li = (a) => a.map((t) => `<li>${t}</li>`).join('');
+      const V = { have: '1.9.0', latest: '1.10.0' };
+      const A = `<div class="card">
+        <div class="head"><div class="logo">B</div><div><h1>BM RCON Buddy</h1><div class="sub">Squad admin toolkit for Battlemetrics</div></div></div>
+        <div class="status"><div><b>Update available</b><span class="sub">Takes 10 seconds, no restart needed</span></div><div class="ver mono"><s>${V.have}</s> → ${V.latest}</div></div>
+        <a class="cta">⬇ Update to ${V.latest}</a>
+        <div class="note">Tampermonkey opens. Click <b>Update</b>, then reload Battlemetrics.</div>
+        <details open><summary>What's new in ${V.latest}<span class="sub">Dec 13</span></summary><ul>${li(NOTES)}</ul></details>
+        <div class="foot"><span>First time? <a>Get Tampermonkey</a> first</span><a>All releases →</a></div>
+      </div><div class="tag">A · SINGLE CARD</div>`;
+      const B = `<div class="left"><div class="eyebrow"><i></i>Update available</div>
+          <h1>BM RCON Buddy <span>${V.latest}</span></h1>
+          <p>The Squad admin toolkit for Battlemetrics RCON: live player list with CBL and ban checks, a filtered feed, and one-click notes.</p>
+          <div class="row"><a class="cta">⬇ Update now</a><a class="ghost">Install Tampermonkey</a></div>
+          <div class="meta">You have <span class="mono">${V.have}</span> · Tampermonkey will ask you to confirm</div></div>
+        <div class="right"><h2>Release notes</h2>
+          <div class="rel new"><h3>${V.latest}<small>Dec 13, 2026</small></h3><ul>${li(NOTES)}</ul></div>
+          <div class="rel"><h3>1.9.1<small>Dec 2, 2026</small></h3><ul><li>Console pinned beside the feed</li><li>Red flash for risky joins</li></ul></div>
+          <div class="rel you"><h3>${V.have}<small>Nov 20, 2026</small></h3><ul><li>Colour settings popout</li></ul></div>
+        </div><div class="tag">B · SPLIT HERO</div>`;
+      const C = `<div class="box"><div class="head"><div class="logo">B</div><div><h1>Install BM RCON Buddy</h1><div class="sub">Three steps. This page knows where you are.</div></div></div>
+          <div class="step done"><div class="n">✓</div><div><b>Install Tampermonkey</b><span>Browser extension that runs the script</span></div><span class="ok">Done</span></div>
+          <div class="step done"><div class="n">✓</div><div><b>Install BM RCON Buddy</b><span>You have version <span class="mono">${V.have}</span></span></div><span class="ok">Done</span></div>
+          <div class="step now"><div class="n">3</div><div><b>Update to ${V.latest}</b><span>Tampermonkey opens; click Update, then reload Battlemetrics</span></div><a class="btn">Update</a></div>
+          <div class="notes"><h3>What's new in ${V.latest}</h3><ul>${li(NOTES)}</ul></div></div><div class="tag">C · STEPPER (LIGHT)</div>`;
+      const D = `<div class="bar"><div class="logo">B</div><b>BM RCON Buddy</b><span class="sp"></span><span class="st">● You're on ${V.have}</span><a class="cta">Update to ${V.latest}</a></div>
+        <div class="hero"><div class="k">Patch notes · Dec 13, 2026</div><h1>Version ${V.latest}</h1><p>Profile archives, vehicles and a cleaner feed.</p></div>
+        <div class="grid">
+          <div class="c"><h3><i style="background:#5eead4"></i>New</h3><ul><li>${NOTES[0]}</li><li>${NOTES[1]}</li></ul></div>
+          <div class="c"><h3><i style="background:#60a5fa"></i>Improved</h3><ul><li>${NOTES[2]}</li><li>Sort by and Filter redesign</li></ul></div>
+          <div class="c"><h3><i style="background:#f87171"></i>Fixed</h3><ul><li>${NOTES[3]}</li><li>Console typing restored</li></ul></div>
+        </div>
+        <div class="older"><span>Earlier: 1.9.1 · 1.9.0 · 1.8.2</span><span>First time here? Install Tampermonkey, then the script.</span></div>
+        <div class="tag">D · PATCH NOTES</div>`;
+      const which = (location.hash || '#A').slice(1).toUpperCase();
+      document.body.className = which;
+      document.getElementById('app').outerHTML = { A, B, C, D }[which] || A;
+    </script>
+  </body>
+</html>

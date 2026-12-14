@@ -7,8 +7,10 @@ import { CblReputationService, ensureProfilePageCblService } from '../cbl/servic
 import { ConnectedPlayersPanel } from '../panels/connected-players';
 import { RconLiveFeed } from '../panels/live-feed';
 import { ProfilePageRunner } from '../profile/scheduler';
+import { decorateActionWindow, isActionWindow } from './action-window';
 import { SteamBanLookup } from '../steam/ban-lookup';
 import { MATCHED_SERVER_PATH_RE } from '../server-config';
+import { NewDashboard } from './new-dashboard';
 import { cancelSelfCheck, scheduleSelfCheck } from './self-check';
 import { applyServerIdentity, clearServerIdentity } from './server-identity';
 import {
@@ -32,6 +34,16 @@ const bmToolkitServer: {
   feed: RconLiveFeed | null;
   cbl: CblReputationService | null;
 } = { players: null, feed: null, cbl: null };
+
+/** The replacement UI; only on the dashboard itself, not its sub-tabs. */
+const DASHBOARD_PATH_RE = /^\/rcon\/servers\/(\d+)\/?$/;
+const newDashboard = new NewDashboard(() => bmToolkitServer.cbl);
+
+function syncNewDashboard(path: string): void {
+  const m = path.match(DASHBOARD_PATH_RE);
+  if (m) newDashboard.start(m[1]);
+  else newDashboard.stop();
+}
 
 /** Tear down server observers when leaving the server dashboard. */
 function teardownServerDashboard(): void {
@@ -86,11 +98,13 @@ export function applyBattlemetricsRoute(): void {
 
   if (isProfile) {
     clearServerIdentity();
+    newDashboard.stop();
     teardownServerDashboard();
     ensureProfilePageCblService().loadCache();
     ProfilePageRunner.start();
     ProfilePageRunner.schedule();
     scheduleSelfCheck('profile');
+    if (isActionWindow()) decorateActionWindow();
     return;
   }
 
@@ -117,8 +131,10 @@ export function applyBattlemetricsRoute(): void {
     } else {
       startServerDashboard();
     }
+    syncNewDashboard(path);
     scheduleSelfCheck('server');
   } else {
+    newDashboard.stop();
     clearServerIdentity();
     cancelSelfCheck();
     teardownServerDashboard();

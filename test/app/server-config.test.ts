@@ -9,10 +9,11 @@ import {
 } from '../../src/server-config';
 
 describe('MATCH_PATTERNS', () => {
-  it('matches every RCON server dashboard and all player profiles', () => {
+  it('matches every RCON server dashboard, all player profiles and the install page', () => {
     expect(MATCH_PATTERNS).toEqual([
       'https://www.battlemetrics.com/rcon/servers/*',
       'https://www.battlemetrics.com/rcon/players/*',
+      'https://ethik11.github.io/bmrconbuddy/*',
     ]);
   });
 });
@@ -42,11 +43,16 @@ describe('parseServerIdFromPath', () => {
 });
 
 describe('lookupServerIdentity', () => {
-  it('returns named teal/gold looks for the Northern Lights servers', () => {
-    expect(lookupServerIdentity('34935347')).toEqual({ label: 'NL #1', accent: '#2dd4bf' });
-    expect(lookupServerIdentity('40375266')).toEqual({ label: 'NL #2', accent: '#fbbf24' });
-    expect(KNOWN_SERVERS['34935347'].label).toBe('NL #1');
-    expect(KNOWN_SERVERS['40375266'].label).toBe('NL #2');
+  it('labels the live Northern Lights #1 listing (40375266) as NL #1', () => {
+    expect(lookupServerIdentity('40375266')).toEqual({ label: 'NL #1', accent: '#2dd4bf' });
+    expect(KNOWN_SERVERS['40375266'].label).toBe('NL #1');
+  });
+
+  it('no longer names the removed legacy NL #1 id (34935347)', () => {
+    expect(lookupServerIdentity('34935347')).toEqual({
+      label: null,
+      accent: DEFAULT_SERVER_ACCENT,
+    });
   });
 
   it('returns a slate bar-only look for unknown ids', () => {
