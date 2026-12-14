@@ -55,6 +55,8 @@ export interface UiState {
   connection: ConnectionState;
   players: UiPlayer[];
   feed: UiFeedEvent[];
+  /** Latest team kill (ISO time from the feed) by each killer's bmId. */
+  teamkills: Record<string, string>;
   prefs: UiPrefs;
   /** bmId of a player the user jumped to (scroll + highlight). */
   focusedPlayer: string | null;
@@ -108,6 +110,7 @@ export class UiStore {
       connection: 'connecting',
       players: [],
       feed: [],
+      teamkills: {},
       prefs: DEFAULT_PREFS,
       focusedPlayer: null,
       view: 'new',
@@ -144,7 +147,19 @@ export class UiStore {
     if (!fresh.length) return;
     const feed = this.state.feed.concat(fresh);
     feed.sort((x, y) => (x.at < y.at ? -1 : x.at > y.at ? 1 : 0));
-    this.set({ feed: feed.length > FEED_LIMIT ? feed.slice(feed.length - FEED_LIMIT) : feed });
+    // A new object only when a team kill arrives, so rows don't redraw on every line.
+    let teamkills = this.state.teamkills;
+    for (const e of fresh) {
+      const killer = e.category === 'teamkill' ? e.player?.bmId : null;
+      if (killer && !(teamkills[killer] >= e.at)) {
+        if (teamkills === this.state.teamkills) teamkills = { ...teamkills };
+        teamkills[killer] = e.at;
+      }
+    }
+    this.set({
+      feed: feed.length > FEED_LIMIT ? feed.slice(feed.length - FEED_LIMIT) : feed,
+      teamkills,
+    });
   }
 
   /** Replace or merge players by bmId. */

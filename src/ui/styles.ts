@@ -243,6 +243,14 @@ svg.i { width: 15px; height: 15px; flex: none; }
   .player--flash-red::after { background: rgba(248,113,113,.22); }
 }
 @keyframes bss-join-fade { from { opacity: 1; } to { opacity: 0; } }
+/* Team kill: the killer's row blinks red 5 times over 10 s (both views). Only the
+   middle keyframe is set, so the row's own background shows between blinks. */
+.row--tk-blink { animation: bss-tk-blink 2s ease-in-out 5; animation-delay: var(--tk-delay, 0ms); }
+@keyframes bss-tk-blink { 50% { background-color: rgba(239,68,68,.55); } }
+@media (prefers-reduced-motion: reduce) {
+  .row--tk-blink { animation: bss-tk-fade 10s linear 1; animation-delay: var(--tk-delay, 0ms); }
+}
+@keyframes bss-tk-fade { from { background-color: rgba(239,68,68,.4); } }
 .player--left { opacity: .5; }
 .player--left:hover { opacity: .8; }
 .player--focused { outline: 2px solid var(--accent); outline-offset: -2px; }

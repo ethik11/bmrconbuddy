@@ -10,6 +10,8 @@ import {
   kitKind,
   kitName,
   playerAttention,
+  rowTimingStyle,
+  teamkillBlinkDelayMs,
   type KitKind,
   type UiPlayer,
 } from '../model';
@@ -84,11 +86,14 @@ function ScoreRow({
   evidence,
   actions,
   onToggle,
+  teamkillAt,
 }: {
   p: UiPlayer;
   open: boolean;
   focused: boolean;
   evidence: EvidenceEntry | undefined;
+  /** When this player last team-killed (ISO), if they have. */
+  teamkillAt: string | null;
   actions: UiActions;
   onToggle: () => void;
 }) {
@@ -98,6 +103,7 @@ function ScoreRow({
   const kit = kitName(p.role);
   // Computed once per join (not every tick) so the CSS flash keeps its timing.
   const flashDelay = useMemo(() => joinFlashDelayMs(p, Date.now()), [p.joinedAt, p.leftAt]);
+  const tkDelay = useMemo(() => teamkillBlinkDelayMs(teamkillAt, Date.now()), [teamkillAt]);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (focused && ref.current) ref.current.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -105,6 +111,7 @@ function ScoreRow({
 
   const cls = [
     'sb-row',
+    tkDelay != null ? 'row--tk-blink' : '',
     att ? 'sb-row--' + att.level : '',
     p.isAdmin ? 'sb-row--admin' : '',
     open ? 'sb-row--open' : '',
@@ -118,7 +125,7 @@ function ScoreRow({
       <div
         ref={ref}
         class={cls}
-        style={flashDelay != null ? { '--flash-delay': flashDelay + 'ms' } : undefined}
+        style={rowTimingStyle(flashDelay, tkDelay)}
         role="button"
         tabIndex={0}
         aria-expanded={open}
@@ -178,8 +185,10 @@ function TeamTable({
   actions,
   onToggle,
   searching,
+  teamkills,
 }: {
   t: ScoreboardTeam;
+  teamkills: Record<string, string>;
   openId: string | null;
   focused: string | null;
   evidence: Record<string, EvidenceEntry>;
@@ -235,6 +244,7 @@ function TeamTable({
                   evidence={p.steamId64 ? evidence[p.steamId64] : undefined}
                   actions={actions}
                   onToggle={() => onToggle(p.bmId)}
+                  teamkillAt={teamkills[p.bmId] ?? null}
                 />
               ))}
             </Fragment>
@@ -268,6 +278,7 @@ export function ScoreboardView({ store, actions }: { store: UiStore; actions: Ui
   const query = useStore(store, (s) => s.prefs.playerQuery);
   const evidence = useStore(store, (s) => s.evidence);
   const focused = useStore(store, (s) => s.focusedPlayer);
+  const teamkills = useStore(store, (s) => s.teamkills);
   const saved = useStore(store, (s) => s.scoreboardFeedWidth);
   const [openId, setOpenId] = useState<string | null>(null);
   /** Feed width while the divider is being dragged (px), before it is saved. */
@@ -308,6 +319,7 @@ export function ScoreboardView({ store, actions }: { store: UiStore; actions: Ui
       actions={actions}
       onToggle={(id) => setOpenId(openId === id ? null : id)}
       searching={query.trim() !== ''}
+      teamkills={teamkills}
     />
   );
 

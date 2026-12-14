@@ -188,6 +188,33 @@ export function joinFlashDelayMs(p: UiPlayer, now: number): number | null {
   return Number.isFinite(elapsed) && elapsed < JOIN_FLASH_MS ? -elapsed : null;
 }
 
+/** How long a player's row blinks after they team-kill (5 blinks, 2 s each). */
+const TEAMKILL_BLINK_MS = 10_000;
+
+/**
+ * CSS animation delay that lines a row's team-kill blink up with the kill
+ * (negative = already partway through), or null when there is nothing to blink.
+ */
+export function teamkillBlinkDelayMs(at: string | null, now: number): number | null {
+  if (!at) return null;
+  const elapsed = now - Date.parse(at);
+  if (!Number.isFinite(elapsed) || elapsed >= TEAMKILL_BLINK_MS) return null;
+  // A feed clock a little ahead of ours: start from the beginning.
+  return -Math.max(0, elapsed);
+}
+
+/** Inline style carrying a row's join-flash and team-kill-blink timings. */
+export function rowTimingStyle(
+  flashDelay: number | null,
+  teamkillDelay: number | null,
+): Record<string, string> | undefined {
+  if (flashDelay == null && teamkillDelay == null) return undefined;
+  const style: Record<string, string> = {};
+  if (flashDelay != null) style['--flash-delay'] = flashDelay + 'ms';
+  if (teamkillDelay != null) style['--tk-delay'] = teamkillDelay + 'ms';
+  return style;
+}
+
 /** CBL reputation points at or above this make a join flash red. */
 const RISKY_JOIN_CBL_POINTS = 3;
 

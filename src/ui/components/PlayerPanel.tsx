@@ -9,6 +9,8 @@ import {
   isRiskyJoin,
   joinFlashDelayMs,
   playerAttention,
+  rowTimingStyle,
+  teamkillBlinkDelayMs,
   type UiPlayer,
 } from '../model';
 import { filterPlayers, groupPlayers, squadOptions, teamFaction, viewCounts } from '../player-list';
@@ -178,9 +180,12 @@ function PlayerRow({
   onToggle,
   onActions,
   evidence,
+  teamkillAt,
 }: {
   p: UiPlayer;
   evidence: EvidenceEntry | undefined;
+  /** When this player last team-killed (ISO), if they have. */
+  teamkillAt: string | null;
   actions: UiActions;
   open: boolean;
   focused: boolean;
@@ -192,6 +197,7 @@ function PlayerRow({
   const line = kitLine(p);
   // Computed once per join (not every tick) so the CSS flash keeps its timing.
   const flashDelay = useMemo(() => joinFlashDelayMs(p, Date.now()), [p.joinedAt, p.leftAt]);
+  const tkDelay = useMemo(() => teamkillBlinkDelayMs(teamkillAt, Date.now()), [teamkillAt]);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (focused && ref.current) ref.current.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -199,6 +205,7 @@ function PlayerRow({
 
   const cls = [
     'player',
+    tkDelay != null ? 'row--tk-blink' : '',
     p.leftAt ? 'player--left' : att ? 'player--' + att.level : p.isAdmin ? 'player--admin' : '',
     open ? 'player--open' : '',
     focused ? 'player--focused' : '',
@@ -211,7 +218,7 @@ function PlayerRow({
     <div
       ref={ref}
       class={cls}
-      style={flashDelay != null ? { '--flash-delay': flashDelay + 'ms' } : undefined}
+      style={rowTimingStyle(flashDelay, tkDelay)}
       onClick={onToggle}
       role="button"
       tabIndex={0}
@@ -293,6 +300,7 @@ export function PlayerPanel({ store, actions }: { store: UiStore; actions: UiAct
   const prefs = useStore(store, (s) => s.prefs);
   const focused = useStore(store, (s) => s.focusedPlayer);
   const evidence = useStore(store, (s) => s.evidence);
+  const teamkills = useStore(store, (s) => s.teamkills);
   const [openId, setOpenId] = useState<string | null>(null);
   const now = useNow(5_000);
 
@@ -482,6 +490,7 @@ export function PlayerPanel({ store, actions }: { store: UiStore; actions: UiAct
                       onToggle={() => setOpenId(openId === p.bmId ? null : p.bmId)}
                       onActions={() => actions.openActions(p.bmId)}
                       evidence={p.steamId64 ? evidence[p.steamId64] : undefined}
+                      teamkillAt={teamkills[p.bmId] ?? null}
                     />
                   ))}
                 </div>

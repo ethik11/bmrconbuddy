@@ -2,7 +2,13 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { blankPlayer } from '../../src/data/live';
 import type { UiActions } from '../../src/ui/actions';
 import { scoreboardTemplate } from '../../src/ui/components/ScoreboardView';
-import { kitKind, kitName, type UiPlayer } from '../../src/ui/model';
+import {
+  kitKind,
+  kitName,
+  teamkillBlinkDelayMs,
+  type UiFeedEvent,
+  type UiPlayer,
+} from '../../src/ui/model';
 import { mountDashboard } from '../../src/ui/mount';
 import { scoreboardTeams } from '../../src/ui/player-list';
 import { UiStore } from '../../src/ui/store';
@@ -221,4 +227,80 @@ describe('Scoreboard view', () => {
     root.querySelector('.sb-split')!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
     expect(saved).toContainEqual(null);
   });
+});
+
+describe('team-kill blink', () => {
+  let unmount: (() => void) | null = null;
+  afterEach(() => {
+    unmount?.();
+    unmount = null;
+    document.body.innerHTML = '';
+  });
+
+  const tk = (id: string, killer: string, at: string): UiFeedEvent => ({
+    id,
+    at,
+    category: 'teamkill',
+    text: 'team killed',
+    player: { bmId: killer, name: killer },
+    target: { bmId: 'v', name: 'Victim' },
+    channel: null,
+    joined: null,
+  });
+
+  it('times the blink from the kill, for 10 seconds', () => {
+    const now = Date.parse('2026-12-13T20:00:10Z');
+    expect(teamkillBlinkDelayMs('2026-12-13T20:00:07Z', now)).toBe(-3_000);
+    expect(teamkillBlinkDelayMs('2026-12-13T20:00:12Z', now)).toBe(-0);
+    expect(teamkillBlinkDelayMs('2026-12-13T20:00:00Z', now)).toBeNull();
+    expect(teamkillBlinkDelayMs(null, now)).toBeNull();
+  });
+
+  it('the store keeps each killer’s latest team kill, and only changes on a team kill', () => {
+    const store = new UiStore();
+    const before = store.get().teamkills;
+    store.addFeed([
+      {
+        id: 'c',
+        at: '2026-12-13T20:00:00Z',
+        category: 'chat',
+        text: 'hi',
+        player: { bmId: 'a', name: 'a' },
+        target: null,
+        channel: 'all',
+        joined: null,
+      },
+    ]);
+    expect(store.get().teamkills).toBe(before);
+    store.addFeed([tk('1', 'a', '2026-12-13T20:00:05Z'), tk('2', 'a', '2026-12-13T20:00:01Z')]);
+    expect(store.get().teamkills).toEqual({ a: '2026-12-13T20:00:05Z' });
+  });
+
+  it.each(['scoreboard', 'new'] as const)(
+    'the killer’s row blinks in the %s view',
+    async (view) => {
+      const store = new UiStore({ view });
+      store.upsertPlayers([p('a', 'Killer'), p('b', 'Bystander')]);
+      const host = document.createElement('div');
+      document.body.appendChild(host);
+      unmount = mountDashboard(host, store, {
+        copy: () => undefined,
+        profileUrl: (bmId) => '/rcon/players/' + bmId,
+        cblUrl: (id) => 'cbl:' + id,
+        steamUrl: (id) => 'steam:' + id,
+        banSearchUrl: (id) => 'bansearch:' + id,
+        watchManualArchive: () => undefined,
+        setView: () => undefined,
+        saveScoreboardFeedWidth: () => undefined,
+        openActions: () => undefined,
+      });
+      store.addFeed([tk('1', 'a', new Date(Date.now() - 2_000).toISOString())]);
+      await new Promise((r) => setTimeout(r, 0));
+      const root = host.shadowRoot!;
+      const blinking = [...root.querySelectorAll<HTMLElement>('.row--tk-blink')];
+      expect(blinking).toHaveLength(1);
+      expect(blinking[0].textContent).toContain('Killer');
+      expect(parseInt(blinking[0].style.getPropertyValue('--tk-delay'), 10)).toBeLessThan(-1_000);
+    },
+  );
 });
