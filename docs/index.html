@@ -325,6 +325,94 @@
       .rel .more:hover {
         color: var(--text);
       }
+      /* ---------- what's new: pictures ---------- */
+      .shots {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 10px;
+        margin-bottom: 18px;
+      }
+      .shots-frame {
+        position: relative;
+        aspect-ratio: 16 / 9;
+        background: #0a0c0f;
+        border: 1px solid var(--border-soft);
+        border-radius: 6px;
+        overflow: hidden;
+      }
+      .shots-frame a,
+      .shots-frame img {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+      .shots-frame img {
+        object-fit: contain;
+      }
+      .shots-nav {
+        position: absolute;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 32px;
+        height: 44px;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        background: rgba(14, 17, 20, 0.8);
+        color: var(--text);
+        font-size: 18px;
+        line-height: 1;
+        cursor: pointer;
+      }
+      .shots-nav:hover {
+        border-color: var(--accent);
+      }
+      .shots-nav--prev {
+        left: 8px;
+      }
+      .shots-nav--next {
+        right: 8px;
+      }
+      .shots-cap {
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+        margin: 10px 4px 4px;
+        font-size: 13.5px;
+        color: var(--text-2);
+      }
+      .shots-cap span:first-child {
+        flex: 1;
+      }
+      .shots-count {
+        color: var(--muted);
+        font-size: 12px;
+        white-space: nowrap;
+      }
+      .shots-dots {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin: 6px 4px 2px;
+      }
+      .shots-dots button {
+        width: 18px;
+        height: 6px;
+        padding: 0;
+        border: 0;
+        border-radius: 3px;
+        background: var(--border);
+        cursor: pointer;
+      }
+      .shots-dots button[aria-current='true'] {
+        background: var(--accent);
+      }
+      .shots-nav:focus-visible,
+      .shots-dots button:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+
       .skeleton {
         height: 12px;
         border-radius: 4px;
@@ -402,6 +490,36 @@
       </section>
 
       <section class="notes" aria-labelledby="notes-title">
+        <h2 class="label" id="shots-title">What's new in 2.0</h2>
+        <div class="shots" id="shots" role="group" aria-labelledby="shots-title">
+          <div class="shots-frame">
+            <a
+              id="shot-link"
+              href="media/remastered.png"
+              target="_blank"
+              rel="noopener"
+              title="Open full size"
+              ><img
+                id="shot-img"
+                src="media/remastered.png"
+                alt="Remastered: the new player list and live feed"
+            /></a>
+            <button class="shots-nav shots-nav--prev" id="shot-prev" aria-label="Previous picture">
+              ‹
+            </button>
+            <button class="shots-nav shots-nav--next" id="shot-next" aria-label="Next picture">
+              ›
+            </button>
+          </div>
+          <p class="shots-cap">
+            <span id="shot-cap" aria-live="polite"
+              >Remastered: the new player list and live feed</span
+            >
+            <span class="shots-count" id="shot-count">1 / 12</span>
+          </p>
+          <div class="shots-dots" id="shot-dots"></div>
+        </div>
+
         <h2 class="label" id="notes-title">Release notes</h2>
         <div id="timeline">
           <div class="skeleton" style="width: 30%"></div>
@@ -415,6 +533,65 @@
     </main>
 
     <script>
+      // What's new: one picture at a time (only the one on show is downloaded).
+      // All of them come from the playground's made-up server, never a real one.
+      (function () {
+        var SHOTS = [
+          ['remastered.png', 'Remastered: the new player list and live feed'],
+          ['scoreboard.png', 'Scoreboard: both teams side by side, squad by squad'],
+          ['view-switch.gif', 'Switch between Classic, Remastered and Scoreboard from the top bar'],
+          ['feed-jump-remastered.gif', 'Click a name in the feed to jump to that player'],
+          [
+            'player-details-scoreboard.gif',
+            'Click a player for IDs, kit, vehicle, flags and quick links',
+          ],
+          ['join-flash-remastered.gif', 'Joins flash green; problem players flash red'],
+          ['join-flash-scoreboard.gif', 'The same join flash on the Scoreboard'],
+          ['teamkill-blink-scoreboard.gif', "A team-killer's row blinks red for 15 seconds"],
+          ['search-remastered.gif', 'Search by part of a name, a kit, a vehicle or a squad'],
+          ['search-scoreboard.gif', 'The same search on the Scoreboard'],
+          ['disconnected.gif', 'Players who left stay in the Disconnected list'],
+          ['feed-filters.gif', 'Feed filters: hide a category, or show only one'],
+        ];
+        var img = document.getElementById('shot-img');
+        var link = document.getElementById('shot-link');
+        var cap = document.getElementById('shot-cap');
+        var count = document.getElementById('shot-count');
+        var dots = document.getElementById('shot-dots');
+        var at = 0;
+        function show(i) {
+          at = (i + SHOTS.length) % SHOTS.length;
+          var s = SHOTS[at];
+          img.src = 'media/' + s[0];
+          img.alt = s[1];
+          link.href = 'media/' + s[0];
+          cap.textContent = s[1];
+          count.textContent = at + 1 + ' / ' + SHOTS.length;
+          for (var d = 0; d < dots.children.length; d++) {
+            dots.children[d].setAttribute('aria-current', d === at ? 'true' : 'false');
+          }
+        }
+        SHOTS.forEach(function (s, i) {
+          var b = document.createElement('button');
+          b.setAttribute('aria-label', 'Picture ' + (i + 1) + ': ' + s[1]);
+          b.onclick = function () {
+            show(i);
+          };
+          dots.appendChild(b);
+        });
+        document.getElementById('shot-prev').onclick = function () {
+          show(at - 1);
+        };
+        document.getElementById('shot-next').onclick = function () {
+          show(at + 1);
+        };
+        document.getElementById('shots').addEventListener('keydown', function (e) {
+          if (e.key === 'ArrowLeft') show(at - 1);
+          if (e.key === 'ArrowRight') show(at + 1);
+        });
+        show(0);
+      })();
+
       // The installed script (if any) writes its version on <html data-bmr-con-buddy="…">
       // as the page loads; releases come from the GitHub API. Together they pick the
       // state: new install, update available, or up to date.
