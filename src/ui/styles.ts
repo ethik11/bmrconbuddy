@@ -456,9 +456,12 @@ svg.i { width: 15px; height: 15px; flex: none; }
 .sb-count { margin-left: auto; font-weight: 800; font-size: 14px; font-variant-numeric: tabular-nums; }
 .sb-scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #3a4352 transparent; }
 /* Fixed column sizes (no content-sized track), so every row lines up with the header.
-   Kit / vehicle gets the most room; flags sit on the right and scroll when they overflow. */
-.sb-cols, .sb-row { display: grid; grid-template-columns: 18px minmax(90px, 150px) minmax(110px, 1.5fr) minmax(70px, 1fr) 34px; gap: 10px; align-items: center; padding: 0 12px; }
+   Kit / vehicle gets the most room; flags sit on the right and scroll when they overflow.
+   The three text columns can all shrink (their text slides), so on a narrow table the
+   Time column is never pushed out of view; from about 440px wide nothing changes. */
+.sb-cols, .sb-row { display: grid; grid-template-columns: 18px minmax(70px, min(150px, 34%)) minmax(0, 1.5fr) minmax(0, 1fr) 34px; gap: 10px; align-items: center; padding: 0 12px; }
 .sb-cols { position: sticky; top: 0; z-index: 2; height: 24px; background: var(--bg); border-bottom: 1px solid var(--border); color: var(--muted); font-size: 10.5px; font-weight: 800; letter-spacing: .6px; text-transform: uppercase; }
+.sb-cols > span { white-space: nowrap; overflow: hidden; }
 .sb-r { text-align: right; }
 .sb-squad { position: relative; display: flex; align-items: center; gap: 8px; height: 24px; padding: 0 12px; background: var(--panel-2); border-top: 1px solid var(--border-soft); border-bottom: 1px solid var(--border-soft); }
 .sb-squad::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--tc); }
