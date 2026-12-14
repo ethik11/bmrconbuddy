@@ -88,11 +88,13 @@ describe('scoreboardTeams', () => {
 });
 
 describe('scoreboardTemplate', () => {
-  it('uses saved widths as proportions with a minimum per pane', () => {
-    expect(scoreboardTemplate([400, 600, 300])).toBe(
-      'minmax(260px, 400fr) 7px minmax(260px, 600fr) 7px minmax(260px, 300fr)',
+  it('teams split evenly; the saved width only sizes the feed', () => {
+    expect(scoreboardTemplate(450)).toBe(
+      'minmax(260px, 1fr) minmax(260px, 1fr) 7px minmax(260px, 450px)',
     );
-    expect(scoreboardTemplate(null)).toContain('minmax(300px, 380px)');
+    expect(scoreboardTemplate(null)).toBe(
+      'minmax(260px, 1fr) minmax(260px, 1fr) 7px minmax(300px, 380px)',
+    );
   });
 });
 
@@ -104,7 +106,7 @@ describe('Scoreboard view', () => {
     document.body.innerHTML = '';
   });
 
-  const saved: (number[] | null)[] = [];
+  const saved: (number | null)[] = [];
   const actions: UiActions = {
     copy: () => undefined,
     profileUrl: (bmId) => '/rcon/players/' + bmId,
@@ -113,7 +115,7 @@ describe('Scoreboard view', () => {
     banSearchUrl: (id) => 'bansearch:' + id,
     watchManualArchive: () => undefined,
     setView: () => undefined,
-    saveScoreboardColumns: (cols) => saved.push(cols),
+    saveScoreboardFeedWidth: (px) => saved.push(px),
     openActions: () => undefined,
   };
 
@@ -209,11 +211,13 @@ describe('Scoreboard view', () => {
     }
   });
 
-  it('double-clicking a divider resets the saved widths', () => {
-    const store = new UiStore({ view: 'scoreboard', scoreboardColumns: [500, 700, 300] });
+  it('double-clicking the divider resets the feed width', () => {
+    const store = new UiStore({ view: 'scoreboard', scoreboardFeedWidth: 500 });
     const root = mount(store);
     const body = root.querySelector('.sb-body') as HTMLElement;
-    expect(body.style.gridTemplateColumns).toContain('500fr');
+    expect(body.style.gridTemplateColumns).toContain('500px');
+    // Only one divider: between the teams and the feed.
+    expect(root.querySelectorAll('.sb-split')).toHaveLength(1);
     root.querySelector('.sb-split')!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
     expect(saved).toContainEqual(null);
   });

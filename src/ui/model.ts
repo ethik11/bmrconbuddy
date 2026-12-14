@@ -38,7 +38,7 @@ export interface UiPlayer {
   vehicle: string | null;
   /** Seconds connected this session. */
   playTimeSec: number;
-  /** When this session started (ISO); drives the 15 s join flash and Newest sort. */
+  /** When this session started (ISO); drives the 60 s join flash and Newest sort. */
   joinedAt: string | null;
   /** Set when the player disconnected; they stay greyed out for a while. */
   leftAt: string | null;
@@ -176,7 +176,7 @@ export function formatPlayTime(sec: number): string {
 export const DISCONNECTED_KEEP_MS = 30 * 60_000;
 
 /** How long a newly joined player's whole row flashes. */
-const JOIN_FLASH_MS = 15_000;
+const JOIN_FLASH_MS = 60_000;
 
 /**
  * CSS animation delay that lines a row's join flash up with the real join time

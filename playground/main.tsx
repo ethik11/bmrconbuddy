@@ -59,8 +59,8 @@ const actions: UiActions = {
     store.set({ view });
     document.getElementById('host')!.classList.toggle('bar-only', view === 'classic');
   },
-  saveScoreboardColumns(cols) {
-    store.set({ scoreboardColumns: cols });
+  saveScoreboardFeedWidth(px) {
+    store.set({ scoreboardFeedWidth: px });
   },
   openActions(bmId) {
     // Stand-in for Battlemetrics' player page in the warn / kick / ban popup.

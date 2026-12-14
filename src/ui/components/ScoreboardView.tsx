@@ -249,65 +249,55 @@ function TeamTable({
  * Grid template for the three panes. Saved widths act as proportions, so the
  * layout keeps its shape when the window is resized.
  */
-export function scoreboardTemplate(cols: number[] | null): string {
-  const pane = (w: number): string => 'minmax(' + MIN_PANE_PX + 'px, ' + w + 'fr)';
-  if (!cols) return pane(1) + ' 7px ' + pane(1) + ' 7px minmax(300px, 380px)';
-  return cols.map(pane).join(' 7px ');
+export function scoreboardTemplate(feedWidth: number | null): string {
+  const team = 'minmax(' + MIN_PANE_PX + 'px, 1fr)';
+  // The teams always split the rest evenly and never go below their minimum;
+  // the feed gives way first when the window is narrow.
+  const feed = feedWidth
+    ? 'minmax(' + MIN_PANE_PX + 'px, ' + Math.round(feedWidth) + 'px)'
+    : 'minmax(300px, 380px)';
+  return team + ' ' + team + ' 7px ' + feed;
 }
 
 /**
  * Scoreboard view: both teams side by side as squad-by-squad tables, then the
- * live feed. The dividers between the three can be dragged (double-click resets).
+ * live feed. The divider before the feed can be dragged (double-click resets).
  */
 export function ScoreboardView({ store, actions }: { store: UiStore; actions: UiActions }) {
   const players = useStore(store, (s) => s.players);
   const query = useStore(store, (s) => s.prefs.playerQuery);
   const evidence = useStore(store, (s) => s.evidence);
   const focused = useStore(store, (s) => s.focusedPlayer);
-  const saved = useStore(store, (s) => s.scoreboardColumns);
+  const saved = useStore(store, (s) => s.scoreboardFeedWidth);
   const [openId, setOpenId] = useState<string | null>(null);
-  /** Widths while a divider is being dragged (px), before they are saved. */
-  const [dragging, setDragging] = useState<number[] | null>(null);
+  /** Feed width while the divider is being dragged (px), before it is saved. */
+  const [dragging, setDragging] = useState<number | null>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
+  const feedRef = useRef<HTMLDivElement>(null);
   const teams = useMemo(() => scoreboardTeams(players, query), [players, query]);
 
-  const startDrag = (index: number, e: PointerEvent): void => {
+  const startDrag = (e: PointerEvent): void => {
     const body = bodyRef.current;
-    if (!body) return;
-    const panes = Array.from(body.querySelectorAll<HTMLElement>(':scope > .sb-pane'));
-    if (panes.length !== 3) return;
+    const feed = feedRef.current;
+    if (!body || !feed) return;
     e.preventDefault();
-    const start = panes.map((el) => el.getBoundingClientRect().width);
+    const start = feed.getBoundingClientRect().width;
+    const max = Math.max(MIN_PANE_PX, body.getBoundingClientRect().width - 7 - 2 * MIN_PANE_PX);
     const x0 = e.clientX;
-    const pair = start[index] + start[index + 1];
     let latest = start;
     const move = (ev: PointerEvent): void => {
-      const a = Math.min(pair - MIN_PANE_PX, Math.max(MIN_PANE_PX, start[index] + ev.clientX - x0));
-      latest = start.slice();
-      latest[index] = a;
-      latest[index + 1] = pair - a;
+      latest = Math.min(max, Math.max(MIN_PANE_PX, start - (ev.clientX - x0)));
       setDragging(latest);
     };
     const up = (): void => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
       setDragging(null);
-      if (latest !== start) actions.saveScoreboardColumns(latest.map((w) => Math.round(w)));
+      if (latest !== start) actions.saveScoreboardFeedWidth(Math.round(latest));
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
   };
-
-  const divider = (index: number) => (
-    <div
-      class={'sb-split' + (dragging ? ' sb-split--drag' : '')}
-      role="separator"
-      aria-orientation="vertical"
-      title="Drag to resize · double-click to reset"
-      onPointerDown={(e) => startDrag(index, e)}
-      onDblClick={() => actions.saveScoreboardColumns(null)}
-    />
-  );
 
   const table = (t: ScoreboardTeam) => (
     <TeamTable
@@ -324,14 +314,20 @@ export function ScoreboardView({ store, actions }: { store: UiStore; actions: Ui
   return (
     <div
       ref={bodyRef}
-      class={'sb-body' + (dragging ? ' sb-body--dragging' : '')}
+      class={'sb-body' + (dragging != null ? ' sb-body--dragging' : '')}
       style={{ gridTemplateColumns: scoreboardTemplate(dragging ?? saved) }}
     >
       {table(teams[0])}
-      {divider(0)}
       {table(teams[1])}
-      {divider(1)}
-      <div class="sb-pane sb-feed">
+      <div
+        class={'sb-split' + (dragging != null ? ' sb-split--drag' : '')}
+        role="separator"
+        aria-orientation="vertical"
+        title="Drag to resize the feed · double-click to reset"
+        onPointerDown={startDrag}
+        onDblClick={() => actions.saveScoreboardFeedWidth(null)}
+      />
+      <div ref={feedRef} class="sb-pane sb-feed">
         <FeedPanel store={store} actions={actions} />
       </div>
     </div>

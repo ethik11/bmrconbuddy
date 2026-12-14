@@ -19,7 +19,7 @@ export interface UiActions {
   /** Switch between Remastered, Scoreboard and Battlemetrics' Classic page. */
   setView(view: DashboardView): void;
   /** Remember the Scoreboard panel widths (px) after the admin drags a divider; null resets. */
-  saveScoreboardColumns(cols: number[] | null): void;
+  saveScoreboardFeedWidth(px: number | null): void;
   /**
    * Open the warn / kick / ban window: Battlemetrics' own player page in a
    * compact popup, where the admin picks and confirms the action.

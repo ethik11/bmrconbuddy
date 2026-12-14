@@ -220,12 +220,12 @@ svg.i { width: 15px; height: 15px; flex: none; }
 .player--high { background: var(--red-bg); }
 .player--medium::before { background: var(--orange); }
 .player--admin::before { background: var(--admin); }
-/* Join flash: a green gradient sweeps across the row 12 times over 15 s. */
+/* Join flash: a green gradient sweeps across the row 48 times over 60 s. */
 .player--flash::after {
   content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0;
   background: linear-gradient(100deg, transparent 15%, rgba(74,222,128,.42) 45%, rgba(45,212,191,.3) 55%, transparent 85%);
   background-size: 250% 100%;
-  animation: bss-join-flash 1.25s ease-in-out 12;
+  animation: bss-join-flash 1.25s ease-in-out 48;
   animation-delay: var(--flash-delay, 0ms);
 }
 /* Same flash in red when the player joins with CBL 3+ or a ban. */
@@ -239,7 +239,7 @@ svg.i { width: 15px; height: 15px; flex: none; }
   100% { background-position: -10% 0; opacity: .35; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .player--flash::after { background: rgba(74,222,128,.18); animation: bss-join-fade 15s linear 1; }
+  .player--flash::after { background: rgba(74,222,128,.18); animation: bss-join-fade 60s linear 1; }
   .player--flash-red::after { background: rgba(248,113,113,.22); }
 }
 @keyframes bss-join-fade { from { opacity: 1; } to { opacity: 0; } }
@@ -430,7 +430,7 @@ svg.i { width: 15px; height: 15px; flex: none; }
 .sb-split::after { content: ''; position: absolute; left: 2px; top: 50%; height: 28px; margin-top: -14px; border-left: 1px dotted #4b5563; border-right: 1px dotted #4b5563; width: 1px; }
 .sb-split:hover, .sb-split--drag { background: color-mix(in srgb, var(--accent) 18%, transparent); }
 .sb-split:hover::after { border-color: var(--accent); }
-.sb-team--1 { --tc: var(--team1); }
+.sb-team--1 { --tc: var(--team1); border-right: 1px solid var(--border); }
 .sb-team--2 { --tc: var(--team2); }
 .sb-team-head { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 2px solid var(--tc); background: linear-gradient(180deg, color-mix(in srgb, var(--tc) 9%, transparent), transparent); }
 .sb-faction { font-weight: 900; font-size: 14px; color: var(--tc); letter-spacing: .3px; }

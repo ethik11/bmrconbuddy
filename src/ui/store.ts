@@ -50,8 +50,8 @@ export interface UiState {
   map: string | null;
   /** Players waiting to join (public + reserved queue). */
   queue: number | null;
-  /** Scoreboard panel widths in px (team 1, team 2, feed); null = default split. */
-  scoreboardColumns: number[] | null;
+  /** Scoreboard feed width in px; the teams split the rest. null = default. */
+  scoreboardFeedWidth: number | null;
   connection: ConnectionState;
   players: UiPlayer[];
   feed: UiFeedEvent[];
@@ -104,7 +104,7 @@ export class UiStore {
       maxPlayers: null,
       map: null,
       queue: null,
-      scoreboardColumns: null,
+      scoreboardFeedWidth: null,
       connection: 'connecting',
       players: [],
       feed: [],

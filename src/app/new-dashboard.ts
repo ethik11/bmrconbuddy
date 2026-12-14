@@ -43,14 +43,12 @@ import { UiStore, type DashboardView } from '../ui/store';
  */
 
 const VIEW_KEY = 'dashboardView';
-const SCOREBOARD_COLUMNS_KEY = 'scoreboardColumns';
+const SCOREBOARD_FEED_KEY = 'scoreboardFeedWidth';
 
-/** Saved Scoreboard panel widths, if they look sane (three positive numbers). */
-function savedColumns(): number[] | null {
-  const v = storageGet<unknown>(SCOREBOARD_COLUMNS_KEY, null);
-  return Array.isArray(v) && v.length === 3 && v.every((n) => typeof n === 'number' && n > 0)
-    ? (v as number[])
-    : null;
+/** Saved width of the Scoreboard's feed, if it looks sane. */
+function savedFeedWidth(): number | null {
+  const v = storageGet<unknown>(SCOREBOARD_FEED_KEY, null);
+  return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null;
 }
 const CHECK_MS = 1000;
 const TICK_MS = 30_000;
@@ -200,7 +198,7 @@ export class NewDashboard {
       serverLabel: id.label,
       serverAccent: id.accent,
       view: this.view(),
-      scoreboardColumns: savedColumns(),
+      scoreboardFeedWidth: savedFeedWidth(),
     });
     this.store = store;
     this.live = createLiveAdapter(
@@ -507,9 +505,9 @@ export class NewDashboard {
         'https://bansearch.com/?steamid=' + encodeURIComponent(steamId64),
       watchManualArchive: (steamId64) => this.evidence.watchManual(steamId64),
       setView: (v) => this.setView(v),
-      saveScoreboardColumns: (cols) => {
-        storageSet(SCOREBOARD_COLUMNS_KEY, cols);
-        this.store?.set({ scoreboardColumns: cols });
+      saveScoreboardFeedWidth: (px) => {
+        storageSet(SCOREBOARD_FEED_KEY, px);
+        this.store?.set({ scoreboardFeedWidth: px });
       },
       openActions: (bmId) => openActionWindow('/rcon/players/' + encodeURIComponent(bmId)),
     };

@@ -152,12 +152,12 @@ describe('display helpers', () => {
     expect(cblChipColors(0.9).color).toBe('#f8fafc');
   });
 
-  it('flashes a row for the first 15 seconds after joining, in step with the join', () => {
+  it('flashes a row for the first 60 seconds after joining, in step with the join', () => {
     const now = Date.parse('2026-12-13T20:00:00Z');
     const joined = (ms: number) => player({ joinedAt: new Date(now - ms).toISOString() });
     expect(joinFlashDelayMs(joined(1_200), now)).toBe(-1_200);
-    expect(joinFlashDelayMs(joined(14_000), now)).toBe(-14_000);
-    expect(joinFlashDelayMs(joined(15_000), now)).toBeNull();
+    expect(joinFlashDelayMs(joined(59_000), now)).toBe(-59_000);
+    expect(joinFlashDelayMs(joined(60_000), now)).toBeNull();
     expect(
       joinFlashDelayMs({ ...joined(1_000), leftAt: new Date(now).toISOString() }, now),
     ).toBeNull();
