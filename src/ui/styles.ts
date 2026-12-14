@@ -454,6 +454,9 @@ svg.i { width: 15px; height: 15px; flex: none; }
 .sb-meta { color: var(--muted); font-size: 12px; }
 .sb-flagged { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; color: #fca5a5; font-weight: 700; font-size: 11.5px; background: var(--red-bg); border: 1px solid rgba(248,113,113,.3); cursor: default; }
 .sb-flagged svg.i { width: 12px; height: 12px; }
+button.sb-flagged { cursor: pointer; font-family: inherit; }
+button.sb-flagged:hover { border-color: rgba(248,113,113,.7); }
+button.sb-flagged[aria-pressed="true"] { background: var(--red); color: #0b0e12; border-color: var(--red); }
 .sb-count { margin-left: auto; font-weight: 800; font-size: 14px; font-variant-numeric: tabular-nums; }
 .sb-scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #3a4352 transparent; }
 /* Fixed column sizes (no content-sized track), so every row lines up with the header.

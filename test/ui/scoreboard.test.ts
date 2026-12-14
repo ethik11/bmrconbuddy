@@ -151,7 +151,8 @@ describe('scoreboardTemplate', () => {
       'minmax(260px, 1fr) minmax(260px, 1fr) 7px minmax(260px, 450px)',
     );
     expect(scoreboardTemplate(null)).toBe(
-      'minmax(260px, 1fr) minmax(260px, 1fr) 7px minmax(470px, min(615px, 38%))',
+      // 470px wide, shrinking to 280px only once the teams would drop under 340px each.
+      'minmax(260px, 1fr) minmax(260px, 1fr) 7px minmax(clamp(280px, 100% - 687px, 470px), min(615px, 38%, max(280px, 100% - 687px)))',
     );
   });
 });
@@ -183,6 +184,31 @@ describe('Scoreboard view', () => {
     unmount = mountDashboard(host, store, actions);
     return host.shadowRoot!;
   }
+
+  it("the flagged pill shows only that team's flagged players; click again for everyone", async () => {
+    const store = new UiStore({ view: 'scoreboard' });
+    store.upsertPlayers([
+      p('a', 'Alder'),
+      p('b', 'Moss', { vacBans: 2 }),
+      p('c', 'Other', { team: 2 }),
+    ]);
+    const root = mount(store);
+    const names = (team: number): (string | null)[] =>
+      [...root.querySelectorAll('.sb-team--' + team + ' .sb-name')].map((n) => n.textContent);
+    const pill = root.querySelector<HTMLButtonElement>('.sb-team--1 button.sb-flagged')!;
+    const tick = (): Promise<void> => new Promise((r) => setTimeout(r, 20));
+
+    pill.click();
+    await tick();
+    expect(pill.getAttribute('aria-pressed')).toBe('true');
+    expect(names(1)).toEqual(['Moss']);
+    // The other team is untouched.
+    expect(names(2)).toEqual(['Other']);
+
+    pill.click();
+    await tick();
+    expect(names(1)).toEqual(['Alder', 'Moss']);
+  });
 
   it('shows both teams, squads, role and vehicle, and the flagged count', () => {
     const store = new UiStore({ view: 'scoreboard', map: 'Narva RAAS v1', queue: 3 });

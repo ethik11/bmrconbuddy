@@ -38,6 +38,15 @@ const KEY_STEP_PX = 24;
  */
 const DEFAULT_FEED_MIN_PX = 470;
 const DEFAULT_FEED_MAX_PX = 615;
+/**
+ * On a narrow window the feed gives way (down to this) rather than being cut
+ * off at the edge: it shrinks once the team tables would drop under
+ * `ROOMY_PANE_PX` each. Wider windows are unaffected.
+ */
+const NARROW_FEED_MIN_PX = 280;
+const ROOMY_PANE_PX = 340;
+/** What is left for the feed once both team tables have their roomy width. */
+const SPARE = '100% - ' + (2 * ROOMY_PANE_PX + 7) + 'px';
 
 /** Squad's map icon for a vehicle (white), picked from its name. */
 function VehicleIcon({ name, title, cls }: { name: string; title?: string; cls: string }) {
@@ -179,8 +188,13 @@ function TeamTable({
   onToggle,
   searching,
   teamkills,
+  flaggedOnly,
+  onFlaggedOnly,
 }: {
   t: ScoreboardTeam;
+  /** Show only this team's flagged players. */
+  flaggedOnly: boolean;
+  onFlaggedOnly: () => void;
   teamkills: Record<string, string>;
   openId: string | null;
   focused: string | null;
@@ -189,6 +203,11 @@ function TeamTable({
   onToggle: (bmId: string) => void;
   searching: boolean;
 }) {
+  const squads = flaggedOnly
+    ? t.squads
+        .map((sq) => ({ ...sq, players: sq.players.filter((p) => playerAttention(p)) }))
+        .filter((sq) => sq.players.length > 0)
+    : t.squads;
   return (
     <section class={'sb-pane sb-team sb-team--' + t.team} aria-label={'Team ' + t.team}>
       <div class="sb-team-head">
@@ -197,10 +216,21 @@ function TeamTable({
           Team {t.team} · {t.squadCount} {t.squadCount === 1 ? 'squad' : 'squads'}
         </span>
         {t.flagged.length ? (
-          <span class="sb-flagged" title={t.flagged.map((p) => p.name).join(', ')}>
+          <button
+            class="sb-flagged"
+            aria-pressed={flaggedOnly}
+            title={
+              (flaggedOnly
+                ? 'Showing only flagged players. Click for everyone'
+                : 'Show only these') +
+              ': ' +
+              t.flagged.map((p) => p.name).join(', ')
+            }
+            onClick={onFlaggedOnly}
+          >
             <Icon name="shield" />
             {t.flagged.length} flagged
-          </span>
+          </button>
         ) : null}
         <span class="sb-count">{t.count}</span>
       </div>
@@ -212,10 +242,12 @@ function TeamTable({
           <span class="sb-r">Flags</span>
           <span class="sb-r">Time</span>
         </div>
-        {t.squads.length === 0 ? (
-          <div class="empty">{searching ? 'No players match.' : 'No players on this team.'}</div>
+        {squads.length === 0 ? (
+          <div class="empty">
+            {searching || flaggedOnly ? 'No players match.' : 'No players on this team.'}
+          </div>
         ) : (
-          t.squads.map((sq) => (
+          squads.map((sq) => (
             <Fragment key={sq.key}>
               <div class={'sb-squad' + (sq.squad === 0 ? ' sb-squad--none' : '')}>
                 {sq.squad ? <span class="sb-no">{sq.squad}</span> : null}
@@ -263,7 +295,19 @@ export function scoreboardTemplate(feedWidth: number | null): string {
   // the feed gives way first when the window is narrow.
   const feed = feedWidth
     ? 'minmax(' + MIN_PANE_PX + 'px, ' + Math.round(feedWidth) + 'px)'
-    : 'minmax(' + DEFAULT_FEED_MIN_PX + 'px, min(' + DEFAULT_FEED_MAX_PX + 'px, 38%))';
+    : 'minmax(clamp(' +
+      NARROW_FEED_MIN_PX +
+      'px, ' +
+      SPARE +
+      ', ' +
+      DEFAULT_FEED_MIN_PX +
+      'px), min(' +
+      DEFAULT_FEED_MAX_PX +
+      'px, 38%, max(' +
+      NARROW_FEED_MIN_PX +
+      'px, ' +
+      SPARE +
+      ')))';
   return team + ' ' + team + ' 7px ' + feed;
 }
 
@@ -279,9 +323,14 @@ export function ScoreboardView({ store, actions }: { store: UiStore; actions: Ui
   const teamkills = useStore(store, (s) => s.teamkills);
   const saved = useStore(store, (s) => s.scoreboardFeedWidth);
   const [openId, setOpenId] = useState<string | null>(null);
-  // A jump from the feed opens that player's details.
+  /** Teams showing only their flagged players. */
+  const [flaggedOnly, setFlaggedOnly] = useState<Record<number, boolean>>({});
+  // A jump from the feed opens that player's details (and shows everyone again,
+  // so the player can't be hidden by "flagged only").
   useEffect(() => {
-    if (focused) setOpenId(focused);
+    if (!focused) return;
+    setOpenId(focused);
+    setFlaggedOnly({});
   }, [focused]);
   /** Feed width while the divider is being dragged (px), before it is saved. */
   const [dragging, setDragging] = useState<number | null>(null);
@@ -358,6 +407,8 @@ export function ScoreboardView({ store, actions }: { store: UiStore; actions: Ui
       onToggle={(id) => setOpenId(openId === id ? null : id)}
       searching={query.trim() !== ''}
       teamkills={teamkills}
+      flaggedOnly={!!flaggedOnly[t.team]}
+      onFlaggedOnly={() => setFlaggedOnly({ ...flaggedOnly, [t.team]: !flaggedOnly[t.team] })}
     />
   );
 
