@@ -1,5 +1,5 @@
 import { Fragment } from 'preact';
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { EvidenceEntry } from '../../evidence/model';
 import type { UiActions } from '../actions';
 import {
@@ -35,6 +35,47 @@ const KIT_ICON: Record<KitKind, IconName> = {
 
 /** Narrowest a team table or the feed may be dragged to. */
 const MIN_PANE_PX = 260;
+
+/** Scroll speed for a flag list too long for its cell, in pixels per second. */
+const FLAG_SCROLL_PX_PER_SEC = 25;
+
+/**
+ * A player's flag chips on one line. When they don't all fit, the line slides
+ * slowly to the end and back so every flag can be read (it pauses on hover).
+ */
+function FlagStrip({ p }: { p: UiPlayer }) {
+  const box = useRef<HTMLSpanElement>(null);
+  const track = useRef<HTMLSpanElement>(null);
+  const [shift, setShift] = useState(0);
+
+  useLayoutEffect(() => {
+    const measure = (): void => {
+      if (!box.current || !track.current) return;
+      const over = Math.max(0, Math.ceil(track.current.scrollWidth - box.current.clientWidth));
+      setShift((prev) => (prev === over ? prev : over));
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined' || !box.current) return undefined;
+    const ro = new ResizeObserver(measure);
+    ro.observe(box.current);
+    return () => ro.disconnect();
+  });
+
+  const style =
+    shift > 0
+      ? {
+          '--sb-shift': -shift + 'px',
+          '--sb-scroll-time': Math.max(4, Math.round(shift / FLAG_SCROLL_PX_PER_SEC) + 3) + 's',
+        }
+      : undefined;
+  return (
+    <span ref={box} class={'sb-flags' + (shift > 0 ? ' sb-flags--scroll' : '')} style={style}>
+      <span ref={track} class="sb-flags-track">
+        <CompactChips p={p} />
+      </span>
+    </span>
+  );
+}
 
 function ScoreRow({
   p,
@@ -94,22 +135,23 @@ function ScoreRow({
           <Icon name={KIT_ICON[kind]} />
         </span>
         <span class="sb-name" title={p.name}>
-          {p.name}
-        </span>
-        <span class="sb-role" title={vehicle ? (p.vehicle ?? undefined) : (kit ?? undefined)}>
+          <span class="sb-name-text">{p.name}</span>
           {vehicle ? (
-            <>
+            <span class="sb-in-vehicle" title={'In ' + vehicle.name}>
               <Icon name="vehicle" />
-              {vehicle.name}
-              {vehicle.seat ? <span class="sb-seat"> · {vehicle.seat}</span> : null}
-            </>
-          ) : (
-            (kit ?? '—')
-          )}
+            </span>
+          ) : null}
         </span>
-        <span class="sb-flags">
-          <CompactChips p={p} />
+        {/* Kit first, then vehicle and seat when in one: "Rifleman · M1A2 · Gunner". */}
+        <span
+          class="sb-role"
+          title={[kit, vehicle?.name, vehicle?.seat].filter(Boolean).join(' · ') || undefined}
+        >
+          {kit ?? '—'}
+          {vehicle ? <span class="sb-veh-name"> · {vehicle.name}</span> : null}
+          {vehicle?.seat ? <span class="sb-seat"> · {vehicle.seat}</span> : null}
         </span>
+        <FlagStrip p={p} />
         <span class={'sb-time' + (flashDelay != null ? ' sb-time--new' : '')}>
           {flashDelay != null ? 'new' : formatPlayTime(p.playTimeSec)}
         </span>
@@ -165,7 +207,7 @@ function TeamTable({
           <span />
           <span>Player</span>
           <span>Kit / vehicle</span>
-          <span>Flags</span>
+          <span class="sb-r">Flags</span>
           <span class="sb-r">Time</span>
         </div>
         {t.squads.length === 0 ? (

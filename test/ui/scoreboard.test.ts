@@ -143,7 +143,10 @@ describe('Scoreboard view', () => {
     expect(rows.map((r) => r.querySelector('.sb-name')!.textContent)).toEqual(['Alder', 'Moss']);
     expect(rows[0].querySelector('.sb-kit--lead')).not.toBeNull();
     expect(rows[0].querySelector('.sb-role')!.textContent).toBe('Squad Leader');
-    expect(rows[1].querySelector('.sb-role')!.textContent).toBe('M1A2 · Gunner');
+    // Kit first, then vehicle and seat; the vehicle icon sits by the name only when in one.
+    expect(rows[1].querySelector('.sb-role')!.textContent).toBe('Rifleman · M1A2 · Gunner');
+    expect(rows[1].querySelector('.sb-name .sb-in-vehicle')).not.toBeNull();
+    expect(rows[0].querySelector('.sb-name .sb-in-vehicle')).toBeNull();
     expect(rows[1].classList.contains('sb-row--high')).toBe(true);
     expect(rows[1].querySelector('.sb-flags')!.textContent).toContain('VAC×2');
     expect(root.querySelector('.sb-team--2 .sb-kit--medic')).not.toBeNull();
@@ -174,6 +177,36 @@ describe('Scoreboard view', () => {
     expect([...root.querySelectorAll('.sb-row .sb-name')].map((n) => n.textContent)).toEqual([
       'Moss',
     ]);
+  });
+
+  it('flags that do not fit slide along their cell', async () => {
+    // jsdom has no layout: pretend the chips are 300px wide in a 100px cell.
+    const sw = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollWidth');
+    const cw = Object.getOwnPropertyDescriptor(Element.prototype, 'clientWidth');
+    Object.defineProperty(HTMLElement.prototype, 'scrollWidth', {
+      configurable: true,
+      get(this: HTMLElement) {
+        return this.classList.contains('sb-flags-track') ? 300 : 0;
+      },
+    });
+    Object.defineProperty(Element.prototype, 'clientWidth', {
+      configurable: true,
+      get(this: Element) {
+        return this.classList.contains('sb-flags') ? 100 : 0;
+      },
+    });
+    try {
+      const store = new UiStore({ view: 'scoreboard' });
+      store.upsertPlayers([p('a', 'Alder', { vacBans: 1, gameBans: 2, hasNote: true })]);
+      const root = mount(store);
+      await new Promise((r) => setTimeout(r, 0));
+      const flags = root.querySelector('.sb-flags') as HTMLElement;
+      expect(flags.classList.contains('sb-flags--scroll')).toBe(true);
+      expect(flags.style.getPropertyValue('--sb-shift')).toBe('-200px');
+    } finally {
+      if (sw) Object.defineProperty(HTMLElement.prototype, 'scrollWidth', sw);
+      if (cw) Object.defineProperty(Element.prototype, 'clientWidth', cw);
+    }
   });
 
   it('double-clicking a divider resets the saved widths', () => {
