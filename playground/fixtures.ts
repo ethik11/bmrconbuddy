@@ -59,6 +59,50 @@ const NAMES = [
   'Birch',
   'Cobalt',
   'Dune',
+  'Ashgrove',
+  'Brindle',
+  'Copperhead',
+  'Dapple',
+  'Eider',
+  'Foxglove',
+  'Gannet',
+  'Heron',
+  'Inkwell',
+  'Jackdaw',
+  'Kelpie',
+  'Larkspur',
+  'Merlin',
+  'Nightjar',
+  'Osprey',
+  'Petrel',
+  'Quince',
+  'Redwing',
+  'Sorrel',
+  'Teasel',
+  'Underhill',
+  'Vetch',
+  'Wagtail',
+  'Yew',
+  'Zinnia',
+  'Bog Standard',
+  'Captain Crumpet',
+  'Doc Sprocket',
+  'Sgt. Biscuit',
+  'Mr Whiskers',
+  'TinCanTom',
+  'NoScopeNora',
+  'Left Flank Larry',
+  'Old Man Marsh',
+  'xX_Otter_Xx',
+  'Pvt. Parsnip',
+  'Wobbly Bob',
+  'Gravel',
+  'Hazel',
+  'Ivy',
+  'Jet',
+  'Knot',
+  'Loam',
+  'Moss Agate',
 ];
 
 const ROLES = [
@@ -104,7 +148,8 @@ function cbl(i: number): CblState {
 export function samplePlayers(): UiPlayer[] {
   return NAMES.map((name, i) => {
     const team = (i % 2 === 0 ? 1 : 2) as 1 | 2;
-    const squad = i % 7 === 6 ? null : 1 + (i % 5);
+    // Eight squads a team, like a full server.
+    const squad = i % 7 === 6 ? null : 1 + (Math.floor(i / 2) % 8);
     const flags: PlayerFlag[] = [];
     const isAdmin = i === 4 || i === 21;
     if (isAdmin) flags.push(FLAG.admin);

@@ -157,6 +157,9 @@ if (params.has('clean')) document.body.classList.add('clean');
 if (params.has('cursor')) {
   const c = document.createElement('div');
   c.className = 'pg-cursor';
+  // ?cursor=2 draws it twice the size (for recordings on a large screen).
+  const size = 22 * (Number(params.get('cursor')) || 1);
+  c.style.width = c.style.height = size + 'px';
   document.body.appendChild(c);
   const at = (e: MouseEvent): void => {
     c.style.transform = 'translate(' + e.clientX + 'px,' + e.clientY + 'px)';
