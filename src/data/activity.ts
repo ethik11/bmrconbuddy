@@ -108,6 +108,10 @@ export function classifyActivity(m: BmActivityMessage): UiFeedEvent | null {
         (squadName ? ' “' + squadName + '”' : '') +
         (team ? ' · ' + team : ''),
       player: { bmId: firstPlayerId(m), name: cleanName(str(data.playerName)) },
+      squad:
+        squadId && /^\d+$/.test(squadId) && squadName
+          ? { id: Number(squadId), name: squadName }
+          : null,
     };
   }
 

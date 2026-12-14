@@ -16,18 +16,7 @@ export const CssInjector = {
   buildRules(): string[] {
     return [
       ...rootThemeCssRules(),
-      // -- Server identity chrome (left bar + known-server H1 pill) --
-      'html.bss-toolkit-has-server-accent::before {',
-      "  content: '';",
-      '  position: fixed;',
-      '  top: 0;',
-      '  left: 0;',
-      '  bottom: 0;',
-      '  width: 4px;',
-      '  background: var(--bss-server-accent, #64748b);',
-      '  z-index: 99999;',
-      '  pointer-events: none;',
-      '}',
+      // -- Server identity chrome (known-server H1 pill; no page-edge bar) --
       '.bss-toolkit-server-h1-with-pill {',
       '  display: flex;',
       '  align-items: center;',

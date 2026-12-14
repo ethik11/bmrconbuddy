@@ -136,6 +136,7 @@ describe('classifyActivity', () => {
       category: 'squad',
       text: 'created squad 3 “INF” · USA',
       player: { bmId: '42', name: 'Kettle' },
+      squad: { id: 3, name: 'INF' },
     });
     const cam = classifyActivity(
       msg(

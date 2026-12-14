@@ -301,6 +301,7 @@ export function PlayerPanel({ store, actions }: { store: UiStore; actions: UiAct
   const focused = useStore(store, (s) => s.focusedPlayer);
   const evidence = useStore(store, (s) => s.evidence);
   const teamkills = useStore(store, (s) => s.teamkills);
+  const squadNames = useStore(store, (s) => s.squadNames);
   const [openId, setOpenId] = useState<string | null>(null);
   const now = useNow(5_000);
 
@@ -321,9 +322,11 @@ export function PlayerPanel({ store, actions }: { store: UiStore; actions: UiAct
       groupPlayers(
         filterPlayers(players, prefs.playerView, prefs.playerQuery, where),
         prefs.sortBy,
+        squadNames,
       ),
     [
       players,
+      squadNames,
       prefs.playerView,
       prefs.playerQuery,
       prefs.sortBy,

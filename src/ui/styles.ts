@@ -51,8 +51,6 @@ a { color: inherit; text-decoration: none; }
   height: 100%;
   background: var(--bg);
   border: 1px solid var(--border);
-  /* Server colour as a thin top line; the left edge is kept for row stripes. */
-  border-top: 2px solid var(--accent);
   border-radius: var(--radius);
   overflow: hidden;
 }
@@ -465,8 +463,9 @@ svg.i { width: 15px; height: 15px; flex: none; }
 .sb-no { min-width: 18px; height: 18px; padding: 0 4px; display: grid; place-items: center; border-radius: 4px; background: var(--tc); color: #0b0e12; font-weight: 900; font-size: 11px; }
 .sb-sqname { font-weight: 800; font-size: 11.5px; letter-spacing: .4px; text-transform: uppercase; }
 .sb-squad--none .sb-sqname { color: var(--text-2); }
+.sb-sqlabel { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--tc); font-weight: 700; font-size: 11.5px; }
 .sb-veh { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 11.5px; }
-.sb-veh svg.i { width: 13px; height: 13px; }
+.vicon { flex: none; display: inline-block; width: 15px; height: 15px; background-color: #fff; -webkit-mask: var(--vehicle-icon) center / contain no-repeat; mask: var(--vehicle-icon) center / contain no-repeat; }
 .sb-n { margin-left: auto; color: var(--muted); font-weight: 700; font-size: 11.5px; }
 .sb-row { position: relative; min-height: 21px; font-size: 12px; cursor: pointer; }
 .sb-row:nth-of-type(even) { background-color: rgba(255,255,255,.022); }
@@ -478,8 +477,7 @@ svg.i { width: 15px; height: 15px; flex: none; }
 .sb-kit { width: 16px; height: 16px; background-color: #fff; -webkit-mask: var(--kit-icon) center / contain no-repeat; mask: var(--kit-icon) center / contain no-repeat; }
 .sb-name { display: flex; align-items: center; gap: 5px; min-width: 0; font-weight: 560; }
 .sb-name-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sb-in-vehicle { flex: none; display: grid; place-items: center; color: var(--muted); }
-.sb-in-vehicle svg.i { width: 13px; height: 13px; }
+
 .sb-row--admin .sb-name { color: var(--admin); }
 .sb-role { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-2); }
 .sb-veh-name { color: var(--text-2); }

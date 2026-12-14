@@ -6,10 +6,12 @@ import {
   kitKind,
   kitName,
   teamkillBlinkDelayMs,
+  vehicleKind,
   type UiFeedEvent,
   type UiPlayer,
 } from '../../src/ui/model';
 import { KIT_ICONS } from '../../src/ui/kit-icons';
+import { VEHICLE_ICONS } from '../../src/ui/vehicle-icons';
 import { mountDashboard } from '../../src/ui/mount';
 import { scoreboardTeams } from '../../src/ui/player-list';
 import { UiStore } from '../../src/ui/store';
@@ -326,4 +328,99 @@ describe('team-kill blink', () => {
       expect(parseInt(blinking[0].style.getPropertyValue('--tk-delay'), 10)).toBeLessThan(-1_000);
     },
   );
+});
+
+describe('vehicleKind', () => {
+  it.each([
+    ['M1A2', 'tank'],
+    ['T-72B3', 'tank'],
+    ['Challenger 2', 'tank'],
+    ['M2A3', 'trackedifv'],
+    ['BMP-2', 'trackedifv'],
+    ['FV432', 'trackedapc'],
+    ['MT-LB', 'trackedapc'],
+    ['BTR-82A', 'ifv'],
+    ['LAV 6', 'ifv'],
+    ['BTR-80', 'apc'],
+    ['M1126 M2', 'apc'],
+    ['Ural ZU-23', 'truckantiair'],
+    ['Ural LOG', 'trucklogistics'],
+    ['HX60 Transport', 'trucktransport'],
+    ['MATV LOG', 'jeeplogistics'],
+    ['MATV', 'jeep'],
+    ['M1151 M2', 'jeepturret'],
+    ['Technical UB-32', 'jeepartillery'],
+    ['UAZ Transport', 'jeeptransport'],
+    ['UH-60M', 'transporthelo'],
+    ['Mi-8', 'transporthelo'],
+    ['AH-64', 'attackhelo'],
+    ['RHIB', 'boat'],
+    ['Dirtbike', 'motorcycle'],
+    ['FPV Drone', 'drone'],
+    ['Something New', 'jeep'],
+  ])('%s is %s', (name, kind) => {
+    expect(vehicleKind(name)).toBe(kind);
+  });
+
+  it('every vehicle type has an icon', () => {
+    expect(Object.keys(VEHICLE_ICONS)).toHaveLength(24);
+    expect(vehicleKind(null)).toBeNull();
+  });
+});
+
+describe('squad names', () => {
+  const created = (
+    id: string,
+    at: string,
+    team: 1 | 2,
+    squad: number,
+    name: string,
+  ): UiFeedEvent => ({
+    id,
+    at,
+    category: 'squad',
+    text: 'created squad',
+    player: { bmId: 'x' + id, name: 'Leader', team },
+    target: null,
+    channel: null,
+    joined: null,
+    squad: { id: squad, name },
+  });
+
+  it('keeps the newest name per team and squad number', () => {
+    const store = new UiStore();
+    store.addFeed([
+      created('1', '2026-12-13T20:00:00Z', 1, 2, 'INF'),
+      created('2', '2026-12-13T20:05:00Z', 1, 2, 'ARMOR'),
+      created('3', '2026-12-13T20:01:00Z', 2, 2, 'HELI'),
+    ]);
+    expect(store.get().squadNames['1:2'].name).toBe('ARMOR');
+    expect(store.get().squadNames['2:2'].name).toBe('HELI');
+  });
+
+  it('shows on the Scoreboard squad bar', async () => {
+    const store = new UiStore({ view: 'scoreboard' });
+    store.upsertPlayers([p('a', 'Alder', { squad: 2 })]);
+    store.addFeed([created('1', '2026-12-13T20:00:00Z', 1, 2, 'MECH INF')]);
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const unmount = mountDashboard(host, store, {
+      copy: () => undefined,
+      profileUrl: (bmId) => '/rcon/players/' + bmId,
+      cblUrl: (id) => 'cbl:' + id,
+      steamUrl: (id) => 'steam:' + id,
+      banSearchUrl: (id) => 'bansearch:' + id,
+      watchManualArchive: () => undefined,
+      setView: () => undefined,
+      saveScoreboardFeedWidth: () => undefined,
+      openActions: () => undefined,
+    });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(host.shadowRoot!.querySelector('.sb-squad .sb-sqlabel')!.textContent).toBe('MECH INF');
+    expect(scoreboardTeams(store.get().players, '', store.get().squadNames)[0].squads[0].name).toBe(
+      'MECH INF',
+    );
+    unmount();
+    host.remove();
+  });
 });

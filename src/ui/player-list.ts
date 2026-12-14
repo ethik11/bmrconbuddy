@@ -1,5 +1,5 @@
 import { formatVehicle, playerAttention, playerSearchText, type UiPlayer } from './model';
-import type { PlayerView, SortBy, TeamFilter } from './store';
+import type { PlayerView, SortBy, SquadNames, TeamFilter } from './store';
 
 /** Pure list shaping for the player panel (filter → sort → group). */
 
@@ -152,7 +152,16 @@ function joinedMs(p: UiPlayer): number {
   return Number.isFinite(t) ? t : -p.playTimeSec * 1000;
 }
 
-export function groupPlayers(players: UiPlayer[], sortBy: SortBy): PlayerGroup[] {
+/** The name a team's squad was given, if we saw it being created. */
+function squadName(names: SquadNames, team: number | null, squad: number): string | null {
+  return team != null && squad > 0 ? (names[team + ':' + squad]?.name ?? null) : null;
+}
+
+export function groupPlayers(
+  players: UiPlayer[],
+  sortBy: SortBy,
+  squadNames: SquadNames = {},
+): PlayerGroup[] {
   const left = disconnectedGroup(players.filter((p) => p.leftAt));
   const connected = players.filter((p) => !p.leftAt);
   if (sortBy === 'name' || sortBy === 'recent') {
@@ -200,7 +209,12 @@ export function groupPlayers(players: UiPlayer[], sortBy: SortBy): PlayerGroup[]
         .sort((a, b) => (a === 0 ? 1 : b === 0 ? -1 : a - b))
         .map((s) => ({
           key: k + ':' + s,
-          label: s === 0 ? 'No Squad' : 'Squad ' + s,
+          label:
+            s === 0
+              ? 'No Squad'
+              : 'Squad ' +
+                s +
+                (squadName(squadNames, team, s) ? ' · ' + squadName(squadNames, team, s) : ''),
           squad: s,
           // Squad leader first inside a squad.
           players: bySquad
@@ -220,6 +234,8 @@ interface ScoreboardSquad {
   key: string;
   /** Squad number; 0 = players in no squad (always listed last). */
   squad: number;
+  /** The name the squad was given (e.g. "ARMOR"), when we saw it created. */
+  name: string | null;
   /** The vehicle most of the squad sits in (e.g. "M1A2"), or null. */
   vehicle: string | null;
   /** Squad leader first, then by name. */
@@ -261,7 +277,11 @@ function commonVehicle(players: UiPlayer[]): string | null {
  * (in number order, "no squad" last). The search narrows the rows but not the
  * team totals.
  */
-export function scoreboardTeams(players: UiPlayer[], query = ''): ScoreboardTeam[] {
+export function scoreboardTeams(
+  players: UiPlayer[],
+  query = '',
+  squadNames: SquadNames = {},
+): ScoreboardTeam[] {
   return ([1, 2] as const).map((team) => {
     const onTeam = players.filter((p) => !p.leftAt && p.team === team);
     const bySquad = new Map<number, UiPlayer[]>();
@@ -278,6 +298,7 @@ export function scoreboardTeams(players: UiPlayer[], query = ''): ScoreboardTeam
         return {
           key: team + ':' + s,
           squad: s,
+          name: squadName(squadNames, team, s),
           vehicle: s === 0 ? null : commonVehicle(members),
           players: members
             .filter((p) => matchesQuery(playerSearchText(p), query))

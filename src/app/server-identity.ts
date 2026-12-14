@@ -56,7 +56,7 @@ function mountKnownServerPill(serverId: string, label: string): boolean {
   return true;
 }
 
-/** Paint the left bar (always) and named pill (known servers only). */
+/** Set the server colour (always) and the named pill (known servers only). */
 export function applyServerIdentity(path: string = location.pathname): void {
   cancelPillRetry();
 

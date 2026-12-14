@@ -100,6 +100,8 @@ export interface UiFeedEvent {
   channel: ChatChannel | null;
   /** Joined vs left, for joinleave. */
   joined: boolean | null;
+  /** The squad a "created squad" line is about: its number and the name given. */
+  squad?: { id: number; name: string } | null;
 }
 
 type AttentionLevel = 'high' | 'medium';
@@ -366,6 +368,102 @@ export function kitKind(role: string | null, squadLeader = false): KitKind {
   if (any('recruit')) return 'recruit';
   if (any('unarmed')) return 'unarmed';
   return 'rifle';
+}
+
+/** Squad's vehicle types, one per vehicle icon (see `vehicle-icons.ts`). */
+export type VehicleKind =
+  | 'tank'
+  | 'trackedifv'
+  | 'trackedapc'
+  | 'trackedjeep'
+  | 'ifv'
+  | 'apc'
+  | 'antiair'
+  | 'truckantiair'
+  | 'trucklogistics'
+  | 'trucktransport'
+  | 'jeep'
+  | 'jeeplogistics'
+  | 'jeeptransport'
+  | 'jeepturret'
+  | 'jeepartillery'
+  | 'attackhelo'
+  | 'transporthelo'
+  | 'jeta10'
+  | 'jetsu25'
+  | 'jettornado'
+  | 'uav'
+  | 'drone'
+  | 'boat'
+  | 'motorcycle';
+
+const TRUCKS =
+  /URAL|KAMAZ|KRAZ|HX6|HX5|M939|MTVR|LMTV|FMTV|M108|HEMTT|SX2190|SHAANXI|ZIL|GAZ66|UNIMOG|TRUCK/;
+
+/**
+ * Which icon a vehicle gets, from its name alone (Battlemetrics gives no type):
+ * `BTR-82A` → ifv, `M1A2` → tank, `MATV LOG` → jeeplogistics, `Ural ZU-23` →
+ * truckantiair. Names are matched without spaces or dashes. Anything unknown is a
+ * jeep, with its logistics / transport / gun variant when the name says so.
+ */
+export function vehicleKind(name: string | null): VehicleKind | null {
+  if (!name || !name.trim()) return null;
+  const up = name.toUpperCase();
+  const words = up.split(/[^A-Z0-9]+/).filter(Boolean);
+  const k = words.join('');
+  const has = (re: RegExp): boolean => re.test(k);
+  const word = (...w: string[]): boolean => w.some((x) => words.includes(x));
+  const logi = word('LOG', 'LOGI', 'LOGISTICS', 'SUPPLY') || has(/LOGISTIC/);
+
+  if (has(/FPV|QUADCOPTER|HANDHELD|MAVIC/) || word('DRONE')) return 'drone';
+  if (has(/UAV|ORLAN|SHAHED|SCANEAGLE|RAVEN/)) return 'uav';
+  if (has(/A10/)) return 'jeta10';
+  if (has(/TORNADO/)) return 'jettornado';
+  if (has(/SU25|SU2|SU3|MIG|F16|F35|F18|J10|J20|GRIPEN|HARRIER|JET/)) return 'jetsu25';
+  if (has(/AH64|APACHE|AH1|COBRA|MI24|MI35|HIND|Z10|Z19|TIGER|KA52|MI28|AH6/)) return 'attackhelo';
+  if (
+    has(
+      /UH60|BLACKHAWK|UH1|HUEY|CH146|MI8|MI17|MI171|Z8|Z9|Z20|SA330|MRH90|MH60|CH47|LOACH|MH6|HELI|MERLIN|WILDCAT|NH90/,
+    ) ||
+    word('PUMA', 'LYNX')
+  ) {
+    return 'transporthelo';
+  }
+  if (has(/BOAT|RHIB|RAFT|CB90|LCAC/)) return 'boat';
+  if (has(/MOTO|DIRTBIKE|MOTORBIKE/) || word('BIKE', 'QUAD', 'ATV')) return 'motorcycle';
+  if (has(/ZU23|ZSU|SHILKA|TUNGUSKA|PANTSIR|GEPARD|PGZ|SPAAG/) || word('AA')) {
+    return has(TRUCKS) ? 'truckantiair' : 'antiair';
+  }
+  if (
+    has(
+      /M1A1|M1A2|ABRAMS|CHALLENGER|LEOPARD|LEO2|2A6|2A4|T72|T62|T90|T80|T64|ZTZ|TYPE99|TYPE96|ZTQ|MERKAVA|TANK/,
+    )
+  ) {
+    return 'tank';
+  }
+  if (has(/BV206|BVS10|VIKING|SCIMITAR|FV107|FV101|SCORPION/)) return 'trackedjeep';
+  if (
+    has(
+      /M2A3|M2A2|M3A3|BRADLEY|WARRIOR|FV510|FV520|BMP|BMD|ZBD|CV90|MARDER|ASCOD|ULAN|PIZARRO|AJAX|DARDO/,
+    )
+  ) {
+    return 'trackedifv';
+  }
+  if (has(/M113|FV432|MTLB|ZSD|TYPE89|BTRD|AMPV|BULLDOG|SPARTAN|FV103/)) return 'trackedapc';
+  if (has(/BTR82|LAV25|LAV6|ASLAV|ZBL|BOXER|PATRIA|AMV|M1296|VBCI|FRECCIA|IFV/)) return 'ifv';
+  if (has(/BTR|M1126|STRYKER|LAVIII|LAV3|ZSL|WZ551|TYPE92|BRDM|BUSHMASTER|PIRANHA|FUCHS|TAPV|APC/))
+    return 'apc';
+  if (has(TRUCKS)) return logi ? 'trucklogistics' : 'trucktransport';
+  if (logi) return 'jeeplogistics';
+  if (has(/ROCKET|UB32|S5|SPG9|MORTAR|BM21|GRAD|ARTY|HELLCANNON|107MM/)) return 'jeepartillery';
+  if (
+    has(/KORD|DSHK|NSV|CROWS|GPMG|M240|PKM|MK19|TOW|KORNET|50CAL|CAL50|TURRET|QJZ|W85/) ||
+    word('M2', 'MG', 'HMG', 'RWS', 'GMG')
+  ) {
+    return 'jeepturret';
+  }
+  if (word('TRANS', 'TRANSPORT')) return 'jeeptransport';
+  return 'jeep';
 }
 
 /** The row's second line: "USA - Rifleman - HX60-LOG" (vehicle only when in one). */

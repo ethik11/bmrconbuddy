@@ -57,6 +57,8 @@ export interface UiState {
   feed: UiFeedEvent[];
   /** Latest team kill (ISO time from the feed) by each killer's bmId. */
   teamkills: Record<string, string>;
+  /** Names players gave their squads, from "created squad" lines (see `SquadNames`). */
+  squadNames: SquadNames;
   prefs: UiPrefs;
   /** bmId of a player the user jumped to (scroll + highlight). */
   focusedPlayer: string | null;
@@ -149,6 +151,9 @@ export function restorePrefs(raw: unknown): UiPrefs {
   };
 }
 
+/** Squad names by `"<team>:<squad number>"`, with the time the squad was created. */
+export type SquadNames = Record<string, { name: string; at: string }>;
+
 type Listener = () => void;
 
 export class UiStore {
@@ -170,6 +175,7 @@ export class UiStore {
       players: [],
       feed: [],
       teamkills: {},
+      squadNames: {},
       prefs: DEFAULT_PREFS,
       focusedPlayer: null,
       view: 'new',
@@ -215,9 +221,21 @@ export class UiStore {
         teamkills[killer] = e.at;
       }
     }
+    // Squad names: the newest "created squad" line for each team + number wins.
+    let squadNames = this.state.squadNames;
+    for (const e of fresh) {
+      const team = e.player?.team;
+      if (!e.squad || (team !== 1 && team !== 2)) continue;
+      const key = team + ':' + e.squad.id;
+      const known = squadNames[key];
+      if (known && known.at >= e.at) continue;
+      if (squadNames === this.state.squadNames) squadNames = { ...squadNames };
+      squadNames[key] = { name: e.squad.name, at: e.at };
+    }
     this.set({
       feed: feed.length > FEED_LIMIT ? feed.slice(feed.length - FEED_LIMIT) : feed,
       teamkills,
+      squadNames,
     });
   }
 

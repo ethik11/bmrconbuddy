@@ -4,7 +4,7 @@ import { stampFeedEvent } from '../src/ui/model';
 import { mountDashboard } from '../src/ui/mount';
 import { UI_ZOOM } from '../src/ui/styles';
 import { UiStore } from '../src/ui/store';
-import { sampleActivity, samplePlayers } from './fixtures';
+import { sampleActivity, samplePlayers, sampleSquadCreations } from './fixtures';
 
 /**
  * Local design playground: renders the replacement dashboard with made-up data and
@@ -33,6 +33,7 @@ const store = new UiStore({
 // Backfill ~10 minutes of history, then keep it ticking.
 const start = Date.now() - 10 * 60_000;
 const backlog = [];
+backlog.push(...sampleSquadCreations(players, new Date(start)));
 for (let t = 0; t < 120; t++) backlog.push(...sampleActivity(players, new Date(start + t * 5_000)));
 store.addFeed(classifyActivityPage(backlog).map((e) => stampFeedEvent(e, players)));
 setTimeout(() => store.set({ connection: 'live' }), 600);

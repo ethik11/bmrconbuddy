@@ -93,14 +93,6 @@ const PATHS: Record<string, JSX.Element> = {
       <path d="M6 13l6 6 6-6" />
     </>
   ),
-  // Shown beside a player's name in the Scoreboard while they're in a vehicle.
-  vehicle: (
-    <>
-      <path d="M3 14h18v4H3z" />
-      <path d="M6 14l2-5h8l2 5" />
-      <path d="M7 18v2M17 18v2" />
-    </>
-  ),
 };
 
 export type IconName = keyof typeof PATHS;

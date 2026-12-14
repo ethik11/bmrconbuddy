@@ -171,6 +171,45 @@ function msg(
 }
 
 /** One "tick" of plausible server activity around `players`. */
+/** Made-up "created squad" lines, one per squad, so squad names show. */
+export function sampleSquadCreations(players: UiPlayer[], at: Date): BmActivityMessage[] {
+  const names = [
+    'INF',
+    'ARMOR',
+    'LOGI RUN',
+    'MORTARS',
+    'HELI',
+    'MECH INF',
+    'RECON',
+    'FOB BUILDERS',
+  ];
+  const seen = new Set<string>();
+  return players
+    .filter((p) => {
+      const key = p.team + ':' + p.squad;
+      if (!p.squad || !p.team || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .map((p) =>
+      msg(
+        at,
+        'squad:createdSquad',
+        p.name + ' created Squad ' + p.squad,
+        {
+          source: 'player',
+          data: {
+            playerName: p.name,
+            squadID: p.squad,
+            squadName: names[(p.squad! * 3 + p.team!) % names.length],
+            teamName: 'Team ' + p.team,
+          },
+        },
+        p.bmId,
+      ),
+    );
+}
+
 export function sampleActivity(players: UiPlayer[], at: Date): BmActivityMessage[] {
   const pick = (): UiPlayer => players[Math.floor(Math.random() * players.length)];
   const p = pick();

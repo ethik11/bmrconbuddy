@@ -9,6 +9,7 @@ import {
   joinFlashDelayMs,
   kitKind,
   kitName,
+  vehicleKind,
   playerAttention,
   rowTimingStyle,
   teamkillBlinkDelayMs,
@@ -20,11 +21,26 @@ import { CompactChips } from './chips';
 import { FeedPanel } from './FeedPanel';
 import { Icon } from './icons';
 import { KIT_ICONS } from '../kit-icons';
+import { VEHICLE_ICONS } from '../vehicle-icons';
 import { UI_ZOOM } from '../styles';
 import { PlayerDetail } from './PlayerPanel';
 
 /** Narrowest a team table or the feed may be dragged to. */
 const MIN_PANE_PX = 260;
+
+/** Squad's map icon for a vehicle (white), picked from its name. */
+function VehicleIcon({ name, title, cls }: { name: string; title?: string; cls: string }) {
+  const kind = vehicleKind(name) ?? 'jeep';
+  return (
+    <span
+      class={'vicon vicon--' + kind + ' ' + cls}
+      style={{ '--vehicle-icon': 'url(' + VEHICLE_ICONS[kind] + ')' }}
+      title={title}
+      role="img"
+      aria-label={title ?? name}
+    />
+  );
+}
 
 /** Scroll speed for a flag list too long for its cell, in pixels per second. */
 const FLAG_SCROLL_PX_PER_SEC = 25;
@@ -136,9 +152,7 @@ function ScoreRow({
         <span class="sb-name" title={p.name}>
           <span class="sb-name-text">{p.name}</span>
           {vehicle ? (
-            <span class="sb-in-vehicle" title={'In ' + vehicle.name}>
-              <Icon name="vehicle" />
-            </span>
+            <VehicleIcon name={vehicle.name} title={'In ' + vehicle.name} cls="sb-in-vehicle" />
           ) : null}
         </span>
         {/* Kit first, then vehicle and seat when in one: "Rifleman · M1A2 · Gunner". */}
@@ -219,9 +233,14 @@ function TeamTable({
               <div class={'sb-squad' + (sq.squad === 0 ? ' sb-squad--none' : '')}>
                 {sq.squad ? <span class="sb-no">{sq.squad}</span> : null}
                 <span class="sb-sqname">{sq.squad ? 'Squad ' + sq.squad : 'No squad'}</span>
+                {sq.name ? (
+                  <span class="sb-sqlabel" title={'Squad name: ' + sq.name}>
+                    {sq.name}
+                  </span>
+                ) : null}
                 {sq.vehicle ? (
                   <span class="sb-veh">
-                    <Icon name="vehicle" />
+                    <VehicleIcon name={sq.vehicle} cls="sb-vicon" />
                     {sq.vehicle}
                   </span>
                 ) : null}
@@ -277,7 +296,11 @@ export function ScoreboardView({ store, actions }: { store: UiStore; actions: Ui
   const [dragging, setDragging] = useState<number | null>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const feedRef = useRef<HTMLDivElement>(null);
-  const teams = useMemo(() => scoreboardTeams(players, query), [players, query]);
+  const squadNames = useStore(store, (s) => s.squadNames);
+  const teams = useMemo(
+    () => scoreboardTeams(players, query, squadNames),
+    [players, query, squadNames],
+  );
 
   const startDrag = (e: PointerEvent): void => {
     const body = bodyRef.current;
