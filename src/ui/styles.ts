@@ -262,11 +262,14 @@ svg.i { width: 15px; height: 15px; flex: none; }
 .player--open { background-image: linear-gradient(rgba(255,255,255,.035), rgba(255,255,255,.035)); }
 .player--open:hover { background-image: linear-gradient(rgba(255,255,255,.06), rgba(255,255,255,.06)); }
 
-.p-main { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; }
-.p-name { font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 260px; }
+.p-main { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.p-name { flex: 0 1 auto; font-weight: 600; color: var(--text); max-width: 260px; }
+.p-chipline { flex: 0 1 auto; }
+.p-chipline .sl-track { gap: 6px; }
 .p-name--admin { color: var(--admin); }
 .p-sub { grid-column: 1 / 2; display: flex; gap: 10px; color: var(--muted); font-size: 12px; min-width: 0; }
-.p-sub span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.p-sub > span { white-space: nowrap; flex: none; }
+.p-sub > .sl { flex: 0 1 auto; }
 .p-actions { grid-row: 1 / 3; grid-column: 2; display: flex; align-items: center; gap: 2px; }
 
 .chip {
@@ -463,7 +466,7 @@ svg.i { width: 15px; height: 15px; flex: none; }
 .sb-no { min-width: 18px; height: 18px; padding: 0 4px; display: grid; place-items: center; border-radius: 4px; background: var(--tc); color: #0b0e12; font-weight: 900; font-size: 11px; }
 .sb-sqname { font-weight: 800; font-size: 11.5px; letter-spacing: .4px; text-transform: uppercase; }
 .sb-squad--none .sb-sqname { color: var(--text-2); }
-.sb-sqlabel { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--tc); font-weight: 700; font-size: 11.5px; }
+.sb-sqlabel { color: var(--tc); font-weight: 700; font-size: 11.5px; }
 .sb-veh { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 11.5px; }
 .vicon { flex: none; display: inline-block; width: 15px; height: 15px; background-color: #fff; -webkit-mask: var(--vehicle-icon) center / contain no-repeat; mask: var(--vehicle-icon) center / contain no-repeat; }
 .sb-n { margin-left: auto; color: var(--muted); font-weight: 700; font-size: 11.5px; }
@@ -476,21 +479,24 @@ svg.i { width: 15px; height: 15px; flex: none; }
 .sb-row--focused { outline: 2px solid var(--accent); outline-offset: -2px; }
 .sb-kit { width: 16px; height: 16px; background-color: #fff; -webkit-mask: var(--kit-icon) center / contain no-repeat; mask: var(--kit-icon) center / contain no-repeat; }
 .sb-name { display: flex; align-items: center; gap: 5px; min-width: 0; font-weight: 560; }
-.sb-name-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sb-name-text { flex: 0 1 auto; }
 
 .sb-row--admin .sb-name { color: var(--admin); }
-.sb-role { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-2); }
+.sb-role { color: var(--text-2); }
 .sb-veh-name { color: var(--text-2); }
 .sb-seat { color: var(--muted); }
-.sb-flags { display: flex; justify-content: flex-end; min-width: 0; overflow: hidden; }
-.sb-flags-track { display: inline-flex; gap: 3px; align-items: center; flex: none; }
-.sb-flags--scroll { justify-content: flex-start; mask-image: linear-gradient(90deg, transparent, #000 6px, #000 calc(100% - 6px), transparent); }
-.sb-flags--scroll .sb-flags-track { animation: sb-flag-scroll var(--sb-scroll-time, 6s) ease-in-out infinite alternate; }
-.sb-row:hover .sb-flags--scroll .sb-flags-track { animation-play-state: paused; }
-@keyframes sb-flag-scroll { 0%, 15% { transform: translateX(0); } 85%, 100% { transform: translateX(var(--sb-shift)); } }
+.sb-flags { justify-content: flex-end; }
+.sb-flags .sl-track { gap: 3px; }
+/* One-line text that slides instead of wrapping or cutting off (ScrollLine). Not used in the feed. */
+.sl { display: flex; align-items: center; min-width: 0; overflow: hidden; white-space: nowrap; }
+.sl-track { display: inline-flex; align-items: center; flex: none; }
+.sl--scroll { justify-content: flex-start; mask-image: linear-gradient(90deg, transparent, #000 6px, #000 calc(100% - 6px), transparent); }
+.sl--scroll > .sl-track { animation: sl-scroll var(--sl-time, 6s) ease-in-out infinite alternate; }
+.sb-row:hover .sl--scroll > .sl-track, .player:hover .sl--scroll > .sl-track, .sb-squad:hover .sl--scroll > .sl-track { animation-play-state: paused; }
+@keyframes sl-scroll { 0%, 15% { transform: translateX(0); } 85%, 100% { transform: translateX(var(--sl-shift)); } }
 @media (prefers-reduced-motion: reduce) {
-  .sb-flags--scroll { overflow-x: auto; scrollbar-width: none; mask-image: none; }
-  .sb-flags--scroll .sb-flags-track { animation: none; }
+  .sl--scroll { overflow-x: auto; scrollbar-width: none; mask-image: none; }
+  .sl--scroll > .sl-track { animation: none; }
 }
 .sb-time { color: var(--muted); font-size: 11px; text-align: right; font-variant-numeric: tabular-nums; }
 .sb-time--new { color: var(--green); font-weight: 700; }

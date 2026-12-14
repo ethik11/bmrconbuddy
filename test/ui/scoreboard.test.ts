@@ -122,7 +122,7 @@ describe('scoreboardTemplate', () => {
       'minmax(260px, 1fr) minmax(260px, 1fr) 7px minmax(260px, 450px)',
     );
     expect(scoreboardTemplate(null)).toBe(
-      'minmax(260px, 1fr) minmax(260px, 1fr) 7px minmax(300px, 380px)',
+      'minmax(260px, 1fr) minmax(260px, 1fr) 7px minmax(470px, min(615px, 38%))',
     );
   });
 });
@@ -212,20 +212,20 @@ describe('Scoreboard view', () => {
     ]);
   });
 
-  it('flags that do not fit slide along their cell', async () => {
+  it('flags, names and kit lines that do not fit slide along their cell', async () => {
     // jsdom has no layout: pretend the chips are 300px wide in a 100px cell.
     const sw = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollWidth');
     const cw = Object.getOwnPropertyDescriptor(Element.prototype, 'clientWidth');
     Object.defineProperty(HTMLElement.prototype, 'scrollWidth', {
       configurable: true,
       get(this: HTMLElement) {
-        return this.classList.contains('sb-flags-track') ? 300 : 0;
+        return this.classList.contains('sl-track') ? 300 : 0;
       },
     });
     Object.defineProperty(Element.prototype, 'clientWidth', {
       configurable: true,
       get(this: Element) {
-        return this.classList.contains('sb-flags') ? 100 : 0;
+        return this.classList.contains('sl') ? 100 : 0;
       },
     });
     try {
@@ -234,8 +234,14 @@ describe('Scoreboard view', () => {
       const root = mount(store);
       await new Promise((r) => setTimeout(r, 0));
       const flags = root.querySelector('.sb-flags') as HTMLElement;
-      expect(flags.classList.contains('sb-flags--scroll')).toBe(true);
-      expect(flags.style.getPropertyValue('--sb-shift')).toBe('-200px');
+      expect(flags.classList.contains('sl--scroll')).toBe(true);
+      expect(flags.style.getPropertyValue('--sl-shift')).toBe('-200px');
+      // The same one-line scroller carries the name and the kit line: nothing wraps or cuts off.
+      for (const sel of ['.sb-name-text', '.sb-role']) {
+        expect(root.querySelector(sel)!.classList.contains('sl--scroll')).toBe(true);
+      }
+      // The feed is left alone: its lines wrap as before.
+      expect(root.querySelector('.sb-feed .sl')).toBeNull();
     } finally {
       if (sw) Object.defineProperty(HTMLElement.prototype, 'scrollWidth', sw);
       if (cw) Object.defineProperty(Element.prototype, 'clientWidth', cw);

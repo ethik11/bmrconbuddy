@@ -1,5 +1,5 @@
 import { Fragment } from 'preact';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { EvidenceEntry } from '../../evidence/model';
 import type { UiActions } from '../actions';
 import {
@@ -18,6 +18,7 @@ import {
 import { scoreboardTeams, type ScoreboardTeam } from '../player-list';
 import { useStore, type UiStore } from '../store';
 import { CompactChips } from './chips';
+import { ScrollLine } from './ScrollLine';
 import { FeedPanel } from './FeedPanel';
 import { Icon } from './icons';
 import { KIT_ICONS } from '../kit-icons';
@@ -27,6 +28,14 @@ import { PlayerDetail } from './PlayerPanel';
 
 /** Narrowest a team table or the feed may be dragged to. */
 const MIN_PANE_PX = 260;
+/**
+ * The feed's starting width, before anyone drags the divider. It is never
+ * narrower than its whole toolbar (search, the six category icons and Filters)
+ * on one line, so nothing stacks for a new install; on wide screens it grows to
+ * give the search box room, but stays under 38% so the team tables keep theirs.
+ */
+const DEFAULT_FEED_MIN_PX = 470;
+const DEFAULT_FEED_MAX_PX = 615;
 
 /** Squad's map icon for a vehicle (white), picked from its name. */
 function VehicleIcon({ name, title, cls }: { name: string; title?: string; cls: string }) {
@@ -42,44 +51,15 @@ function VehicleIcon({ name, title, cls }: { name: string; title?: string; cls: 
   );
 }
 
-/** Scroll speed for a flag list too long for its cell, in pixels per second. */
-const FLAG_SCROLL_PX_PER_SEC = 25;
-
 /**
  * A player's flag chips on one line. When they don't all fit, the line slides
  * slowly to the end and back so every flag can be read (it pauses on hover).
  */
 function FlagStrip({ p }: { p: UiPlayer }) {
-  const box = useRef<HTMLSpanElement>(null);
-  const track = useRef<HTMLSpanElement>(null);
-  const [shift, setShift] = useState(0);
-
-  useLayoutEffect(() => {
-    const measure = (): void => {
-      if (!box.current || !track.current) return;
-      const over = Math.max(0, Math.ceil(track.current.scrollWidth - box.current.clientWidth));
-      setShift((prev) => (prev === over ? prev : over));
-    };
-    measure();
-    if (typeof ResizeObserver === 'undefined' || !box.current) return undefined;
-    const ro = new ResizeObserver(measure);
-    ro.observe(box.current);
-    return () => ro.disconnect();
-  });
-
-  const style =
-    shift > 0
-      ? {
-          '--sb-shift': -shift + 'px',
-          '--sb-scroll-time': Math.max(4, Math.round(shift / FLAG_SCROLL_PX_PER_SEC) + 3) + 's',
-        }
-      : undefined;
   return (
-    <span ref={box} class={'sb-flags' + (shift > 0 ? ' sb-flags--scroll' : '')} style={style}>
-      <span ref={track} class="sb-flags-track">
-        <CompactChips p={p} />
-      </span>
-    </span>
+    <ScrollLine cls="sb-flags">
+      <CompactChips p={p} />
+    </ScrollLine>
   );
 }
 
@@ -150,20 +130,22 @@ function ScoreRow({
           role="img"
         />
         <span class="sb-name" title={p.name}>
-          <span class="sb-name-text">{p.name}</span>
+          <ScrollLine cls="sb-name-text">{p.name}</ScrollLine>
           {vehicle ? (
             <VehicleIcon name={vehicle.name} title={'In ' + vehicle.name} cls="sb-in-vehicle" />
           ) : null}
         </span>
         {/* Kit first, then vehicle and seat when in one: "Rifleman · M1A2 · Gunner". */}
-        <span
-          class="sb-role"
+        <ScrollLine
+          cls="sb-role"
           title={[kit, vehicle?.name, vehicle?.seat].filter(Boolean).join(' · ') || undefined}
         >
-          {kit ?? '—'}
-          {vehicle ? <span class="sb-veh-name"> · {vehicle.name}</span> : null}
-          {vehicle?.seat ? <span class="sb-seat"> · {vehicle.seat}</span> : null}
-        </span>
+          <span>
+            {kit ?? '—'}
+            {vehicle ? <span class="sb-veh-name"> · {vehicle.name}</span> : null}
+            {vehicle?.seat ? <span class="sb-seat"> · {vehicle.seat}</span> : null}
+          </span>
+        </ScrollLine>
         <FlagStrip p={p} />
         <span class={'sb-time' + (flashDelay != null ? ' sb-time--new' : '')}>
           {flashDelay != null ? 'new' : formatPlayTime(p.playTimeSec)}
@@ -234,9 +216,9 @@ function TeamTable({
                 {sq.squad ? <span class="sb-no">{sq.squad}</span> : null}
                 <span class="sb-sqname">{sq.squad ? 'Squad ' + sq.squad : 'No squad'}</span>
                 {sq.name ? (
-                  <span class="sb-sqlabel" title={'Squad name: ' + sq.name}>
+                  <ScrollLine cls="sb-sqlabel" title={'Squad name: ' + sq.name}>
                     {sq.name}
-                  </span>
+                  </ScrollLine>
                 ) : null}
                 {sq.vehicle ? (
                   <span class="sb-veh">
@@ -276,7 +258,7 @@ export function scoreboardTemplate(feedWidth: number | null): string {
   // the feed gives way first when the window is narrow.
   const feed = feedWidth
     ? 'minmax(' + MIN_PANE_PX + 'px, ' + Math.round(feedWidth) + 'px)'
-    : 'minmax(300px, 380px)';
+    : 'minmax(' + DEFAULT_FEED_MIN_PX + 'px, min(' + DEFAULT_FEED_MAX_PX + 'px, 38%))';
   return team + ' ' + team + ' 7px ' + feed;
 }
 

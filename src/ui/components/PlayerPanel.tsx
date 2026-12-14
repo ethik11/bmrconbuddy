@@ -17,6 +17,7 @@ import { filterPlayers, groupPlayers, squadOptions, teamFaction, viewCounts } fr
 import { useStore, type SortBy, type PlayerView, type TeamFilter, type UiStore } from '../store';
 import { EvidenceChip, EvidenceDetail } from './evidence';
 import { PlayerChips } from './chips';
+import { ScrollLine } from './ScrollLine';
 import { Icon } from './icons';
 
 /** "4m ago" for the disconnected group. */
@@ -231,11 +232,13 @@ function PlayerRow({
       }}
     >
       <div class="p-main">
-        <span class={'p-name' + (p.isAdmin ? ' p-name--admin' : '')} title={p.name}>
+        <ScrollLine cls={'p-name' + (p.isAdmin ? ' p-name--admin' : '')} title={p.name}>
           {p.name}
-        </span>
-        <PlayerChips p={p} />
-        <EvidenceChip e={evidence} />
+        </ScrollLine>
+        <ScrollLine cls="p-chipline">
+          <PlayerChips p={p} />
+          <EvidenceChip e={evidence} />
+        </ScrollLine>
       </div>
       <div class="p-sub">
         {p.leftAt ? (
@@ -246,9 +249,14 @@ function PlayerRow({
           <span title="Play time this session">{formatPlayTime(p.playTimeSec)}</span>
         )}
         {line ? (
-          <span title={[p.role, p.vehicle].filter(Boolean).join(' · ') || undefined}>{line}</span>
+          <ScrollLine
+            cls="p-line"
+            title={[p.role, p.vehicle].filter(Boolean).join(' · ') || undefined}
+          >
+            {line}
+          </ScrollLine>
         ) : null}
-        {att ? <span class="reasons">{att.reasons.join(' · ')}</span> : null}
+        {att ? <ScrollLine cls="reasons">{att.reasons.join(' · ')}</ScrollLine> : null}
       </div>
       <div class="p-actions" onClick={stop}>
         {p.steamId64 ? (
