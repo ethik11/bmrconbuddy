@@ -29,6 +29,7 @@ import type { UiActions } from '../ui/actions';
 import { openActionWindow } from './action-window';
 import { riskReasons, type CblState } from '../ui/model';
 import { mountDashboard } from '../ui/mount';
+import { UI_ZOOM } from '../ui/styles';
 import { prefsToSave, restorePrefs, UiStore, type DashboardView } from '../ui/store';
 
 /**
@@ -427,7 +428,8 @@ export class NewDashboard {
     const store = this.store;
     const form = document.querySelector<HTMLElement>('[' + DASHBOARD_CONSOLE_ATTR + ']');
     if (!store) return;
-    const formH = form ? Math.ceil(form.getBoundingClientRect().height) : 0;
+    // The slot lives inside the scaled dashboard: size it in its own CSS pixels.
+    const formH = form ? Math.ceil(form.getBoundingClientRect().height / UI_ZOOM) : 0;
     if (store.get().consoleHeight !== formH) {
       store.set({ consoleHeight: formH });
       // The slot resizes on the next render; place the form after it.

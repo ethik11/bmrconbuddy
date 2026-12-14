@@ -20,6 +20,7 @@ import { CompactChips } from './chips';
 import { FeedPanel } from './FeedPanel';
 import { Icon } from './icons';
 import { KIT_ICONS } from '../kit-icons';
+import { UI_ZOOM } from '../styles';
 import { PlayerDetail } from './PlayerPanel';
 
 /** Narrowest a team table or the feed may be dragged to. */
@@ -283,12 +284,16 @@ export function ScoreboardView({ store, actions }: { store: UiStore; actions: Ui
     const feed = feedRef.current;
     if (!body || !feed) return;
     e.preventDefault();
-    const start = feed.getBoundingClientRect().width;
-    const max = Math.max(MIN_PANE_PX, body.getBoundingClientRect().width - 7 - 2 * MIN_PANE_PX);
+    // Screen pixels → the dashboard's own (scaled) CSS pixels.
+    const start = feed.getBoundingClientRect().width / UI_ZOOM;
+    const max = Math.max(
+      MIN_PANE_PX,
+      body.getBoundingClientRect().width / UI_ZOOM - 7 - 2 * MIN_PANE_PX,
+    );
     const x0 = e.clientX;
     let latest = start;
     const move = (ev: PointerEvent): void => {
-      latest = Math.min(max, Math.max(MIN_PANE_PX, start - (ev.clientX - x0)));
+      latest = Math.min(max, Math.max(MIN_PANE_PX, start - (ev.clientX - x0) / UI_ZOOM));
       setDragging(latest);
     };
     const up = (): void => {

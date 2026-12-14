@@ -2,6 +2,7 @@ import { classifyActivityPage } from '../src/data/activity';
 import type { UiActions } from '../src/ui/actions';
 import { stampFeedEvent } from '../src/ui/model';
 import { mountDashboard } from '../src/ui/mount';
+import { UI_ZOOM } from '../src/ui/styles';
 import { UiStore } from '../src/ui/store';
 import { sampleActivity, samplePlayers } from './fixtures';
 
@@ -80,7 +81,7 @@ if (scale > 0) {
 
 // Stand-in for Battlemetrics' console form, pinned over the feed's console slot
 // the same way the userscript pins the real one.
-store.set({ consoleHeight: 46 });
+store.set({ consoleHeight: Math.ceil(46 / UI_ZOOM) });
 const fakeConsole = document.createElement('form');
 fakeConsole.className = 'fake-console';
 fakeConsole.innerHTML =

@@ -3,6 +3,13 @@
  * nothing here can leak into Battlemetrics (and Battlemetrics' Bootstrap can't leak
  * in). Kept as a JS string like `dom/css.ts`.
  */
+/**
+ * The whole dashboard is drawn this much larger than its CSS pixels (text, rows,
+ * icons, spacing alike). Code that turns screen measurements into CSS sizes
+ * divides by it.
+ */
+export const UI_ZOOM = 1.06;
+
 export const UI_CSS = `
 :host {
   all: initial;
@@ -34,7 +41,7 @@ export const UI_CSS = `
 *, *::before, *::after { box-sizing: border-box; }
 button, input, select { font: inherit; color: inherit; }
 a { color: inherit; text-decoration: none; }
-.root { height: 100%; }
+.root { zoom: ${UI_ZOOM}; height: 100%; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
 /* ---------- shell ---------- */
