@@ -3,154 +3,185 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>BM RCON Buddy — Install</title>
+    <title>BM RCON Buddy — Install &amp; update</title>
     <meta
       name="description"
-      content="A Squad RCON toolkit for Battlemetrics admins: CBL reputation chips, feed colors, admin-tag names, flag tints, and a profile note menu. Works on any RCON server."
+      content="Install or update BM RCON Buddy, the Squad admin toolkit for Battlemetrics RCON."
     />
-    <meta property="og:title" content="BM RCON Buddy" />
+    <meta name="theme-color" content="#2dd4bf" />
+    <meta property="og:title" content="BM RCON Buddy — Install &amp; update" />
     <meta
       property="og:description"
-      content="A Squad RCON toolkit for any Battlemetrics server — two clicks to install."
+      content="One click to install or update the Squad admin toolkit for Battlemetrics RCON."
     />
-    <meta property="og:type" content="website" />
-    <meta name="theme-color" content="#0d1117" />
-    <link rel="icon" href="icon.png" type="image/png" />
+    <meta property="og:image" content="https://ethik11.github.io/bmrconbuddy/icon.png" />
+    <meta property="og:url" content="https://ethik11.github.io/bmrconbuddy/" />
+    <link rel="icon" href="icon.png" />
     <style>
       :root {
-        --bg: #0d1117;
-        --surface: #161b22;
-        --surface-2: #1c2430;
-        --border: #2a3340;
-        --text: #e8edf5;
-        --muted: #9aa7b8;
-        --accent: #3b82f6;
-        --accent-2: #1e3a5f;
-        --cyan: #00fff7;
+        --bg: #0a0d11;
+        --card: #11161c;
+        --line: #1d2530;
+        --text: #e6edf3;
+        --text-2: #9fb0c0;
+        --muted: #627083;
+        --accent: #2dd4bf;
+        --accent-ink: #04201c;
+        --accent-soft: rgba(45, 212, 191, 0.08);
+        --accent-line: rgba(45, 212, 191, 0.28);
+        --warn: #fbbf24;
+        --ok: #4ade80;
       }
       * {
         box-sizing: border-box;
       }
-      html {
-        -webkit-text-size-adjust: 100%;
+      [hidden] {
+        display: none !important;
       }
+      html,
       body {
         margin: 0;
+      }
+      body {
         min-height: 100vh;
         background:
-          radial-gradient(1100px 520px at 50% -8%, #16233b 0%, rgba(22, 35, 59, 0) 60%), var(--bg);
+          radial-gradient(1100px 560px at 20% -10%, #10302b 0%, transparent 60%), var(--bg);
         color: var(--text);
         font:
-          16px/1.55 system-ui,
-          -apple-system,
+          15px/1.55 Inter,
           'Segoe UI',
+          system-ui,
+          -apple-system,
           Roboto,
           sans-serif;
-        display: flex;
-        justify-content: center;
-        padding: 40px 20px 64px;
+        -webkit-font-smoothing: antialiased;
       }
-      .wrap {
-        width: 100%;
-        max-width: 600px;
+      a {
+        color: inherit;
       }
-      header {
-        text-align: center;
-        margin-bottom: 32px;
+      code,
+      .mono {
+        font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+        font-size: 0.92em;
       }
-      .logo {
-        width: 64px;
-        height: 64px;
-        margin: 0 auto 14px;
-        display: block;
-        border-radius: 16px;
-        object-fit: cover;
-        filter: drop-shadow(0 2px 12px rgba(45, 212, 191, 0.35));
-      }
-      h1 {
-        margin: 0 0 6px;
-        font-size: 30px;
-        letter-spacing: -0.02em;
-      }
-      .tagline {
-        margin: 0;
-        color: var(--muted);
-      }
-      .pill {
-        display: inline-block;
-        margin-top: 14px;
-        padding: 3px 12px;
-        border: 1px solid var(--border);
-        border-radius: 999px;
-        background: var(--surface);
-        color: var(--muted);
-        font-size: 12.5px;
-        font-weight: 600;
-      }
-      .pill b {
-        color: var(--cyan);
-        font-weight: 700;
-      }
-      ol.steps {
-        list-style: none;
-        margin: 0 0 28px;
-        padding: 0;
+
+      .page {
+        max-width: 1080px;
+        margin: 0 auto;
+        padding: 56px 28px 40px;
         display: grid;
-        gap: 16px;
-      }
-      .card {
-        background: linear-gradient(180deg, var(--surface-2), var(--surface));
-        border: 1px solid var(--border);
-        border-radius: 14px;
-        padding: 20px;
-        display: grid;
-        grid-template-columns: 40px 1fr;
-        gap: 16px;
+        grid-template-columns: 440px minmax(0, 1fr);
+        gap: 48px;
         align-items: start;
       }
-      .num {
-        width: 40px;
-        height: 40px;
-        border-radius: 10px;
-        background: var(--accent-2);
-        border: 1px solid #34517d;
-        color: #dbe8ff;
-        font-weight: 800;
-        font-size: 18px;
+
+      /* ---------- left: the card ---------- */
+      .card {
+        position: sticky;
+        top: 32px;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        padding: 28px;
+        box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45);
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+      .brand img {
+        width: 48px;
+        height: 48px;
+        border-radius: 12px;
+        box-shadow: 0 6px 24px rgba(45, 212, 191, 0.25);
+      }
+      .brand h1 {
+        margin: 0;
+        font-size: 20px;
+        letter-spacing: -0.2px;
+      }
+      .brand p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      .status {
+        margin: 24px 0 16px;
+        padding: 14px 16px;
+        border-radius: 12px;
+        border: 1px solid var(--line);
+        background: rgba(255, 255, 255, 0.02);
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-height: 66px;
+      }
+      .status .dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: var(--muted);
+        flex: none;
+      }
+      .status b {
+        display: block;
+        font-size: 15px;
+      }
+      .status small {
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .status .ver {
+        margin-left: auto;
+        color: var(--text-2);
+        font-size: 13px;
+        white-space: nowrap;
+      }
+      .status .ver s {
+        color: var(--muted);
+      }
+      .status--update {
+        border-color: var(--accent-line);
+        background: var(--accent-soft);
+      }
+      .status--update .dot {
+        background: var(--accent);
+        box-shadow: 0 0 0 4px rgba(45, 212, 191, 0.18);
+      }
+      .status--update b {
+        color: #5eead4;
+      }
+      .status--current .dot {
+        background: var(--ok);
+      }
+      .status--current b {
+        color: var(--ok);
+      }
+      .status--new .dot {
+        background: var(--warn);
+      }
+
+      .btn {
         display: flex;
         align-items: center;
         justify-content: center;
-      }
-      .card h2 {
-        margin: 2px 0 4px;
-        font-size: 17px;
-      }
-      .card p {
-        margin: 0 0 14px;
-        color: var(--muted);
-        font-size: 14.5px;
-      }
-      .btn {
-        display: inline-flex;
-        align-items: center;
-        gap: 9px;
-        padding: 11px 18px;
-        border-radius: 10px;
-        border: 1px solid var(--border);
-        background: var(--surface);
-        color: var(--text);
+        gap: 8px;
+        height: 48px;
+        border-radius: 12px;
+        font-weight: 800;
+        font-size: 16px;
         text-decoration: none;
-        font-weight: 600;
-        font-size: 14.5px;
-        cursor: pointer;
+        border: 1px solid var(--line);
+        color: var(--text);
+        background: #161c24;
         transition:
-          background 0.15s ease,
-          border-color 0.15s ease,
-          transform 0.05s ease;
+          transform 0.08s ease,
+          filter 0.15s ease;
       }
       .btn:hover {
-        background: #222c3a;
-        border-color: #3a4a62;
+        filter: brightness(1.12);
       }
       .btn:active {
         transform: translateY(1px);
@@ -158,296 +189,501 @@
       .btn svg {
         width: 18px;
         height: 18px;
-        flex: none;
       }
       .btn--primary {
-        width: 100%;
-        justify-content: center;
-        padding: 14px 18px;
-        font-size: 16px;
-        font-weight: 700;
-        color: #fff;
-        border-color: #3b82f6;
-        background: linear-gradient(180deg, #3b82f6, #2f6fd8);
-        box-shadow: 0 6px 18px rgba(59, 130, 246, 0.32);
+        background: var(--accent);
+        border-color: var(--accent);
+        color: var(--accent-ink);
       }
-      .btn--primary:hover {
-        background: linear-gradient(180deg, #4a8dfa, #3778df);
-        border-color: #4a8dfa;
-      }
-      .card .hint {
-        margin: 22px 0 0;
-        font-size: 12.5px;
-        color: var(--muted);
-      }
-      .features {
-        border: 1px solid var(--border);
-        border-radius: 14px;
-        background: var(--surface);
-        padding: 18px 20px;
-        margin-bottom: 26px;
-      }
-      .features h2 {
-        margin: 0 0 12px;
-        font-size: 13px;
-        text-transform: uppercase;
-        letter-spacing: 0.06em;
-        color: var(--muted);
-      }
-      .features ul {
-        margin: 0;
-        padding: 0;
-        list-style: none;
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 8px 18px;
-      }
-      .features li {
-        position: relative;
-        padding-left: 22px;
+      .btn--quiet {
+        height: 40px;
         font-size: 14px;
+        font-weight: 700;
+        color: var(--text-2);
       }
-      .features li::before {
-        content: '';
-        position: absolute;
-        left: 0;
-        top: 6px;
-        width: 12px;
-        height: 7px;
-        border-left: 2px solid var(--cyan);
-        border-bottom: 2px solid var(--cyan);
-        transform: rotate(-45deg);
-      }
-      .features .more {
-        margin: 14px 0 0;
-        font-size: 13px;
-      }
-      .features .more a {
-        color: #bcd0ea;
-        text-decoration: none;
-        border-bottom: 1px solid transparent;
-      }
-      .features .more a:hover {
-        border-bottom-color: currentColor;
-      }
-      .features .more[hidden] {
-        display: none;
-      }
-      footer {
+      .hint {
+        margin: 8px 0 0;
         text-align: center;
         color: var(--muted);
-        font-size: 13px;
-      }
-      footer .links {
-        display: flex;
-        gap: 8px;
-        justify-content: center;
-        flex-wrap: wrap;
-        margin-bottom: 14px;
-      }
-      footer a {
-        color: #bcd0ea;
-        text-decoration: none;
-        border-bottom: 1px solid transparent;
-      }
-      footer a:hover {
-        border-bottom-color: currentColor;
-      }
-      footer .scope {
-        line-height: 1.5;
-      }
-      code {
-        background: #0e131a;
-        border: 1px solid var(--border);
-        border-radius: 5px;
-        padding: 1px 6px;
         font-size: 12.5px;
       }
-      :focus-visible {
-        outline: 2px solid var(--cyan);
-        outline-offset: 2px;
+      .hint b {
+        color: var(--text-2);
       }
-      @media (max-width: 480px) {
-        .features ul {
-          grid-template-columns: 1fr;
+
+      .steps {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: grid;
+        gap: 10px;
+      }
+      .steps li {
+        display: grid;
+        grid-template-columns: 28px 1fr;
+        gap: 12px;
+        align-items: start;
+      }
+      .steps .n {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        background: #1a222c;
+        color: var(--text-2);
+        font-weight: 800;
+        font-size: 13px;
+      }
+      .steps p {
+        margin: 2px 0 8px;
+        color: var(--text-2);
+        font-size: 13.5px;
+      }
+
+      .features {
+        margin: 22px 0 0;
+        padding: 18px 0 0;
+        border-top: 1px solid var(--line);
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .features span {
+        font-size: 12px;
+        color: var(--text-2);
+        padding: 3px 9px;
+        border-radius: 999px;
+        background: #161c24;
+        border: 1px solid var(--line);
+      }
+
+      .links {
+        margin-top: 20px;
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        font-size: 12.5px;
+        color: var(--muted);
+      }
+      .links a {
+        color: var(--text-2);
+        text-decoration: none;
+      }
+      .links a:hover {
+        color: var(--text);
+      }
+
+      /* ---------- right: release timeline ---------- */
+      .notes h2 {
+        margin: 6px 0 22px;
+        font-size: 12px;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+      .rel {
+        position: relative;
+        padding: 0 0 26px 26px;
+        border-left: 2px solid var(--line);
+      }
+      .rel:last-child {
+        border-left-color: transparent;
+      }
+      .rel::before {
+        content: '';
+        position: absolute;
+        left: -8px;
+        top: 4px;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: var(--bg);
+        border: 2px solid #2a3442;
+      }
+      .rel--new::before {
+        background: var(--accent);
+        border-color: var(--accent);
+        box-shadow: 0 0 0 4px rgba(45, 212, 191, 0.15);
+      }
+      .rel h3 {
+        margin: 0;
+        font-size: 17px;
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .rel h3 a {
+        text-decoration: none;
+      }
+      .rel h3 time {
+        color: var(--muted);
+        font-weight: 500;
+        font-size: 12.5px;
+      }
+      .chip {
+        font-size: 11px;
+        font-weight: 700;
+        padding: 1px 8px;
+        border-radius: 999px;
+        border: 1px solid var(--line);
+        color: var(--text-2);
+      }
+      .chip--new {
+        color: var(--accent-ink);
+        background: var(--accent);
+        border-color: var(--accent);
+      }
+      .rel ul {
+        margin: 8px 0 0;
+        padding-left: 18px;
+        color: var(--text-2);
+        font-size: 14.5px;
+      }
+      .rel li {
+        margin: 4px 0;
+      }
+      .rel li code {
+        color: var(--text);
+        background: #161c24;
+        padding: 0 4px;
+        border-radius: 4px;
+      }
+      .rel .more {
+        display: inline-block;
+        margin-top: 4px;
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .skeleton {
+        height: 14px;
+        border-radius: 6px;
+        background: linear-gradient(90deg, #141a21, #1b232d, #141a21);
+        background-size: 200% 100%;
+        animation: shimmer 1.4s infinite;
+        margin: 10px 0;
+      }
+      @keyframes shimmer {
+        to {
+          background-position: -200% 0;
         }
-        h1 {
-          font-size: 26px;
+      }
+      .all {
+        display: inline-block;
+        margin-top: 4px;
+        color: var(--text-2);
+        text-decoration: none;
+        font-size: 14px;
+      }
+      .all:hover {
+        color: var(--text);
+      }
+
+      @media (max-width: 900px) {
+        .page {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 36px;
+          padding: 28px 18px;
+        }
+        .card {
+          position: static;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .skeleton {
+          animation: none;
+        }
+        .btn {
+          transition: none;
         }
       }
     </style>
   </head>
   <body>
-    <main class="wrap">
-      <header>
-        <img class="logo" src="icon.png" width="64" height="64" alt="" />
-        <h1>BM RCON Buddy</h1>
-        <p class="tagline">A Squad RCON toolkit for any Battlemetrics server.</p>
-        <span class="pill" id="version">Latest release</span>
-      </header>
-
-      <ol class="steps">
-        <li class="card">
-          <div class="num">1</div>
-          <div class="card-body">
-            <h2>Install Tampermonkey</h2>
-            <p>
-              A free browser extension that runs userscripts. Grab it for your browser, then come
-              back here.
-            </p>
-            <a class="btn" href="https://www.tampermonkey.net/" target="_blank" rel="noopener">
-              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path
-                  d="M14 3h7v7M21 3l-9 9M10 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-              </svg>
-              Get Tampermonkey
-            </a>
+    <main class="page">
+      <section class="card" aria-labelledby="title">
+        <div class="brand">
+          <img src="icon.png" width="48" height="48" alt="" />
+          <div>
+            <h1 id="title">BM RCON Buddy</h1>
+            <p>Squad admin toolkit for Battlemetrics RCON</p>
           </div>
-        </li>
-
-        <li class="card">
-          <div class="num">2</div>
-          <div class="card-body">
-            <h2>Install BM RCON Buddy</h2>
-            <p>Click below — Tampermonkey will open and ask you to confirm the install. Done.</p>
-            <a
-              class="btn btn--primary"
-              id="install"
-              href="https://github.com/ethik11/bmrconbuddy/releases/latest/download/bmr-con-buddy.user.js"
-            >
-              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path
-                  d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-              </svg>
-              Install the script
-            </a>
-            <p class="hint">
-              Nothing happens? Make sure Tampermonkey is installed and enabled, then click again.
-            </p>
-          </div>
-        </li>
-      </ol>
-
-      <section class="features">
-        <h2>What's new</h2>
-        <ul id="whats-new">
-          <li>Runs on every Battlemetrics RCON server</li>
-          <li>Teal NL #1 / gold NL #2 identity chrome</li>
-        </ul>
-        <p class="more" id="whats-new-more" hidden>
-          <a href="https://github.com/ethik11/bmrconbuddy/releases/latest">Full release notes</a>
-        </p>
-      </section>
-
-      <section class="features">
-        <h2>What you get</h2>
-        <ul>
-          <li>Any RCON server</li>
-          <li>NL #1 / #2 accents</li>
-          <li>CBL reputation chips</li>
-          <li>Colored live feed</li>
-          <li>Admin-tag name colors</li>
-          <li>BM flag row tints</li>
-          <li>Problem Player highlight</li>
-          <li>Player &amp; feed filters</li>
-          <li>Copy Player Info</li>
-          <li>Warn/Kick note menu</li>
-          <li>Color settings popout</li>
-          <li>Auto-updates</li>
-        </ul>
-      </section>
-
-      <footer>
-        <div class="links">
-          <a href="https://github.com/ethik11/bmrconbuddy/releases/latest">Latest release</a>
-          <span aria-hidden="true">·</span>
-          <a href="https://github.com/ethik11/bmrconbuddy">Source</a>
-          <span aria-hidden="true">·</span>
-          <a href="https://github.com/ethik11/bmrconbuddy/blob/main/LICENSE">MIT License</a>
         </div>
-        <p class="scope">
-          Works on any Squad RCON dashboard (<code>/rcon/servers/*</code>) and all player profiles
-          at <code>battlemetrics.com</code>. NL #1 is teal, NL #2 is gold; other servers get a slate
-          accent bar.
-        </p>
-      </footer>
+
+        <!-- Filled in by the script below: new install, update available, or up to date. -->
+        <div id="status" class="status" role="status" aria-live="polite">
+          <span class="dot"></span>
+          <div><b>Checking your version…</b><small>One moment</small></div>
+        </div>
+
+        <div id="actions">
+          <a
+            class="btn btn--primary"
+            id="install"
+            href="https://github.com/ethik11/bmrconbuddy/releases/latest/download/bmr-con-buddy.user.js"
+          >
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path
+                d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+            <span id="install-label">Install</span>
+          </a>
+          <p class="hint" id="install-hint">
+            Tampermonkey opens. Click <b>Install</b>, then reload Battlemetrics.
+          </p>
+        </div>
+
+        <ol class="steps" id="new-steps" hidden>
+          <li>
+            <span class="n">1</span>
+            <div>
+              <p>Get <b>Tampermonkey</b>, the free extension that runs the script.</p>
+              <a
+                class="btn btn--quiet"
+                href="https://www.tampermonkey.net/"
+                target="_blank"
+                rel="noopener"
+                >Get Tampermonkey ↗</a
+              >
+            </div>
+          </li>
+          <li>
+            <span class="n">2</span>
+            <div>
+              <p>
+                Then install BM RCON Buddy with the button above. Already have an older copy? The
+                same button updates it.
+              </p>
+            </div>
+          </li>
+        </ol>
+
+        <div class="features" id="features" hidden>
+          <span>Live player list</span><span>CBL &amp; ban checks</span
+          ><span>Filtered live feed</span> <span>Vehicles &amp; kits</span
+          ><span>Profile archives</span><span>Note templates</span>
+          <span>Auto-updates</span>
+        </div>
+
+        <div class="links">
+          <span>Updates install themselves too; this page is the quick way.</span>
+          <a href="https://github.com/ethik11/bmrconbuddy">Source ↗</a>
+        </div>
+      </section>
+
+      <section class="notes" aria-labelledby="notes-title">
+        <h2 id="notes-title">Release notes</h2>
+        <div id="timeline">
+          <div class="skeleton" style="width: 30%"></div>
+          <div class="skeleton" style="width: 80%"></div>
+          <div class="skeleton" style="width: 65%"></div>
+        </div>
+        <a class="all" href="https://github.com/ethik11/bmrconbuddy/releases"
+          >All releases on GitHub →</a
+        >
+      </section>
     </main>
 
     <script>
-      // Version pill + "What's new" come from the latest GitHub Release so tagging
-      // a release updates this page without a separate docs commit.
+      // The installed script (if any) writes its version on <html data-bmr-con-buddy="…">
+      // as the page loads; releases come from the GitHub API. Together they pick the
+      // state: new install, update available, or up to date.
       (function () {
-        function escapeHtml(text) {
-          return String(text)
+        var REPO = 'ethik11/bmrconbuddy';
+        var ATTR = 'data-bmr-con-buddy';
+        var WAIT_MS = 1500;
+
+        function esc(t) {
+          return String(t)
             .replace(/&/g, '&amp;')
             .replace(/</g, '&lt;')
             .replace(/>/g, '&gt;')
             .replace(/"/g, '&quot;');
         }
-
-        function formatInline(escaped) {
+        function inline(escaped) {
           return escaped
+            .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
             .replace(/`([^`]+)`/g, '<code>$1</code>')
             .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
         }
-
-        function releaseNoteItems(body) {
-          if (!body || !String(body).trim()) return [];
-          var lines = String(body).replace(/\r\n/g, '\n').split('\n');
-          var items = [];
+        function noteItems(body) {
+          var lines = String(body || '')
+            .replace(/\r\n/g, '\n')
+            .split('\n');
+          var out = [];
           for (var i = 0; i < lines.length; i++) {
-            var match = lines[i].match(/^\s*[-*+]\s+(.+)/);
-            if (match) items.push(match[1]);
+            var m = lines[i].match(/^\s*[-*+]\s+(.+)/);
+            if (m) out.push(m[1]);
           }
-          if (!items.length) {
-            for (var j = 0; j < lines.length; j++) {
-              var line = lines[j].replace(/^\s+|\s+$/g, '');
-              if (!line || line.charAt(0) === '#') continue;
-              items.push(line);
-            }
+          return out;
+        }
+        function clean(tag) {
+          return String(tag || '').replace(/^v/i, '');
+        }
+        /** -1, 0 or 1 comparing dotted numeric versions (1.9.0 < 1.9.0.916 < 1.10.0). */
+        function cmp(a, b) {
+          var x = clean(a).split('.'),
+            y = clean(b).split('.');
+          for (var i = 0; i < Math.max(x.length, y.length); i++) {
+            var d = (parseInt(x[i], 10) || 0) - (parseInt(y[i], 10) || 0);
+            if (d) return d < 0 ? -1 : 1;
           }
-          return items.slice(0, 10);
+          return 0;
+        }
+        function date(iso) {
+          try {
+            return new Date(iso).toLocaleDateString(undefined, {
+              year: 'numeric',
+              month: 'short',
+              day: 'numeric',
+            });
+          } catch (e) {
+            return '';
+          }
         }
 
-        fetch('https://api.github.com/repos/ethik11/bmrconbuddy/releases/latest', {
+        function installedVersion() {
+          return new Promise(function (resolve) {
+            var root = document.documentElement;
+            var now = root.getAttribute(ATTR);
+            if (now) return resolve(now);
+            var obs = new MutationObserver(function () {
+              var v = root.getAttribute(ATTR);
+              if (v) {
+                obs.disconnect();
+                resolve(v);
+              }
+            });
+            obs.observe(root, { attributes: true, attributeFilter: [ATTR] });
+            setTimeout(function () {
+              obs.disconnect();
+              resolve(root.getAttribute(ATTR));
+            }, WAIT_MS);
+          });
+        }
+
+        var releases = fetch('https://api.github.com/repos/' + REPO + '/releases?per_page=5', {
           headers: { Accept: 'application/vnd.github+json' },
         })
           .then(function (r) {
-            return r.ok ? r.json() : null;
+            return r.ok ? r.json() : [];
           })
-          .then(function (data) {
-            if (!data) return;
-            if (data.tag_name) {
-              document.getElementById('version').innerHTML =
-                'Latest release &nbsp;<b>' + escapeHtml(data.tag_name) + '</b>';
-            }
-            var notes = document.getElementById('whats-new');
-            var items = releaseNoteItems(data.body);
-            if (notes && items.length) {
-              var html = '';
-              for (var i = 0; i < items.length; i++) {
-                html += '<li>' + formatInline(escapeHtml(items[i])) + '</li>';
-              }
-              notes.innerHTML = html;
-            }
-            var more = document.getElementById('whats-new-more');
-            if (more && (data.html_url || data.tag_name)) {
-              more.removeAttribute('hidden');
-              var link = more.querySelector('a');
-              if (link && data.html_url) link.setAttribute('href', data.html_url);
-            }
+          .then(function (list) {
+            return Array.isArray(list)
+              ? list.filter(function (r) {
+                  return !r.draft && !r.prerelease;
+                })
+              : [];
           })
-          .catch(function () {});
+          .catch(function () {
+            return [];
+          });
+
+        Promise.all([installedVersion(), releases]).then(function (res) {
+          var have = res[0];
+          var list = res[1];
+          var latest = list.length ? clean(list[0].tag_name) : null;
+          var state = !have ? 'new' : latest && cmp(have, latest) < 0 ? 'update' : 'current';
+          renderStatus(state, have, latest);
+          renderTimeline(list, have, state);
+        });
+
+        function renderStatus(state, have, latest) {
+          var el = document.getElementById('status');
+          var label = document.getElementById('install-label');
+          var hint = document.getElementById('install-hint');
+          var btn = document.getElementById('install');
+          el.className = 'status status--' + state;
+          if (state === 'update') {
+            el.innerHTML =
+              '<span class="dot"></span><div><b>Update available</b><small>Takes a few seconds</small></div>' +
+              '<span class="ver mono"><s>' +
+              esc(have) +
+              '</s> → ' +
+              esc(latest) +
+              '</span>';
+            label.textContent = 'Update to ' + latest;
+            hint.innerHTML = 'Tampermonkey opens. Click <b>Update</b>, then reload Battlemetrics.';
+          } else if (state === 'current') {
+            var ahead = latest && cmp(have, latest) > 0;
+            el.innerHTML =
+              '<span class="dot"></span><div><b>You’re up to date</b><small>' +
+              (ahead ? 'Test build, ahead of ' + esc(latest) : 'Nothing to do') +
+              '</small></div><span class="ver mono">' +
+              esc(have) +
+              '</span>';
+            label.textContent = 'Reinstall';
+            btn.classList.remove('btn--primary');
+            hint.innerHTML = 'Only needed if something looks broken.';
+          } else {
+            el.innerHTML =
+              '<span class="dot"></span><div><b>Not installed yet</b><small>Two steps, about a minute</small></div>' +
+              (latest ? '<span class="ver mono">' + esc(latest) + '</span>' : '');
+            label.textContent = latest ? 'Install ' + latest : 'Install';
+            hint.innerHTML = 'Tampermonkey opens. Click <b>Install</b>, then open Battlemetrics.';
+            document.getElementById('new-steps').hidden = false;
+            document.getElementById('features').hidden = false;
+            document.getElementById('actions').style.marginBottom = '18px';
+          }
+        }
+
+        function renderTimeline(list, have, state) {
+          var box = document.getElementById('timeline');
+          if (!list.length) {
+            box.innerHTML = '<p style="color:var(--muted)">Release notes are on GitHub.</p>';
+            return;
+          }
+          var html = '';
+          for (var i = 0; i < list.length; i++) {
+            var r = list[i];
+            var v = clean(r.tag_name);
+            var isNew = state === 'update' ? cmp(v, have) > 0 : i === 0;
+            var items = noteItems(r.body);
+            var shown = items.slice(0, 5);
+            html +=
+              '<article class="rel' +
+              (isNew ? ' rel--new' : '') +
+              '"><h3><a href="' +
+              esc(r.html_url) +
+              '">' +
+              esc(v) +
+              '</a>' +
+              '<time datetime="' +
+              esc(r.published_at) +
+              '">' +
+              esc(date(r.published_at)) +
+              '</time>' +
+              (state === 'update' && isNew && i === 0
+                ? '<span class="chip chip--new">New</span>'
+                : '') +
+              (have && cmp(v, have) === 0 ? '<span class="chip">You have this</span>' : '') +
+              '</h3>' +
+              (shown.length
+                ? '<ul>' +
+                  shown
+                    .map(function (t) {
+                      return '<li>' + inline(esc(t)) + '</li>';
+                    })
+                    .join('') +
+                  '</ul>'
+                : '') +
+              (items.length > shown.length
+                ? '<a class="more" href="' +
+                  esc(r.html_url) +
+                  '">+ ' +
+                  (items.length - shown.length) +
+                  ' more</a>'
+                : '') +
+              '</article>';
+          }
+          box.innerHTML = html;
+        }
       })();
     </script>
   </body>
