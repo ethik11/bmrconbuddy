@@ -9,6 +9,7 @@ import {
   type UiFeedEvent,
   type UiPlayer,
 } from '../../src/ui/model';
+import { KIT_ICONS } from '../../src/ui/kit-icons';
 import { mountDashboard } from '../../src/ui/mount';
 import { scoreboardTeams } from '../../src/ui/player-list';
 import { UiStore } from '../../src/ui/store';
@@ -20,28 +21,48 @@ function p(bmId: string, name: string, over: Partial<UiPlayer> = {}): UiPlayer {
 describe('kitKind / kitName', () => {
   it.each([
     ['USA_SL_01', 'lead'],
-    ['RGF_SLCrewman_01', 'lead'],
-    ['USA_SLPilot', 'lead'],
+    ['RGF_SLCrewman_01', 'leadcrew'],
+    ['USA_SLPilot', 'leadpilot'],
     ['BAF_FTL_02', 'lead'],
     ['USA_Medic_01', 'medic'],
-    ['USA_LAT_01', 'at'],
-    ['RGF_HAT_02', 'at'],
     ['USA_Crewman_01', 'crew'],
     ['USA_Pilot_01', 'pilot'],
-    ['USA_CombatEngineer_01', 'engineer'],
-    ['USA_AR_01', 'mg'],
-    ['RGF_MG_01', 'mg'],
-    ['USA_GL_01', 'grenadier'],
-    ['USA_Marksman_01', 'marksman'],
     ['USA_Rifleman_01', 'rifle'],
+    ['INS_Raider_01', 'raider'],
+    ['INS_Ambusher_01', 'ambusher'],
+    ['USA_AR_01', 'ar'],
+    ['USA_AutomaticRifleman_01', 'ar'],
+    ['USA_GL_01', 'grenadier'],
+    ['USA_LAT_01', 'lat'],
+    ['RGF_HAT_02', 'hat'],
+    ['USA_Marksman_01', 'marksman'],
+    ['USA_DMR_01', 'marksman'],
+    ['IMF_Scout_01', 'scout'],
+    ['INS_Infiltrator_01', 'infiltrator'],
+    ['USA_Sniper_01', 'sniper'],
+    ['RGF_MG_01', 'mg'],
+    ['USA_MachineGunner_01', 'mg'],
+    ['USA_CombatEngineer_01', 'engineer'],
+    ['INS_Sapper_01', 'sapper'],
+    ['INS_Saboteur_01', 'saboteur'],
+    ['USA_Recruit', 'recruit'],
+    ['USA_Unarmed', 'unarmed'],
     ['Something_Odd', 'rifle'],
   ])('%s is %s', (role, kind) => {
     expect(kitKind(role)).toBe(kind);
   });
 
-  it('the squad leader counts as lead whatever kit they picked', () => {
+  it('the squad leader counts as lead whatever kit they picked, crew and pilot leads aside', () => {
     expect(kitKind('USA_Medic_01', true)).toBe('lead');
+    expect(kitKind('USA_SLCrewman_01', true)).toBe('leadcrew');
     expect(kitKind(null)).toBe('rifle');
+  });
+
+  it('every kit has an icon', () => {
+    for (const [kind, url] of Object.entries(KIT_ICONS)) {
+      expect(url, kind).toMatch(/^data:image\/png;base64,/);
+    }
+    expect(Object.keys(KIT_ICONS)).toHaveLength(23);
   });
 
   it('kitName drops the faction and variant number', () => {
@@ -149,7 +170,9 @@ describe('Scoreboard view', () => {
     expect(team1.querySelector('.sb-squad')!.textContent).toContain('Squad 1');
     const rows = [...team1.querySelectorAll('.sb-row')];
     expect(rows.map((r) => r.querySelector('.sb-name')!.textContent)).toEqual(['Alder', 'Moss']);
-    expect(rows[0].querySelector('.sb-kit--lead')).not.toBeNull();
+    const icon = rows[0].querySelector('.sb-kit--lead') as HTMLElement;
+    expect(icon.style.getPropertyValue('--kit-icon')).toContain(KIT_ICONS.lead);
+    expect(icon.getAttribute('aria-label')).toBe('Squad Leader');
     expect(rows[0].querySelector('.sb-role')!.textContent).toBe('Squad Leader');
     // Kit first, then vehicle and seat; the vehicle icon sits by the name only when in one.
     expect(rows[1].querySelector('.sb-role')!.textContent).toBe('Rifleman · M1A2 · Gunner');

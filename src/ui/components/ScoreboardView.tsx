@@ -12,28 +12,15 @@ import {
   playerAttention,
   rowTimingStyle,
   teamkillBlinkDelayMs,
-  type KitKind,
   type UiPlayer,
 } from '../model';
 import { scoreboardTeams, type ScoreboardTeam } from '../player-list';
 import { useStore, type UiStore } from '../store';
 import { CompactChips } from './chips';
 import { FeedPanel } from './FeedPanel';
-import { Icon, type IconName } from './icons';
+import { Icon } from './icons';
+import { KIT_ICONS } from '../kit-icons';
 import { PlayerDetail } from './PlayerPanel';
-
-const KIT_ICON: Record<KitKind, IconName> = {
-  lead: 'star',
-  medic: 'medic',
-  at: 'rocket',
-  crew: 'wrench',
-  pilot: 'heli',
-  engineer: 'hammer',
-  mg: 'mg',
-  grenadier: 'grenade',
-  marksman: 'crosshair',
-  rifle: 'rifle',
-};
 
 /** Narrowest a team table or the feed may be dragged to. */
 const MIN_PANE_PX = 260;
@@ -138,9 +125,13 @@ function ScoreRow({
           }
         }}
       >
-        <span class={'sb-kit sb-kit--' + kind} title={kit ?? undefined}>
-          <Icon name={KIT_ICON[kind]} />
-        </span>
+        <span
+          class={'sb-kit sb-kit--' + kind}
+          style={{ '--kit-icon': 'url(' + KIT_ICONS[kind] + ')' }}
+          title={kit ?? undefined}
+          aria-label={kit ?? undefined}
+          role="img"
+        />
         <span class="sb-name" title={p.name}>
           <span class="sb-name-text">{p.name}</span>
           {vehicle ? (

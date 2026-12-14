@@ -93,36 +93,7 @@ const PATHS: Record<string, JSX.Element> = {
       <path d="M6 13l6 6 6-6" />
     </>
   ),
-  // Kit families for the Scoreboard (lead uses star, marksman uses crosshair).
-  medic: <path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" />,
-  rocket: (
-    <>
-      <path d="M3 16L16 5l4 3-13 11z" />
-      <path d="M16 5l2-3" />
-    </>
-  ),
-  wrench: <path d="M14 6a4 4 0 0 0-5 5l-6 6 3 3 6-6a4 4 0 0 0 5-5l-3 3-3-3z" />,
-  heli: (
-    <>
-      <path d="M3 6h18M12 6v4" />
-      <path d="M6 14a6 4 0 0 0 12 0 6 4 0 0 0-12 0z" />
-      <path d="M18 14h4" />
-    </>
-  ),
-  hammer: (
-    <>
-      <path d="M4 20l9-9" />
-      <path d="M14 4l6 6-4 4-6-6z" />
-    </>
-  ),
-  mg: <path d="M3 13h14l4-3M7 13v4M12 13v3" />,
-  grenade: (
-    <>
-      <circle cx="12" cy="14" r="6" />
-      <path d="M12 8V4h3" />
-    </>
-  ),
-  rifle: <path d="M4 14l12-8 3 3-8 12-2-2-3 1 1-3z" />,
+  // Shown beside a player's name in the Scoreboard while they're in a vehicle.
   vehicle: (
     <>
       <path d="M3 14h18v4H3z" />

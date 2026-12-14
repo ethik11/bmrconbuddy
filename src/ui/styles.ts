@@ -468,13 +468,7 @@ svg.i { width: 15px; height: 15px; flex: none; }
 .sb-row--high { background-color: var(--red-bg); box-shadow: inset 3px 0 0 var(--red); }
 .sb-row--medium { box-shadow: inset 3px 0 0 var(--orange); }
 .sb-row--focused { outline: 2px solid var(--accent); outline-offset: -2px; }
-.sb-kit { display: grid; place-items: center; color: var(--muted); }
-.sb-kit svg.i { width: 13px; height: 13px; }
-.sb-kit--lead { color: var(--yellow); }
-.sb-kit--medic { color: var(--green); }
-.sb-kit--at { color: var(--orange); }
-.sb-kit--crew, .sb-kit--pilot { color: #67e8f9; }
-.sb-kit--engineer { color: #a78bfa; }
+.sb-kit { width: 16px; height: 16px; background-color: #fff; -webkit-mask: var(--kit-icon) center / contain no-repeat; mask: var(--kit-icon) center / contain no-repeat; }
 .sb-name { display: flex; align-items: center; gap: 5px; min-width: 0; font-weight: 560; }
 .sb-name-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sb-in-vehicle { flex: none; display: grid; place-items: center; color: var(--muted); }

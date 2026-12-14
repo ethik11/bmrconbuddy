@@ -70,6 +70,14 @@ const actions: UiActions = {
 
 mountDashboard(document.getElementById('host')!, store, actions);
 
+// Size preview: ?scale=1.1 draws the whole dashboard 10% larger.
+const scale = Number(new URLSearchParams(location.search).get('scale'));
+if (scale > 0) {
+  const host = document.getElementById('host')!;
+  host.style.zoom = String(scale);
+  host.style.height = 'calc((100vh - 140px) / ' + scale + ')';
+}
+
 // Stand-in for Battlemetrics' console form, pinned over the feed's console slot
 // the same way the userscript pins the real one.
 store.set({ consoleHeight: 46 });

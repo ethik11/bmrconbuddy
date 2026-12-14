@@ -307,38 +307,64 @@ export function kitName(role: string | null): string | null {
 }
 
 /** Broad kit families, for the Scoreboard's role icons and colours. */
+/** Squad's kit roles, one per kit icon (see `kit-icons.ts`). */
 export type KitKind =
   | 'lead'
+  | 'leadcrew'
+  | 'leadpilot'
   | 'medic'
-  | 'at'
   | 'crew'
   | 'pilot'
-  | 'engineer'
-  | 'mg'
+  | 'rifle'
+  | 'raider'
+  | 'ambusher'
+  | 'ar'
   | 'grenadier'
+  | 'lat'
+  | 'hat'
   | 'marksman'
-  | 'rifle';
+  | 'scout'
+  | 'infiltrator'
+  | 'sniper'
+  | 'mg'
+  | 'engineer'
+  | 'sapper'
+  | 'saboteur'
+  | 'recruit'
+  | 'unarmed';
 
 /**
- * `USA_SL_01` → lead, `RGF_Medic_02` → medic, `BAF_LAT` → at, … Leaders of any
- * kind (squad, crew, pilot, fireteam) count as lead, as does the squad leader
- * whatever kit they picked. Unknown kits are riflemen.
+ * `USA_SL_01` → lead, `RGF_SLCrewman_01` → leadcrew, `BAF_LAT_02` → lat, … The
+ * squad leader counts as a leader whatever kit they picked (crew and pilot leads
+ * keep their own icon). Unknown kits are riflemen.
  */
 export function kitKind(role: string | null, squadLeader = false): KitKind {
   const r = (role ?? '').toLowerCase();
   const words = r.split(/[_\s-]+/);
   const has = (...w: string[]): boolean => w.some((x) => words.includes(x));
-  if (squadLeader || has('sl', 'slcrewman', 'slpilot', 'ftl', 'tl') || r.includes('leader')) {
-    return 'lead';
-  }
-  if (r.includes('medic') || r.includes('corpsman')) return 'medic';
-  if (r.includes('pilot')) return 'pilot';
-  if (r.includes('crew')) return 'crew';
-  if (has('lat', 'hat', 'at') || r.includes('antitank') || r.includes('anti-tank')) return 'at';
-  if (r.includes('engineer') || r.includes('sapper')) return 'engineer';
-  if (has('ar', 'mg', 'hmg') || r.includes('machinegun') || r.includes('autorifle')) return 'mg';
-  if (has('gl') || r.includes('grenadier')) return 'grenadier';
-  if (has('dmr') || r.includes('marksman') || r.includes('sniper')) return 'marksman';
+  const any = (...w: string[]): boolean => w.some((x) => r.includes(x));
+  if (has('slcrewman') || (any('crew') && any('lead'))) return 'leadcrew';
+  if (has('slpilot') || (any('pilot') && any('lead'))) return 'leadpilot';
+  if (squadLeader || has('sl', 'ftl', 'tl') || any('leader')) return 'lead';
+  if (any('medic', 'corpsman')) return 'medic';
+  if (any('pilot')) return 'pilot';
+  if (any('crew')) return 'crew';
+  if (has('hat') || any('heavyat', 'heavyanti')) return 'hat';
+  if (has('lat', 'at') || any('lightat', 'antitank', 'anti-tank', 'lightanti')) return 'lat';
+  if (any('sapper')) return 'sapper';
+  if (any('saboteur')) return 'saboteur';
+  if (any('engineer')) return 'engineer';
+  if (has('mg', 'hmg') || any('machinegun')) return 'mg';
+  if (has('ar') || any('autorifle', 'automaticrifle')) return 'ar';
+  if (has('gl') || any('grenadier')) return 'grenadier';
+  if (any('sniper')) return 'sniper';
+  if (has('dmr') || any('marksman')) return 'marksman';
+  if (any('infiltrator')) return 'infiltrator';
+  if (any('scout')) return 'scout';
+  if (any('raider')) return 'raider';
+  if (any('ambusher')) return 'ambusher';
+  if (any('recruit')) return 'recruit';
+  if (any('unarmed')) return 'unarmed';
   return 'rifle';
 }
 
