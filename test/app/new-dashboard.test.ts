@@ -236,6 +236,28 @@ describe('NewDashboard', () => {
     expect(document.querySelector('[' + DASHBOARD_HIDE_ATTR + ']')).toBeNull();
   });
 
+  it('remembers feed filters and list settings across a reload, but not searches', () => {
+    dash.start('40375266');
+    const store = (dash as unknown as { store: UiStore }).store;
+    store.setPrefs({
+      feedShown: { ...store.get().prefs.feedShown, chat: false },
+      sortBy: 'name',
+      playerQuery: 'moss',
+    });
+    dash.stop();
+
+    dash = new NewDashboard(() => null);
+    dash.start('40375266');
+    const prefs = (dash as unknown as { store: UiStore }).store.get().prefs;
+    expect(prefs.feedShown.chat).toBe(false);
+    expect(prefs.sortBy).toBe('name');
+    expect(prefs.playerQuery).toBe('');
+
+    // Put the defaults back for the other tests (storage is shared).
+    const again = (dash as unknown as { store: UiStore }).store;
+    again.setPrefs({ feedShown: { ...prefs.feedShown, chat: true }, sortBy: 'team' });
+  });
+
   it('the top-bar switch moves between all three views and stays in place', async () => {
     dash.start('40375266');
     const host = document.querySelector('[' + DASHBOARD_HOST_ATTR + ']') as HTMLElement;

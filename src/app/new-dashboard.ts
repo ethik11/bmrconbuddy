@@ -29,7 +29,7 @@ import type { UiActions } from '../ui/actions';
 import { openActionWindow } from './action-window';
 import { riskReasons, type CblState } from '../ui/model';
 import { mountDashboard } from '../ui/mount';
-import { UiStore, type DashboardView } from '../ui/store';
+import { prefsToSave, restorePrefs, UiStore, type DashboardView } from '../ui/store';
 
 /**
  * Puts the replacement UI on the server dashboard (`/rcon/servers/:id`).
@@ -44,6 +44,23 @@ import { UiStore, type DashboardView } from '../ui/store';
 
 const VIEW_KEY = 'dashboardView';
 const SCOREBOARD_FEED_KEY = 'scoreboardFeedWidth';
+/** Feed filters and player-list choices, kept between visits (see `prefsToSave`). */
+const PREFS_KEY = 'dashboardPrefs';
+
+/** Save the kept preferences whenever they change (not on every store update). */
+function savePrefsOnChange(store: UiStore): () => void {
+  let prefs = store.get().prefs;
+  let saved = JSON.stringify(prefsToSave(prefs));
+  return store.subscribe(() => {
+    const next = store.get().prefs;
+    if (next === prefs) return;
+    prefs = next;
+    const json = JSON.stringify(prefsToSave(next));
+    if (json === saved) return; // e.g. typing in a search box
+    saved = json;
+    storageSet(PREFS_KEY, prefsToSave(next));
+  });
+}
 
 /** Saved width of the Scoreboard's feed, if it looks sane. */
 function savedFeedWidth(): number | null {
@@ -199,6 +216,7 @@ export class NewDashboard {
       serverAccent: id.accent,
       view: this.view(),
       scoreboardFeedWidth: savedFeedWidth(),
+      prefs: restorePrefs(storageGet<unknown>(PREFS_KEY, null)),
     });
     this.store = store;
     this.live = createLiveAdapter(
@@ -225,6 +243,7 @@ export class NewDashboard {
         this.live?.handle(e);
       }),
       store.subscribe(() => this.enrichCbl()),
+      savePrefsOnChange(store),
       store.subscribe(() => this.archiveFlagged()),
       this.evidence.subscribe((e) => {
         if (this.store !== store) return;

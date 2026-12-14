@@ -188,8 +188,8 @@ export function joinFlashDelayMs(p: UiPlayer, now: number): number | null {
   return Number.isFinite(elapsed) && elapsed < JOIN_FLASH_MS ? -elapsed : null;
 }
 
-/** How long a player's row blinks after they team-kill (5 blinks, 2 s each). */
-const TEAMKILL_BLINK_MS = 10_000;
+/** How long a player's row blinks after they team-kill (10 blinks, 1.5 s each). */
+const TEAMKILL_BLINK_MS = 15_000;
 
 /**
  * CSS animation delay that lines a row's team-kill blink up with the kill

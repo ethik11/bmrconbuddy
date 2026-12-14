@@ -248,10 +248,10 @@ describe('team-kill blink', () => {
     joined: null,
   });
 
-  it('times the blink from the kill, for 10 seconds', () => {
-    const now = Date.parse('2026-12-13T20:00:10Z');
-    expect(teamkillBlinkDelayMs('2026-12-13T20:00:07Z', now)).toBe(-3_000);
-    expect(teamkillBlinkDelayMs('2026-12-13T20:00:12Z', now)).toBe(-0);
+  it('times the blink from the kill, for 15 seconds', () => {
+    const now = Date.parse('2026-12-13T20:00:15Z');
+    expect(teamkillBlinkDelayMs('2026-12-13T20:00:01Z', now)).toBe(-14_000);
+    expect(teamkillBlinkDelayMs('2026-12-13T20:00:17Z', now)).toBe(-0);
     expect(teamkillBlinkDelayMs('2026-12-13T20:00:00Z', now)).toBeNull();
     expect(teamkillBlinkDelayMs(null, now)).toBeNull();
   });

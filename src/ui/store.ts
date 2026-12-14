@@ -90,6 +90,65 @@ const DEFAULT_PREFS: UiPrefs = {
   chatChannels: { all: true, team: true, squad: true, admin: true },
 };
 
+/**
+ * The preferences kept between visits: feed filters, the player list's view,
+ * sort and team. Searches and the squad filter are left out on purpose (they
+ * belong to the moment and the match).
+ */
+type SavedPrefs = Pick<
+  UiPrefs,
+  'playerView' | 'sortBy' | 'teamFilter' | 'feedShown' | 'chatChannels' | 'dimTrigger'
+>;
+
+export function prefsToSave(p: UiPrefs): SavedPrefs {
+  return {
+    playerView: p.playerView,
+    sortBy: p.sortBy,
+    teamFilter: p.teamFilter,
+    feedShown: p.feedShown,
+    chatChannels: p.chatChannels,
+    dimTrigger: p.dimTrigger,
+  };
+}
+
+const PLAYER_VIEWS: readonly PlayerView[] = ['all', 'attention', 'admins', 'disconnected'];
+const SORTS: readonly SortBy[] = ['team', 'squad', 'name', 'recent'];
+
+/** Only the known on/off keys, each a boolean; anything else keeps its default. */
+function mergeSwitches<K extends string>(
+  base: Record<K, boolean>,
+  raw: unknown,
+): Record<K, boolean> {
+  const out = { ...base };
+  if (raw && typeof raw === 'object') {
+    for (const k of Object.keys(base) as K[]) {
+      const v = (raw as Record<string, unknown>)[k];
+      if (typeof v === 'boolean') out[k] = v;
+    }
+  }
+  return out;
+}
+
+/**
+ * Saved preferences checked field by field, so an old or damaged save can't break
+ * the dashboard: unknown values fall back to the defaults.
+ */
+export function restorePrefs(raw: unknown): UiPrefs {
+  const r = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  const d = DEFAULT_PREFS;
+  return {
+    ...d,
+    playerView: PLAYER_VIEWS.includes(r.playerView as PlayerView)
+      ? (r.playerView as PlayerView)
+      : d.playerView,
+    sortBy: SORTS.includes(r.sortBy as SortBy) ? (r.sortBy as SortBy) : d.sortBy,
+    teamFilter: r.teamFilter === 1 || r.teamFilter === 2 ? r.teamFilter : 0,
+    feedShown: mergeSwitches(d.feedShown, r.feedShown),
+    chatChannels: mergeSwitches(d.chatChannels, r.chatChannels),
+    dimTrigger: typeof r.dimTrigger === 'boolean' ? r.dimTrigger : d.dimTrigger,
+  };
+}
+
 type Listener = () => void;
 
 export class UiStore {
