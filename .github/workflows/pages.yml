@@ -1,8 +1,7 @@
 name: GitHub Pages
 
-# Publish the install site from /docs on main (docs changes) and on demand.
-# Version tags also republish, but only *after* the GitHub Release exists — that
-# path lives in release.yml so "What's new" can read the new tag from the API.
+# Publish the install site from /docs on main (docs changes) and on demand. Releases
+# need no republish: the page reads the latest version and notes from the GitHub API.
 on:
   push:
     branches: [main]

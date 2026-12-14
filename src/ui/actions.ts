@@ -18,7 +18,6 @@ export interface UiActions {
   watchManualArchive(steamId64: string): void;
   /** Show Battlemetrics' original dashboard (our top bar stays) or ours. */
   setView(view: DashboardView): void;
-  openSettings(): void;
   /**
    * Open the warn / kick / ban window: Battlemetrics' own player page in a
    * compact popup, where the admin picks and confirms the action.

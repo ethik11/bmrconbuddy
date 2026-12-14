@@ -46,7 +46,7 @@ const FEED_CATEGORIES: {
   {
     id: 'trigger',
     label: 'Triggers',
-    icon: 'bolt',
+    icon: 'robot',
     color: '#64748b',
     title: 'Automatic trigger / bot lines',
   },
@@ -221,10 +221,9 @@ function FeedFilterBar({
           class={'btn btn--sm filters-btn' + (allOn ? '' : ' btn--custom')}
           aria-expanded={open}
           onClick={() => setOpen(!open)}
-          title="All feed filters"
+          title={allOn ? 'Feed filters' : hidden + ' hidden — click to change'}
         >
           <Icon name="filter" /> Filters
-          {hidden ? <span class="badge-hidden">{hidden} hidden</span> : null}
           <Icon name="chevron" />
         </button>
         {open ? (

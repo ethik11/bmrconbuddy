@@ -54,9 +54,6 @@ const actions: UiActions = {
     // Stand-in for Battlemetrics' player page in the warn / kick / ban popup.
     window.open('/player-frame.html#' + bmId, 'bss-actions', 'popup,width=900,height=600');
   },
-  openSettings() {
-    store.showToast('Settings screen comes next');
-  },
 };
 
 mountDashboard(document.getElementById('host')!, store, actions);

@@ -24,7 +24,6 @@ import { copyTextToClipboard } from '../platform/clipboard';
 import { pageWindow } from '../platform/page-window';
 import { storageGet, storageSet } from '../platform/storage';
 import { lookupServerIdentity } from '../server-config';
-import { SettingsPanel } from '../settings/panel';
 import type { CblPayload } from '../types';
 import type { UiActions } from '../ui/actions';
 import { openActionWindow } from './action-window';
@@ -484,7 +483,6 @@ export class NewDashboard {
         'https://bansearch.com/?steamid=' + encodeURIComponent(steamId64),
       watchManualArchive: (steamId64) => this.evidence.watchManual(steamId64),
       setView: (v) => this.setView(v),
-      openSettings: () => SettingsPanel.toggle(),
       openActions: (bmId) => openActionWindow('/rcon/players/' + encodeURIComponent(bmId)),
     };
   }

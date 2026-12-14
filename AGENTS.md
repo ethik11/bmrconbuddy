@@ -79,11 +79,11 @@ read them from `app/state.ts` rather than importing `app/routing.ts`. Add its `d
 
 Bump `version` in `package.json`, commit, then `git tag v<version> && git push --tags`. The
 [release workflow](.github/workflows/release.yml) builds and attaches `bmr-con-buddy.user.js` +
-`.meta.js` to a GitHub Release **and then deploys GitHub Pages** from `docs/` so
-https://ethik11.github.io/bmrconbuddy/ picks up the new tag and release notes. Installed
-clients auto-update via the banner's `@updateURL`. Docs-only edits on `main` also republish
-via [pages.yml](.github/workflows/pages.yml). The repo Pages source must be **GitHub Actions**
-(Settings → Pages → Source), not the legacy `main` `/docs` branch, or those deploy jobs fail.
+`.meta.js` to a GitHub Release. Installed clients auto-update via the banner's `@updateURL`.
+The install site https://ethik11.github.io/bmrconbuddy/ is served by GitHub Pages from
+`main` `/docs` and republishes whenever `docs/` changes on `main`; it reads the latest
+version and release notes live from the GitHub API, so a new release shows up there at once
+with no redeploy.
 
 The install page is also an updater: the script `@match`es it and, there only, writes its
 `@version` on `<html data-bmr-con-buddy>` (`src/app/install-page.ts`; nothing else runs on

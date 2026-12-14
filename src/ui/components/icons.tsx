@@ -79,7 +79,13 @@ const PATHS: Record<string, JSX.Element> = {
       <path d="M20 16H7l3 3" />
     </>
   ),
-  bolt: <path d="M13 2L4 14h7l-1 8 9-12h-7z" />,
+  robot: (
+    <>
+      <rect x="5" y="8" width="14" height="11" rx="2.5" />
+      <path d="M12 4v4M9 13h.01M15 13h.01M9.5 16.5h5M3 12v3M21 12v3" />
+      <circle cx="12" cy="3.5" r="1" />
+    </>
+  ),
   filter: <path d="M4 5h16l-6 8v6l-4-2v-4z" />,
   down: (
     <>

@@ -315,12 +315,8 @@ svg.i { width: 15px; height: 15px; flex: none; }
   background: color-mix(in srgb, var(--cat) 12%, transparent);
 }
 .cat-icon:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.filters-btn { height: 28px; gap: 5px; }
+.filters-btn { height: 28px; gap: 5px; flex: none; }
 .filters-btn svg.i { width: 13px; height: 13px; }
-.badge-hidden {
-  padding: 0 6px; border-radius: 9px; font-size: 11px; font-weight: 800;
-  background: var(--yellow); color: #0b0e12;
-}
 .more-menu.filters-menu { min-width: 250px; max-height: 70vh; }
 .filters-menu .more-title { display: flex; justify-content: space-between; align-items: center; }
 .filters-menu .more-title .link-btn { text-transform: none; letter-spacing: 0; font-weight: 600; font-size: 12px; }

@@ -3,7 +3,8 @@ name: Release
 # Publish a GitHub Release with the built userscript whenever a version tag is pushed.
 # Flow: bump "version" in package.json -> commit -> `git tag v1.7.7` -> `git push --tags`.
 # Tampermonkey then auto-updates clients via the @updateURL/@downloadURL in the banner.
-# Pages deploys *after* the release so the install site can read the new notes.
+# The install site (docs/, GitHub Pages) reads releases live from the GitHub API, so a
+# release needs no Pages redeploy.
 on:
   push:
     tags: ['v*']
@@ -28,25 +29,3 @@ jobs:
           files: |
             dist/bmr-con-buddy.user.js
             dist/bmr-con-buddy.meta.js
-
-  pages:
-    needs: release
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    concurrency:
-      group: pages
-      cancel-in-progress: false
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: docs
-      - id: deployment
-        uses: actions/deploy-pages@v4

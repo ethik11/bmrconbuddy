@@ -29,17 +29,6 @@ function Header({ store, actions }: { store: UiStore; actions: UiActions }) {
       >
         <Icon name="layout" /> {view === 'new' ? 'Classic view' : 'RCON Buddy view'}
       </button>
-      <button
-        class="icon-btn"
-        onClick={(e) => {
-          // Keep this click from reaching the settings panel's "click outside" handler.
-          e.stopPropagation();
-          actions.openSettings();
-        }}
-        title="Settings"
-      >
-        <Icon name="gear" />
-      </button>
     </header>
   );
 }
