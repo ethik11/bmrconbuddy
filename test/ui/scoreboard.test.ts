@@ -151,13 +151,21 @@ describe('Scoreboard view', () => {
 
   it('opens details on click, and the top-bar search filters rows', async () => {
     const store = new UiStore({ view: 'scoreboard' });
-    store.upsertPlayers([p('a', 'Alder'), p('b', 'Moss')]);
+    store.upsertPlayers([
+      p('a', 'Alder', { vacBans: 1, flags: [{ name: 'Regular Player', color: '#22c55e' }] }),
+      p('b', 'Moss'),
+    ]);
     const root = mount(store);
     const flush = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 
     (root.querySelector('.sb-row') as HTMLElement).click();
     await flush();
     expect(root.querySelector('.sb-detail .p-detail')).not.toBeNull();
+    // Flags in the details keep their chips and colours.
+    const chips = root.querySelector('.sb-detail .p-chips')!;
+    expect(chips.querySelector('.chip--red')!.textContent).toContain('VAC');
+    const dot = chips.querySelector('.flag-dot') as HTMLElement;
+    expect(dot.style.background).toBe('rgb(34, 197, 94)');
 
     const search = root.querySelector('.header-search') as HTMLInputElement;
     search.value = 'moss';

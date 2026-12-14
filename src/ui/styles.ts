@@ -297,6 +297,7 @@ svg.i { width: 15px; height: 15px; flex: none; }
 .p-detail dd { margin: 0; display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; }
 .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; }
 .reasons { color: var(--orange); }
+.p-detail .p-chips { gap: 4px; }
 .p-detail .links { grid-column: 1 / -1; display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
 
 .empty { padding: 28px 16px; text-align: center; color: var(--muted); }
@@ -438,8 +439,9 @@ svg.i { width: 15px; height: 15px; flex: none; }
 .sb-flagged svg.i { width: 12px; height: 12px; }
 .sb-count { margin-left: auto; font-weight: 800; font-size: 14px; font-variant-numeric: tabular-nums; }
 .sb-scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #3a4352 transparent; }
-/* Fixed column sizes (no content-sized track), so every row lines up with the header. */
-.sb-cols, .sb-row { display: grid; grid-template-columns: 18px minmax(70px, 1fr) minmax(0, 130px) minmax(0, 150px) 34px; gap: 10px; align-items: center; padding: 0 12px; }
+/* Fixed column sizes (no content-sized track), so every row lines up with the header.
+   Names get a capped width so Flags gets the rest of the row. */
+.sb-cols, .sb-row { display: grid; grid-template-columns: 18px minmax(80px, 160px) minmax(0, 125px) minmax(0, 1fr) 34px; gap: 10px; align-items: center; padding: 0 12px; }
 .sb-cols { position: sticky; top: 0; z-index: 2; height: 24px; background: var(--bg); border-bottom: 1px solid var(--border); color: var(--muted); font-size: 10.5px; font-weight: 800; letter-spacing: .6px; text-transform: uppercase; }
 .sb-r { text-align: right; }
 .sb-squad { position: relative; display: flex; align-items: center; gap: 8px; height: 24px; padding: 0 12px; background: var(--panel-2); border-top: 1px solid var(--border-soft); border-bottom: 1px solid var(--border-soft); }
@@ -468,12 +470,9 @@ svg.i { width: 15px; height: 15px; flex: none; }
 .sb-name { font-weight: 560; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sb-row--admin .sb-name { color: var(--admin); }
 .sb-role { display: flex; align-items: center; gap: 4px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-2); }
-.sb-role svg.i { width: 13px; height: 13px; color: var(--tc); }
-.sb-role--lead { color: #fde68a; }
-.sb-role--medic { color: #a7f3c0; }
-.sb-role--at { color: #fdba8c; }
+.sb-role svg.i { width: 13px; height: 13px; color: var(--muted); }
 .sb-seat { color: var(--muted); }
-.sb-flags { display: flex; gap: 3px; align-items: center; flex-wrap: nowrap; overflow: hidden; }
+.sb-flags { display: flex; gap: 3px; align-items: center; flex-wrap: wrap; padding: 2px 0; min-width: 0; }
 .sb-time { color: var(--muted); font-size: 11px; text-align: right; font-variant-numeric: tabular-nums; }
 .sb-time--new { color: var(--green); font-weight: 700; }
 .sb-detail { padding: 2px 12px 8px 40px; border-bottom: 1px solid var(--border-soft); }

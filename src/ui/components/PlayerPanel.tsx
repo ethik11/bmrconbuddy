@@ -23,6 +23,20 @@ function agoText(iso: string, now: number): string {
   return m < 1 ? 'just now' : m + 'm ago';
 }
 
+/** Anything `PlayerChips` would show for this player. */
+function hasChips(p: UiPlayer): boolean {
+  return (
+    p.isAdmin ||
+    p.squadLeader ||
+    p.cbl.kind === 'ok' ||
+    p.vacBans > 0 ||
+    p.gameBans > 0 ||
+    p.hasNote ||
+    p.firstTime ||
+    p.flags.some((f) => !/admin/i.test(f.name))
+  );
+}
+
 /**
  * The expanded details under a player (IDs, kit, vehicle, flags, archive, links).
  * Shared by the Remastered list and the Scoreboard.
@@ -97,7 +111,8 @@ export function PlayerDetail({
         </>
       ) : null}
       <dt>Flags</dt>
-      <dd>{p.flags.length ? p.flags.map((f) => f.name).join(', ') : 'None'}</dd>
+      {/* The same coloured chips as the row, so nothing changes look when opened. */}
+      <dd class="p-chips">{hasChips(p) ? <PlayerChips p={p} /> : 'None'}</dd>
       {att ? (
         <>
           <dt>Why flagged</dt>

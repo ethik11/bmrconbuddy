@@ -52,9 +52,7 @@ function ScoreRow({
   onToggle: () => void;
 }) {
   const att = playerAttention(p);
-  // The icon shows the leader's star; the kit text keeps the kit's own colour.
   const kind = kitKind(p.role, p.squadLeader);
-  const kitColour = kitKind(p.role);
   const vehicle = formatVehicle(p.vehicle);
   const kit = kitName(p.role);
   // Computed once per join (not every tick) so the CSS flash keeps its timing.
@@ -98,10 +96,7 @@ function ScoreRow({
         <span class="sb-name" title={p.name}>
           {p.name}
         </span>
-        <span
-          class={'sb-role' + (vehicle ? ' sb-role--vehicle' : ' sb-role--' + kitColour)}
-          title={vehicle ? (p.vehicle ?? undefined) : (kit ?? undefined)}
-        >
+        <span class="sb-role" title={vehicle ? (p.vehicle ?? undefined) : (kit ?? undefined)}>
           {vehicle ? (
             <>
               <Icon name="vehicle" />
