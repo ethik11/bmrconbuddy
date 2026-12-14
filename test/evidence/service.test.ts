@@ -119,6 +119,43 @@ describe('EvidenceService', () => {
     expect(sleeps.filter((ms) => ms === 20_000)).toHaveLength(2);
   });
 
+  it('a ban moves a player already waiting to the front, and a failing listener stalls nothing', async () => {
+    const order: string[] = [];
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const svc = new EvidenceService({
+      get: async (url) => {
+        const id = idOf(url);
+        order.push(id);
+        if (order.length === 1) await gate;
+        return {
+          status: 200,
+          finalUrl: 'https://archive.ph/20261213200010/' + profile(id),
+          text: '',
+        };
+      },
+      now: () => NOW,
+      sleep: async () => undefined,
+    });
+    svc.subscribe(() => {
+      throw new Error('listener broke');
+    });
+    svc.archive({ steamId64: '1', bmId: 'a', name: 'A', reasons: ['CBL 3'] });
+    svc.archive({ steamId64: '2', bmId: 'b', name: 'B', reasons: ['CBL 3'] });
+    svc.archive({ steamId64: '3', bmId: 'c', name: 'C', reasons: ['CBL 3'] });
+    // "3" is last in line when they get banned.
+    expect(svc.archive({ steamId64: '3', bmId: 'c', name: 'C', reasons: [BANNED_REASON] })).toBe(
+      false,
+    );
+    release();
+    await flush(60);
+    expect(order).toEqual(['1', '3', '2']);
+    expect(loadEvidence()['3']).toMatchObject({
+      status: 'done',
+      reasons: ['CBL 3', BANNED_REASON],
+    });
+  });
+
   it('falls back to the Wayback Machine when archive.ph asks for a captcha', async () => {
     const svc = new EvidenceService({
       get: async (url) =>

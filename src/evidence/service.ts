@@ -117,7 +117,14 @@ export class EvidenceService {
     const all = loadEvidence();
     all[e.steamId64] = e;
     saveEvidence(all);
-    this.listeners.forEach((fn) => fn(e));
+    // One listener failing must not stop the others, or stall the capture queue.
+    this.listeners.forEach((fn) => {
+      try {
+        fn(e);
+      } catch (err) {
+        console.warn('[BM RCON Buddy] archive listener failed', err);
+      }
+    });
   }
 
   /**
@@ -142,6 +149,12 @@ export class EvidenceService {
         const added = req.reasons.filter((r) => !prev.reasons.includes(r));
         if (added.length || (req.bmId && !prev.bmId)) {
           this.put({ ...prev, bmId: prev.bmId || req.bmId, reasons: [...prev.reasons, ...added] });
+        }
+        // Already waiting in this tab's queue when the ban lands: bans still go first.
+        const queuedAt = banned ? this.queue.indexOf(req.steamId64) : -1;
+        if (queuedAt > 0) {
+          this.queue.splice(queuedAt, 1);
+          this.queue.unshift(req.steamId64);
         }
         return false;
       }
@@ -260,8 +273,11 @@ export class EvidenceService {
             return;
           }
         }
+        // An automatic capture may have finished meanwhile (a ban, say): keep it.
+        const cur = this.latest(steamId64, entry);
+        if (cur.status === 'done') return;
         this.put({
-          ...this.latest(steamId64, entry),
+          ...cur,
           status: 'failed',
           error: 'No archive.ph snapshot found yet — finish it on archive.ph, then try again',
         });

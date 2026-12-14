@@ -49,6 +49,32 @@ describe('detectBan', () => {
     expect(detectBan(msg('adminLog:squad:kick', {}, 'Kicked player Bandit', 'p1'))).toBeNull();
   });
 
+  it('a ban being lifted, edited or expiring is not a new ban', () => {
+    for (const type of ['ban:remove', 'ban:update', 'adminLog:ban:expired', 'ban.delete']) {
+      expect(detectBan(msg(type, { playerName: 'A' }, '', 'p1'))).toBeNull();
+    }
+    expect(detectBan(msg('ban:add', { playerName: 'A' }, '', 'p1'))).not.toBeNull();
+  });
+
+  it('a warn or kick whose text says "banned" is not a ban', () => {
+    expect(
+      detectBan(
+        msg('adminLog:squad:warn', { command: 'AdminWarn A x' }, 'A was banned before', 'p1'),
+      ),
+    ).toBeNull();
+    expect(
+      detectBan(
+        msg(
+          'adminLog:squad:command',
+          { command: 'AdminKick A he was banned' },
+          'A was banned',
+          'p1',
+        ),
+      ),
+    ).toBeNull();
+    expect(detectBan(msg('unknown', {}, 'Cheater was banned', 'p1'))).not.toBeNull();
+  });
+
   it('needs someone to archive', () => {
     expect(detectBan(msg('adminLog:squad:ban', {}, ''))).toBeNull();
   });

@@ -26,6 +26,11 @@ const BAN_COMMAND = /^\s*AdminBan/i;
 /** Plain server text for a ban. */
 const BAN_TEXT = [/^Banned player /i, / was banned/i];
 const UNBAN = /unban/i;
+/** A ban being lifted, edited or running out (`ban:remove`, `ban:update`…) is not a new ban. */
+const BAN_CHANGE =
+  /(^|[:_.])(remove[d]?|delete[d]?|update[d]?|edit(ed)?|expire[d]?|lift(ed)?)($|[:_.])/i;
+/** Warns, kicks and broadcasts carry text the admin typed, which may say "banned". */
+const OTHER_ACTION = /warn|kick|broadcast|chat|message/i;
 
 function str(v: unknown): string | null {
   return typeof v === 'string' && v.trim() ? v.trim() : null;
@@ -51,8 +56,12 @@ export function detectBan(m: BmActivityMessage): DetectedBan | null {
   const command = str(data.command) || '';
 
   if (UNBAN.test(type) || UNBAN.test(command) || /^\s*unbanned/i.test(text)) return null;
+  if (BAN_CHANGE.test(type)) return null;
+  const otherAction = OTHER_ACTION.test(type) || /^\s*Admin(Warn|Kick|Broadcast)/i.test(command);
   const isBan =
-    BAN_TYPE.test(type) || BAN_COMMAND.test(command) || BAN_TEXT.some((re) => re.test(text));
+    BAN_TYPE.test(type) ||
+    BAN_COMMAND.test(command) ||
+    (!otherAction && BAN_TEXT.some((re) => re.test(text)));
   if (!isBan) return null;
 
   const rel = m.relationships?.players?.data;

@@ -28,7 +28,14 @@ export function archivePhSubmitUrl(targetUrl: string): string {
 }
 
 /** A snapshot address: archive.ph/AbCdE, archive.ph/wip/AbCdE or archive.ph/<14-digit time>/<url>. */
-function snapshotFromUrl(u: string): { url: string; timeMs: number | null } | null {
+interface Snapshot {
+  url: string;
+  timeMs: number | null;
+  /** archive.ph is still making it (a `/wip/` address), so it is certainly new. */
+  wip?: boolean;
+}
+
+function snapshotFromUrl(u: string): Snapshot | null {
   const ts = /^https?:\/\/archive\.[a-z]+\/(\d{14})\/https?:\/\//.exec(u);
   if (ts) {
     const d = ts[1];
@@ -42,13 +49,13 @@ function snapshotFromUrl(u: string): { url: string; timeMs: number | null } | nu
     );
     return { url: u, timeMs: ms };
   }
-  const m = /^https?:\/\/archive\.[a-z]+\/(?:wip\/)?([A-Za-z0-9]{4,8})\/?(?:[?#]|$)/.exec(u);
-  if (!m || RESERVED.has(m[1].toLowerCase())) return null;
-  return { url: HOST + '/' + m[1], timeMs: null };
+  const m = /^https?:\/\/archive\.[a-z]+\/(wip\/)?([A-Za-z0-9]{4,8})\/?(?:[?#]|$)/.exec(u);
+  if (!m || RESERVED.has(m[2].toLowerCase())) return null;
+  return { url: HOST + '/' + m[2], timeMs: null, wip: !!m[1] };
 }
 
 /** Where archive.ph sent us after a submit: the new (or in-progress) snapshot. */
-export function snapshotFromSubmit(r: HttpResult): { url: string; timeMs: number | null } | null {
+export function snapshotFromSubmit(r: HttpResult): Snapshot | null {
   const direct = snapshotFromUrl(r.finalUrl);
   if (direct) return direct;
   const refresh =
@@ -57,7 +64,7 @@ export function snapshotFromSubmit(r: HttpResult): { url: string; timeMs: number
   const viaRefresh = refresh ? snapshotFromUrl(refresh[1]) : null;
   if (viaRefresh) return viaRefresh;
   const wip = /https?:\/\/archive\.[a-z]+\/wip\/([A-Za-z0-9]{4,8})/.exec(r.text);
-  return wip ? { url: HOST + '/' + wip[1], timeMs: null } : null;
+  return wip ? { url: HOST + '/' + wip[1], timeMs: null, wip: true } : null;
 }
 
 function looksLikeCaptcha(text: string): boolean {
@@ -108,6 +115,9 @@ export async function captureArchivePh(
       if (e instanceof Error && /old snapshot/.test(e.message)) throw e;
     }
   }
+  // Never confirmed. A capture we saw in progress is ours, so "now" is right for
+  // it; any other address could be an older snapshot, which must not be dated now.
+  if (!snap.wip) throw new Error('archive.ph did not confirm a new snapshot');
   return { url: snap.url, capturedAt: new Date(since).toISOString() };
 }
 

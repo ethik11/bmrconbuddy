@@ -100,6 +100,27 @@ describe('captureArchivePh', () => {
       ),
     ).rejects.toThrow(/old snapshot/);
   });
+
+  it('dates an unconfirmed capture "now" only when it saw it in progress', async () => {
+    // Sent straight to a finished snapshot whose time can't be read: could be an old one.
+    await expect(
+      captureArchivePh(
+        SID,
+        async () => res({ finalUrl: 'https://archive.ph/AbC12' }),
+        noSleep,
+        () => NOW,
+      ),
+    ).rejects.toThrow(/did not confirm/);
+    // A capture still in progress is ours, even if it never finishes while we wait.
+    expect(
+      await captureArchivePh(
+        SID,
+        async () => res({ finalUrl: 'https://archive.ph/wip/AbC12' }),
+        noSleep,
+        () => NOW,
+      ),
+    ).toEqual({ url: 'https://archive.ph/AbC12', capturedAt: new Date(NOW).toISOString() });
+  });
 });
 
 describe('findArchivePhSnapshot', () => {

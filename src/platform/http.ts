@@ -34,6 +34,9 @@ export function httpGet(url: string, timeoutMs: number): Promise<HttpResult> {
       ontimeout() {
         reject(new Error('Timed out'));
       },
+      onabort() {
+        reject(new Error('Request aborted'));
+      },
     });
   });
 }
