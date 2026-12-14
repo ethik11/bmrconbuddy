@@ -1,6 +1,7 @@
 import { classifyActivityPage } from '../src/data/activity';
+import type { BmActivityMessage } from '../src/data/activity';
 import type { UiActions } from '../src/ui/actions';
-import { stampFeedEvent } from '../src/ui/model';
+import { stampFeedEvent, type UiPlayer } from '../src/ui/model';
 import { mountDashboard } from '../src/ui/mount';
 import { UI_ZOOM } from '../src/ui/styles';
 import { UiStore } from '../src/ui/store';
@@ -11,7 +12,18 @@ import { sampleActivity, samplePlayers, sampleSquadCreations } from './fixtures'
  * a fake live feed. Nothing here talks to Battlemetrics. Run with `pnpm playground`.
  */
 
+const params = new URLSearchParams(location.search);
 const players = samplePlayers();
+// ?settled: nobody just joined and no recent team kill, so a recording starts calm.
+const settled = params.has('settled');
+if (settled) {
+  for (const p of players) {
+    if (p.joinedAt && Date.now() - Date.parse(p.joinedAt) < 90_000) {
+      p.joinedAt = new Date(Date.now() - 5 * 60_000).toISOString();
+      p.playTimeSec = 300;
+    }
+  }
+}
 const store = new UiStore({
   serverName: 'Sample server',
   serverLabel: 'NL #1',
@@ -31,21 +43,136 @@ const store = new UiStore({
 });
 
 // Backfill ~10 minutes of history, then keep it ticking.
-const start = Date.now() - 10 * 60_000;
+const start = Date.now() - (settled ? 12 : 10) * 60_000;
 const backlog = [];
 backlog.push(...sampleSquadCreations(players, new Date(start)));
 for (let t = 0; t < 120; t++) backlog.push(...sampleActivity(players, new Date(start + t * 5_000)));
 store.addFeed(classifyActivityPage(backlog).map((e) => stampFeedEvent(e, players)));
 setTimeout(() => store.set({ connection: 'live' }), 600);
-setInterval(
-  () =>
-    store.addFeed(
-      classifyActivityPage(sampleActivity(players, new Date())).map((e) =>
-        stampFeedEvent(e, players),
+// ?quiet stops the random feed, so a recording shows only what it triggers.
+if (!params.has('quiet')) {
+  setInterval(
+    () =>
+      store.addFeed(
+        classifyActivityPage(sampleActivity(players, new Date())).map((e) =>
+          stampFeedEvent(e, players),
+        ),
       ),
-    ),
-  2_500,
-);
+    2_500,
+  );
+}
+
+// ---- Recording helpers (playground only; all made-up data) -----------------
+// From the console or a recording script: pg.join('Newcomer'), pg.join('Trouble',
+// { risky: true }), pg.teamkill('Kettle', 'Mossy'), pg.chat('Kettle', 'hello').
+let pgSeq = 0;
+const pgLine = (
+  messageType: string,
+  message: string,
+  extra: Partial<BmActivityMessage['attributes']>,
+  playerId?: string,
+): void => {
+  const m: BmActivityMessage = {
+    type: 'activityMessage',
+    id: 'pg-' + ++pgSeq,
+    attributes: {
+      messageType,
+      timestamp: new Date().toISOString(),
+      message,
+      source: 'server',
+      ...extra,
+    },
+    relationships: playerId ? { players: { data: [{ type: 'player', id: playerId }] } } : {},
+  };
+  const now = store.get().players;
+  store.addFeed(classifyActivityPage([m]).map((e) => stampFeedEvent(e, now)));
+};
+const pgFind = (name: string): UiPlayer | undefined =>
+  store.get().players.find((p) => p.name === name);
+const pg = {
+  store,
+  /** A player joins (green flash); `risky` gives them a VAC ban and a CBL record (red flash). */
+  join(name: string, opts: { risky?: boolean; team?: 1 | 2; squad?: number } = {}): void {
+    const id = String(990000 + ++pgSeq);
+    const team = opts.team ?? 1;
+    const p: UiPlayer = {
+      ...players[0],
+      bmId: id,
+      name,
+      eosId: null,
+      squadLeader: false,
+      vehicle: null,
+      playTimeSec: 0,
+      leftAt: null,
+      firstTime: false,
+      flags: [],
+      isAdmin: false,
+      hasNote: false,
+      gameBans: 0,
+      steamId64: '7656119' + String(9000000000 + pgSeq),
+      team,
+      squad: opts.squad ?? 1,
+      role: (team === 1 ? 'USA' : 'RGF') + '_Rifleman_01',
+      joinedAt: new Date().toISOString(),
+      cbl: opts.risky
+        ? { kind: 'ok', reputationPoints: 6, riskRating: '6', severity: 0.7 }
+        : { kind: 'none' },
+      vacBans: opts.risky ? 1 : 0,
+    };
+    store.upsertPlayers([p]);
+    store.set({ playerCount: store.get().players.filter((x) => !x.leftAt).length });
+    pgLine('event:addPlayer', name + ' joined the server.', { data: { name } }, id);
+  },
+  teamkill(killer: string, victim: string): void {
+    const k = pgFind(killer);
+    const v = pgFind(victim);
+    if (!k || !v) return;
+    pgLine('squad:teamKill', killer + ' team killed ' + victim, {
+      source: 'player',
+      data: {
+        killerName: killer,
+        victimName: victim,
+        killerPlayerId: Number(k.bmId),
+        victimPlayerId: Number(v.bmId),
+      },
+    });
+  },
+  chat(name: string, message: string, channel = 'ChatAll'): void {
+    const p = pgFind(name);
+    if (!p) return;
+    pgLine(
+      'playerMessage',
+      name + ': ' + message,
+      { source: 'player', data: { playerName: name, message, channel } },
+      p.bmId,
+    );
+  },
+};
+(window as unknown as { pg: typeof pg }).pg = pg;
+
+// ?clean hides the page-chrome placeholder so the dashboard fills the window.
+if (params.has('clean')) document.body.classList.add('clean');
+
+// ?cursor draws a pointer that follows the mouse (headless recordings have none).
+if (params.has('cursor')) {
+  const c = document.createElement('div');
+  c.className = 'pg-cursor';
+  document.body.appendChild(c);
+  const at = (e: MouseEvent): void => {
+    c.style.transform = 'translate(' + e.clientX + 'px,' + e.clientY + 'px)';
+  };
+  window.addEventListener('mousemove', at, true);
+  window.addEventListener('pointermove', at, true);
+  window.addEventListener(
+    'mousedown',
+    () => {
+      c.classList.remove('pg-cursor--click');
+      void c.offsetWidth;
+      c.classList.add('pg-cursor--click');
+    },
+    true,
+  );
+}
 
 const actions: UiActions = {
   copy(text, label) {
@@ -73,11 +200,15 @@ const actions: UiActions = {
 mountDashboard(document.getElementById('host')!, store, actions);
 
 // Size preview: ?scale=1.1 draws the whole dashboard 10% larger.
-const scale = Number(new URLSearchParams(location.search).get('scale'));
+const scale = Number(params.get('scale'));
 if (scale > 0) {
   const host = document.getElementById('host')!;
   host.style.zoom = String(scale);
-  host.style.height = 'calc((100vh - 140px) / ' + scale + ')';
+  // A variable, not an inline height: Classic (bar only) must still collapse.
+  host.style.setProperty(
+    '--pg-h',
+    'calc((100vh - ' + (params.has('clean') ? 16 : 140) + 'px) / ' + scale + ')',
+  );
 }
 
 // Stand-in for Battlemetrics' console form, pinned over the feed's console slot
