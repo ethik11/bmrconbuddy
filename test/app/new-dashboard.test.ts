@@ -3,7 +3,9 @@ import { NewDashboard, cblStateFromPayload } from '../../src/app/new-dashboard';
 import { blankPlayer } from '../../src/data/live';
 import type { EvidenceService } from '../../src/evidence/service';
 import type { UiPlayer } from '../../src/ui/model';
+import { storageSet } from '../../src/platform/storage';
 import type { UiStore } from '../../src/ui/store';
+import { __resetGmStore } from '../mocks/gm';
 import {
   DASHBOARD_CONSOLE_ATTR,
   DASHBOARD_FIT_ATTR,
@@ -302,6 +304,25 @@ describe('NewDashboard', () => {
     // Put the defaults back for the other tests (storage is shared).
     const again = (dash as unknown as { store: UiStore }).store;
     again.setPrefs({ feedShown: { ...prefs.feedShown, chat: true }, sortBy: 'team' });
+  });
+
+  it('a fresh install opens in Remastered; later it opens in the view last used', () => {
+    __resetGmStore();
+    dash.start('40375266');
+    const pressed = (): string | undefined =>
+      [
+        ...document
+          .querySelector('[' + DASHBOARD_HOST_ATTR + ']')!
+          .shadowRoot!.querySelectorAll<HTMLElement>('.view-switch button'),
+      ].find((b) => b.getAttribute('aria-pressed') === 'true')?.className;
+    expect(pressed()).toBe('view-switch--new');
+    expect(document.documentElement.getAttribute(DASHBOARD_VIEW_ATTR)).toBe('new');
+    dash.stop();
+
+    storageSet('dashboardView', 'scoreboard');
+    dash.start('40375266');
+    expect(pressed()).toBe('view-switch--scoreboard');
+    __resetGmStore();
   });
 
   it('the top-bar switch moves between all three views and stays in place', async () => {
