@@ -9,10 +9,15 @@
  * build time, where those globals do not exist.
  */
 
+/** The GitHub Pages install / update page (docs/index.html). */
+const INSTALL_PAGE_MATCH = 'https://ethik11.github.io/bmrconbuddy/*';
+
 /** `@match` patterns for the generated userscript banner. */
 export const MATCH_PATTERNS: string[] = [
   'https://www.battlemetrics.com/rcon/servers/*',
   'https://www.battlemetrics.com/rcon/players/*',
+  // The install page: the script only tells it which version is installed.
+  INSTALL_PAGE_MATCH,
 ];
 
 /**

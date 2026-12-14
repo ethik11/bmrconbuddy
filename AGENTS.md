@@ -85,6 +85,12 @@ clients auto-update via the banner's `@updateURL`. Docs-only edits on `main` als
 via [pages.yml](.github/workflows/pages.yml). The repo Pages source must be **GitHub Actions**
 (Settings → Pages → Source), not the legacy `main` `/docs` branch, or those deploy jobs fail.
 
+The install page is also an updater: the script `@match`es it and, there only, writes its
+`@version` on `<html data-bmr-con-buddy>` (`src/app/install-page.ts`; nothing else runs on
+that page). `docs/index.html` compares that with the latest release to show "Update
+available", "You're up to date" or the first-install steps. Write release notes as `- `
+bullet lists: the page's timeline shows those bullets.
+
 ## Dependencies
 
 pnpm 11+ with supply-chain hardening in [`pnpm-workspace.yaml`](pnpm-workspace.yaml) (publish

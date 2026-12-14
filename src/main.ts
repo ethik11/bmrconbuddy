@@ -1,3 +1,4 @@
+import { isInstallPage, reportInstalledVersion } from './app/install-page';
 import { applyBattlemetricsRoute, installBattlemetricsRouteWatcher } from './app/routing';
 import { collectTapEvent, initTapDebug, mountDebugReportButton } from './data/collector';
 import { installNetworkTap } from './data/tap';
@@ -33,11 +34,16 @@ function initBattlemetricsToolkit(): void {
 // The script runs at document-start so the passive network tap is in place before
 // Battlemetrics' bundle opens its requests / realtime socket. Everything that needs
 // the DOM still waits for DOMContentLoaded below.
-initTapDebug();
-installNetworkTap(pageWindow(), collectTapEvent);
+function initBattlemetrics(): void {
+  initTapDebug();
+  installNetworkTap(pageWindow(), collectTapEvent);
 
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', initBattlemetricsToolkit);
-} else {
-  initBattlemetricsToolkit();
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initBattlemetricsToolkit);
+  } else {
+    initBattlemetricsToolkit();
+  }
 }
+
+if (isInstallPage(location)) reportInstalledVersion(document, __BSS_VERSION__);
+else initBattlemetrics();

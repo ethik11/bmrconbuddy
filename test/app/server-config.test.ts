@@ -9,10 +9,11 @@ import {
 } from '../../src/server-config';
 
 describe('MATCH_PATTERNS', () => {
-  it('matches every RCON server dashboard and all player profiles', () => {
+  it('matches every RCON server dashboard, all player profiles and the install page', () => {
     expect(MATCH_PATTERNS).toEqual([
       'https://www.battlemetrics.com/rcon/servers/*',
       'https://www.battlemetrics.com/rcon/players/*',
+      'https://ethik11.github.io/bmrconbuddy/*',
     ]);
   });
 });

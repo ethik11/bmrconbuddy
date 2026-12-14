@@ -59,6 +59,28 @@ const PATHS: Record<string, JSX.Element> = {
   ),
   star: <path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z" />,
   chevron: <path d="M8 10l4 4 4-4" />,
+  crosshair: (
+    <>
+      <circle cx="12" cy="12" r="7" />
+      <path d="M12 2v5M12 17v5M2 12h5M17 12h5" />
+    </>
+  ),
+  chat: <path d="M4 5h16v11H9l-5 4z" />,
+  users: (
+    <>
+      <circle cx="9" cy="8" r="3" />
+      <path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6" />
+      <path d="M16 5a3 3 0 0 1 0 6M18 14c1.8.8 3 2.8 3 6" />
+    </>
+  ),
+  swap: (
+    <>
+      <path d="M4 8h13l-3-3" />
+      <path d="M20 16H7l3 3" />
+    </>
+  ),
+  bolt: <path d="M13 2L4 14h7l-1 8 9-12h-7z" />,
+  filter: <path d="M4 5h16l-6 8v6l-4-2v-4z" />,
   down: (
     <>
       <path d="M12 5v14" />

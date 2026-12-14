@@ -10,21 +10,46 @@ import {
 } from '../model';
 import { matchesQuery } from '../player-list';
 import { useStore, type UiStore } from '../store';
-import { Icon } from './icons';
+import { Icon, type IconName } from './icons';
 
-/** Main category toggles, most important first. System lines live under "More". */
-const FEED_CATEGORIES: { id: FeedCategory; label: string; color: string; title: string }[] = [
-  { id: 'teamkill', label: 'Team Kills', color: 'var(--red)', title: 'Team kills' },
+/** Category toggles shown as icon buttons, most important first. System lines are in Filters. */
+const FEED_CATEGORIES: {
+  id: FeedCategory;
+  label: string;
+  icon: IconName;
+  color: string;
+  title: string;
+}[] = [
+  {
+    id: 'teamkill',
+    label: 'Team kills',
+    icon: 'crosshair',
+    color: 'var(--red)',
+    title: 'Team kills',
+  },
   {
     id: 'admin',
     label: 'Admin',
+    icon: 'shield',
     color: 'var(--yellow)',
-    title: 'Warns, kicks, bans, admin camera',
+    title: 'Admin actions: warns, kicks, bans, admin camera',
   },
-  { id: 'chat', label: 'Chat', color: 'var(--blue)', title: 'Player chat (channels under More)' },
-  { id: 'squad', label: 'Squads', color: '#c084fc', title: 'Squads created' },
-  { id: 'joinleave', label: 'Joins', color: '#94a3b8', title: 'Players joining and leaving' },
-  { id: 'trigger', label: 'Triggers', color: '#64748b', title: 'Automatic trigger / bot lines' },
+  { id: 'chat', label: 'Chat', icon: 'chat', color: 'var(--blue)', title: 'Player chat' },
+  { id: 'squad', label: 'Squads', icon: 'users', color: '#c084fc', title: 'Squads created' },
+  {
+    id: 'joinleave',
+    label: 'Joins & leaves',
+    icon: 'swap',
+    color: '#94a3b8',
+    title: 'Players joining and leaving',
+  },
+  {
+    id: 'trigger',
+    label: 'Triggers',
+    icon: 'bolt',
+    color: '#64748b',
+    title: 'Automatic trigger / bot lines',
+  },
 ];
 
 const CHANNELS: { id: ChatChannel; label: string }[] = [
@@ -136,13 +161,25 @@ function searchText(ev: UiFeedEvent): string {
 }
 
 /** Category toggles plus a "More" menu for the less-used options. */
-function FeedFilterBar({ store }: { store: UiStore }) {
+/**
+ * Feed filters in the search row: one icon button per category (click toggles,
+ * double-click shows only that one) and a Filters menu with everything — the
+ * same categories with counts, system messages, chat channels and display.
+ */
+function FeedFilterBar({
+  store,
+  counts,
+}: {
+  store: UiStore;
+  counts: Partial<Record<FeedCategory, number>>;
+}) {
   const prefs = useStore(store, (s) => s.prefs);
-  const [moreOpen, setMoreOpen] = useState(false);
+  const [open, setOpen] = useState(false);
   const shown = prefs.feedShown;
-  const channelsAll = CHANNELS.every((c) => prefs.chatChannels[c.id]);
-  const moreCustom = shown.system || !prefs.dimTrigger || !channelsAll;
-  const allOn = FEED_CATEGORIES.every((c) => shown[c.id]);
+  const hidden =
+    FEED_CATEGORIES.filter((c) => !shown[c.id]).length +
+    CHANNELS.filter((c) => !prefs.chatChannels[c.id]).length;
+  const allOn = hidden === 0;
 
   const toggle = (id: FeedCategory): void =>
     store.setPrefs({ feedShown: { ...shown, [id]: !shown[id] } });
@@ -156,61 +193,85 @@ function FeedFilterBar({ store }: { store: UiStore }) {
   const showAll = (): void => {
     const next = { ...shown };
     for (const c of FEED_CATEGORIES) next[c.id] = true;
-    store.setPrefs({ feedShown: next });
+    const channels = { ...prefs.chatChannels };
+    for (const c of CHANNELS) channels[c.id] = true;
+    store.setPrefs({ feedShown: next, chatChannels: channels });
   };
 
   return (
-    <div class="toolbar toolbar--sub feed-filters">
-      <span class="ctl-label">Show</span>
-      <div class="cat-seg" role="group" aria-label="Feed categories">
+    <>
+      <div class="cat-icons" role="group" aria-label="Feed categories">
         {FEED_CATEGORIES.map((c) => (
           <button
             key={c.id}
-            class="cat"
+            class="cat-icon"
             style={{ '--cat': c.color }}
             aria-pressed={shown[c.id]}
-            title={c.title + ' — click to toggle, double-click to show only this'}
+            aria-label={c.label}
+            title={c.title + ' — click to show/hide, double-click to show only these'}
             onClick={() => toggle(c.id)}
             onDblClick={() => solo(c.id)}
           >
-            {c.label}
+            <Icon name={c.icon} />
           </button>
         ))}
       </div>
-      {!allOn ? (
-        <button class="link-btn" onClick={showAll} title="Show every category">
-          Show all
-        </button>
-      ) : null}
-      <span class="spacer" />
       <div class="more">
         <button
-          class={'btn btn--sm' + (moreCustom ? ' btn--custom' : '')}
-          aria-expanded={moreOpen}
-          onClick={() => setMoreOpen(!moreOpen)}
+          class={'btn btn--sm filters-btn' + (allOn ? '' : ' btn--custom')}
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+          title="All feed filters"
         >
-          More <Icon name="down" />
+          <Icon name="filter" /> Filters
+          {hidden ? <span class="badge-hidden">{hidden} hidden</span> : null}
+          <Icon name="chevron" />
         </button>
-        {moreOpen ? (
+        {open ? (
           <>
-            <div class="more-scrim" onClick={() => setMoreOpen(false)} />
-            <div class="more-menu" role="menu">
-              <div class="more-title">Chat channels</div>
-              {CHANNELS.map((c) => (
+            <div class="more-scrim" onClick={() => setOpen(false)} />
+            <div class="more-menu filters-menu" role="menu">
+              <div class="more-title">
+                Show
+                {!allOn ? (
+                  <button class="link-btn" onClick={showAll}>
+                    Show all
+                  </button>
+                ) : null}
+              </div>
+              {FEED_CATEGORIES.map((c) => (
                 <label key={c.id} class="more-item">
-                  <input
-                    type="checkbox"
-                    checked={prefs.chatChannels[c.id]}
-                    onChange={() =>
+                  <input type="checkbox" checked={shown[c.id]} onChange={() => toggle(c.id)} />
+                  <span class="cat-dot" style={{ '--cat': c.color }} />
+                  {c.label}
+                  <span class="count">{counts[c.id] ?? 0}</span>
+                </label>
+              ))}
+              <label class="more-item">
+                <input type="checkbox" checked={shown.system} onChange={() => toggle('system')} />
+                <span class="cat-dot" style={{ '--cat': 'var(--muted)' }} />
+                System messages
+                <span class="count">{counts.system ?? 0}</span>
+              </label>
+              <div class="more-title">Chat channels</div>
+              <div class="chan-row">
+                {CHANNELS.map((c) => (
+                  <button
+                    key={c.id}
+                    class="chan"
+                    aria-pressed={prefs.chatChannels[c.id]}
+                    title={c.label}
+                    onClick={() =>
                       store.setPrefs({
                         chatChannels: { ...prefs.chatChannels, [c.id]: !prefs.chatChannels[c.id] },
                       })
                     }
-                  />
-                  <span class={'tag tag--' + c.id}>{c.id}</span> {c.label}
-                </label>
-              ))}
-              <div class="more-title">Other lines</div>
+                  >
+                    {c.label.replace(/ chat$/, '')}
+                  </button>
+                ))}
+              </div>
+              <div class="more-title">Display</div>
               <label class="more-item">
                 <input
                   type="checkbox"
@@ -219,15 +280,11 @@ function FeedFilterBar({ store }: { store: UiStore }) {
                 />
                 Dim trigger lines
               </label>
-              <label class="more-item">
-                <input type="checkbox" checked={shown.system} onChange={() => toggle('system')} />
-                System messages
-              </label>
             </div>
           </>
         ) : null}
       </div>
-    </div>
+    </>
   );
 }
 
@@ -279,12 +336,18 @@ export function FeedPanel({ store, actions }: { store: UiStore; actions: UiActio
     if (atBottom !== pinned) setPinned(atBottom);
   };
 
+  const counts = useMemo(() => {
+    const out: Partial<Record<FeedCategory, number>> = {};
+    for (const ev of feed) out[ev.category] = (out[ev.category] ?? 0) + 1;
+    return out;
+  }, [feed]);
+
   const unseen = pinned ? 0 : Math.max(0, visible.length - seenCount);
 
   return (
     <ActionsContext.Provider value={actions}>
       <section class="panel" aria-label="Live feed">
-        <div class="toolbar">
+        <div class="toolbar feed-toolbar">
           <input
             class="search"
             type="search"
@@ -293,8 +356,8 @@ export function FeedPanel({ store, actions }: { store: UiStore; actions: UiActio
             onInput={(e) => store.setPrefs({ feedQuery: (e.target as HTMLInputElement).value })}
             aria-label="Filter feed"
           />
+          <FeedFilterBar store={store} counts={counts} />
         </div>
-        <FeedFilterBar store={store} />
         <div class="feed-wrap">
           <div class="scroll" ref={scrollRef} onScroll={onScroll} role="log" aria-live="off">
             {visible.length === 0 ? (

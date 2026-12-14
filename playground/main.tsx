@@ -112,3 +112,12 @@ pinConsole();
     },
   });
 }
+
+// Screenshot helper: open with #filters to show the feed Filters menu open.
+if (location.hash === '#filters') {
+  setTimeout(() => {
+    const r = document.getElementById('host')!.shadowRoot!;
+    r.querySelectorAll<HTMLButtonElement>('.cat-icon')[5]?.click();
+    r.querySelector<HTMLButtonElement>('.filters-btn')?.click();
+  }, 800);
+}
