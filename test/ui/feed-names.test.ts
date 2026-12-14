@@ -13,6 +13,7 @@ const actions: UiActions = {
   banSearchUrl: (id) => 'bansearch:' + id,
   watchManualArchive: () => undefined,
   setView: () => undefined,
+  saveScoreboardColumns: () => undefined,
   openActions: () => undefined,
 };
 

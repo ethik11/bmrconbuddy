@@ -17,6 +17,15 @@ const store = new UiStore({
   serverAccent: '#2dd4bf',
   playerCount: players.length,
   maxPlayers: 98,
+  map: 'Narva RAAS v1',
+  queue: 3,
+  // Open with #scoreboard (or #classic) to start in that view.
+  view:
+    location.hash === '#scoreboard'
+      ? 'scoreboard'
+      : location.hash === '#classic'
+        ? 'classic'
+        : 'new',
   players,
 });
 
@@ -49,6 +58,9 @@ const actions: UiActions = {
   setView(view) {
     store.set({ view });
     document.getElementById('host')!.classList.toggle('bar-only', view === 'classic');
+  },
+  saveScoreboardColumns(cols) {
+    store.set({ scoreboardColumns: cols });
   },
   openActions(bmId) {
     // Stand-in for Battlemetrics' player page in the warn / kick / ban popup.

@@ -43,6 +43,15 @@ import { UiStore, type DashboardView } from '../ui/store';
  */
 
 const VIEW_KEY = 'dashboardView';
+const SCOREBOARD_COLUMNS_KEY = 'scoreboardColumns';
+
+/** Saved Scoreboard panel widths, if they look sane (three positive numbers). */
+function savedColumns(): number[] | null {
+  const v = storageGet<unknown>(SCOREBOARD_COLUMNS_KEY, null);
+  return Array.isArray(v) && v.length === 3 && v.every((n) => typeof n === 'number' && n > 0)
+    ? (v as number[])
+    : null;
+}
 const CHECK_MS = 1000;
 const TICK_MS = 30_000;
 const STALE_MS = 90_000;
@@ -191,9 +200,22 @@ export class NewDashboard {
       serverLabel: id.label,
       serverAccent: id.accent,
       view: this.view(),
+      scoreboardColumns: savedColumns(),
     });
     this.store = store;
-    this.live = createLiveAdapter(store, serverId, undefined, (ban) => this.onBan(ban));
+    this.live = createLiveAdapter(
+      store,
+      serverId,
+      (m) => {
+        const queue =
+          m.publicQueue == null && m.reservedQueue == null
+            ? null
+            : (m.publicQueue ?? 0) + (m.reservedQueue ?? 0);
+        const s = store.get();
+        if (s.map !== m.map || s.queue !== queue) store.set({ map: m.map, queue });
+      },
+      (ban) => this.onBan(ban),
+    );
     store.set({ evidence: loadEvidence() });
 
     this.unsubscribers.push(
@@ -261,12 +283,14 @@ export class NewDashboard {
   }
 
   private view(): View {
-    return storageGet<string>(VIEW_KEY, 'new') === 'classic' ? 'classic' : 'new';
+    const v = storageGet<string>(VIEW_KEY, 'new');
+    return v === 'classic' || v === 'scoreboard' ? v : 'new';
   }
 
   private setView(v: View): void {
     storageSet(VIEW_KEY, v);
-    document.documentElement.setAttribute(DASHBOARD_VIEW_ATTR, v);
+    // Both of our views hide Battlemetrics' blocks the same way; only Classic shows them.
+    document.documentElement.setAttribute(DASHBOARD_VIEW_ATTR, v === 'classic' ? 'classic' : 'new');
     if (this.store && this.store.get().view !== v) this.store.set({ view: v });
     this.fit();
   }
@@ -364,14 +388,14 @@ export class NewDashboard {
   }
 
   /**
-   * New view: fill the window from our top edge to the bottom (the console now
+   * Our views: fill the window from our top edge to the bottom (the console now
    * sits inside our feed column), then pin the console over its slot.
    * Classic view: just our top bar.
    */
   private fit(): void {
     const host = this.host;
     if (!host || !host.isConnected) return;
-    if (this.store?.get().view !== 'new') {
+    if (!this.store || this.store.get().view === 'classic') {
       if (host.style.height) host.style.height = '';
       return;
     }
@@ -483,6 +507,10 @@ export class NewDashboard {
         'https://bansearch.com/?steamid=' + encodeURIComponent(steamId64),
       watchManualArchive: (steamId64) => this.evidence.watchManual(steamId64),
       setView: (v) => this.setView(v),
+      saveScoreboardColumns: (cols) => {
+        storageSet(SCOREBOARD_COLUMNS_KEY, cols);
+        this.store?.set({ scoreboardColumns: cols });
+      },
       openActions: (bmId) => openActionWindow('/rcon/players/' + encodeURIComponent(bmId)),
     };
   }

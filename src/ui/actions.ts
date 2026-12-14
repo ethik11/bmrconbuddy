@@ -16,8 +16,10 @@ export interface UiActions {
   banSearchUrl(steamId64: string): string;
   /** The admin opened archive.ph for this player: watch for their snapshot. */
   watchManualArchive(steamId64: string): void;
-  /** Show Battlemetrics' original dashboard (our top bar stays) or ours. */
+  /** Switch between Remastered, Scoreboard and Battlemetrics' Classic page. */
   setView(view: DashboardView): void;
+  /** Remember the Scoreboard panel widths (px) after the admin drags a divider; null resets. */
+  saveScoreboardColumns(cols: number[] | null): void;
   /**
    * Open the warn / kick / ban window: Battlemetrics' own player page in a
    * compact popup, where the admin picks and confirms the action.

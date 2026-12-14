@@ -16,8 +16,12 @@ export type TeamFilter = 0 | 1 | 2;
  * squads inside teams); Name and Newest are flat lists.
  */
 export type SortBy = 'team' | 'squad' | 'name' | 'recent';
-/** Our dashboard, or Battlemetrics' own (our top bar stays in both). */
-export type DashboardView = 'new' | 'classic';
+/**
+ * Which dashboard shows: Remastered (`'new'`, kept as the stored value so saved
+ * choices survive), Scoreboard, or Battlemetrics' own Classic page (our top bar
+ * stays in all three).
+ */
+export type DashboardView = 'new' | 'scoreboard' | 'classic';
 type ConnectionState = 'connecting' | 'live' | 'stale';
 
 export interface UiPrefs {
@@ -42,6 +46,12 @@ export interface UiState {
   serverAccent: string;
   playerCount: number | null;
   maxPlayers: number | null;
+  /** Current map / layer, from the server's match details. */
+  map: string | null;
+  /** Players waiting to join (public + reserved queue). */
+  queue: number | null;
+  /** Scoreboard panel widths in px (team 1, team 2, feed); null = default split. */
+  scoreboardColumns: number[] | null;
   connection: ConnectionState;
   players: UiPlayer[];
   feed: UiFeedEvent[];
@@ -92,6 +102,9 @@ export class UiStore {
       serverAccent: '#64748b',
       playerCount: null,
       maxPlayers: null,
+      map: null,
+      queue: null,
+      scoreboardColumns: null,
       connection: 'connecting',
       players: [],
       feed: [],

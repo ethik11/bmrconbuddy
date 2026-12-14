@@ -62,3 +62,59 @@ export function PlayerChips({ p }: { p: UiPlayer }) {
     </>
   );
 }
+
+/**
+ * The Scoreboard's flag column: the same facts as `PlayerChips`, shortened to fit
+ * a one-line row (squad leader is the row's star, so it isn't repeated here).
+ */
+export function CompactChips({ p }: { p: UiPlayer }) {
+  const c = p.cbl;
+  const cbl =
+    c.kind === 'ok' ? (
+      <span
+        class="chip chip--xs chip--cbl"
+        style={cblChipColors(c.severity)}
+        title={
+          'Community Ban List' +
+          (c.reputationPoints != null ? ' · reputation points ' + c.reputationPoints : '') +
+          (c.riskRating ? ' · risk ' + c.riskRating : '')
+        }
+      >
+        CBL{c.reputationPoints != null ? ' ' + c.reputationPoints : ''}
+      </span>
+    ) : null;
+  return (
+    <>
+      {p.isAdmin ? <span class="chip chip--xs chip--admin">Admin</span> : null}
+      {cbl}
+      {p.vacBans > 0 ? (
+        <span class="chip chip--xs chip--red" title={p.vacBans + ' VAC ban(s)'}>
+          VAC{p.vacBans > 1 ? '×' + p.vacBans : ''}
+        </span>
+      ) : null}
+      {p.gameBans > 0 ? (
+        <span class="chip chip--xs chip--orange" title={p.gameBans + ' game ban(s)'}>
+          GB{p.gameBans > 1 ? '×' + p.gameBans : ''}
+        </span>
+      ) : null}
+      {p.hasNote ? (
+        <span class="chip chip--xs" title="This player has a note">
+          Note
+        </span>
+      ) : null}
+      {p.firstTime ? (
+        <span class="chip chip--xs chip--first" title="First time on this server">
+          1st
+        </span>
+      ) : null}
+      {p.flags
+        .filter((f) => !/admin/i.test(f.name))
+        .map((f) => (
+          <span class="chip chip--xs" key={f.name} title={'Flag: ' + f.name}>
+            <span class="flag-dot" style={f.color ? { background: f.color } : undefined} />
+            {displayFlagName(f.name)}
+          </span>
+        ))}
+    </>
+  );
+}

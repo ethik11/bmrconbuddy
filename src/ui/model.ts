@@ -274,6 +274,47 @@ export function formatVehicle(raw: string | null): { name: string; seat: string 
   return { name, seat: m && m[2].trim() ? m[2].trim() : null };
 }
 
+/** Just the kit words: `USA_Rifleman_01` → "Rifleman", `PLA_SL_06` → "Squad Leader". */
+export function kitName(role: string | null): string | null {
+  return roleParts(role)?.kit ?? null;
+}
+
+/** Broad kit families, for the Scoreboard's role icons and colours. */
+export type KitKind =
+  | 'lead'
+  | 'medic'
+  | 'at'
+  | 'crew'
+  | 'pilot'
+  | 'engineer'
+  | 'mg'
+  | 'grenadier'
+  | 'marksman'
+  | 'rifle';
+
+/**
+ * `USA_SL_01` → lead, `RGF_Medic_02` → medic, `BAF_LAT` → at, … Leaders of any
+ * kind (squad, crew, pilot, fireteam) count as lead, as does the squad leader
+ * whatever kit they picked. Unknown kits are riflemen.
+ */
+export function kitKind(role: string | null, squadLeader = false): KitKind {
+  const r = (role ?? '').toLowerCase();
+  const words = r.split(/[_\s-]+/);
+  const has = (...w: string[]): boolean => w.some((x) => words.includes(x));
+  if (squadLeader || has('sl', 'slcrewman', 'slpilot', 'ftl', 'tl') || r.includes('leader')) {
+    return 'lead';
+  }
+  if (r.includes('medic') || r.includes('corpsman')) return 'medic';
+  if (r.includes('pilot')) return 'pilot';
+  if (r.includes('crew')) return 'crew';
+  if (has('lat', 'hat', 'at') || r.includes('antitank') || r.includes('anti-tank')) return 'at';
+  if (r.includes('engineer') || r.includes('sapper')) return 'engineer';
+  if (has('ar', 'mg', 'hmg') || r.includes('machinegun') || r.includes('autorifle')) return 'mg';
+  if (has('gl') || r.includes('grenadier')) return 'grenadier';
+  if (has('dmr') || r.includes('marksman') || r.includes('sniper')) return 'marksman';
+  return 'rifle';
+}
+
 /** The row's second line: "USA - Rifleman - HX60-LOG" (vehicle only when in one). */
 export function kitLine(p: Pick<UiPlayer, 'role' | 'vehicle'>): string | null {
   const r = roleParts(p.role);

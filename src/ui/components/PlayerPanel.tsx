@@ -23,6 +23,137 @@ function agoText(iso: string, now: number): string {
   return m < 1 ? 'just now' : m + 'm ago';
 }
 
+/**
+ * The expanded details under a player (IDs, kit, vehicle, flags, archive, links).
+ * Shared by the Remastered list and the Scoreboard.
+ */
+export function PlayerDetail({
+  p,
+  actions,
+  evidence,
+  onActions,
+}: {
+  p: UiPlayer;
+  actions: UiActions;
+  evidence: EvidenceEntry | undefined;
+  onActions: () => void;
+}) {
+  const att = p.leftAt ? null : playerAttention(p);
+  const role = formatRole(p.role);
+  const vehicle = formatVehicle(p.vehicle);
+  const stop = (e: Event): void => e.stopPropagation();
+  return (
+    <dl class="p-detail" onClick={stop}>
+      <dt>SteamID64</dt>
+      <dd>
+        <span class="mono">{p.steamId64 ?? '—'}</span>
+        {p.steamId64 ? (
+          <button
+            class="icon-btn"
+            title="Copy SteamID64"
+            onClick={() => actions.copy(p.steamId64!, 'SteamID64')}
+          >
+            <Icon name="copy" />
+          </button>
+        ) : null}
+      </dd>
+      <dt>EOS ID</dt>
+      <dd>
+        <span class="mono">{p.eosId ?? '—'}</span>
+        {p.eosId ? (
+          <button
+            class="icon-btn"
+            title="Copy EOS ID"
+            onClick={() => actions.copy(p.eosId!, 'EOS ID')}
+          >
+            <Icon name="copy" />
+          </button>
+        ) : null}
+      </dd>
+      <dt>Team / squad</dt>
+      <dd>
+        {p.leftAt
+          ? 'Disconnected'
+          : (p.team ? 'Team ' + p.team : '—') +
+            ' · ' +
+            (p.squad ? 'Squad ' + p.squad : 'No squad') +
+            (p.squadLeader ? ' (leader)' : '')}
+      </dd>
+      {p.role ? (
+        <>
+          <dt>Kit</dt>
+          <dd>
+            {role} <span class="mono muted">{p.role}</span>
+          </dd>
+        </>
+      ) : null}
+      {vehicle ? (
+        <>
+          <dt>Vehicle</dt>
+          <dd>
+            {vehicle.name}
+            {vehicle.seat ? ' · ' + vehicle.seat : ''} <span class="mono muted">{p.vehicle}</span>
+          </dd>
+        </>
+      ) : null}
+      <dt>Flags</dt>
+      <dd>{p.flags.length ? p.flags.map((f) => f.name).join(', ') : 'None'}</dd>
+      {att ? (
+        <>
+          <dt>Why flagged</dt>
+          <dd class="reasons">{att.reasons.join(' · ')}</dd>
+        </>
+      ) : null}
+      {evidence ? (
+        <>
+          <dt>Profile archive</dt>
+          <dd>
+            <EvidenceDetail e={evidence} actions={actions} />
+          </dd>
+        </>
+      ) : null}
+      <div class="links">
+        <a class="btn" href={actions.profileUrl(p.bmId)}>
+          <Icon name="user" /> Profile
+        </a>
+        {p.steamId64 ? (
+          <a
+            class="btn"
+            href={actions.cblUrl(p.steamId64)}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <Icon name="external" /> CBL
+          </a>
+        ) : null}
+        {p.steamId64 ? (
+          <a
+            class="btn"
+            href={actions.banSearchUrl(p.steamId64)}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <Icon name="external" /> BanSearch
+          </a>
+        ) : null}
+        {p.steamId64 ? (
+          <a
+            class="btn"
+            href={actions.steamUrl(p.steamId64)}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <Icon name="external" /> Steam
+          </a>
+        ) : null}
+        <button class="btn btn--action" onClick={onActions}>
+          <Icon name="shield" /> Warn / kick / ban
+        </button>
+      </div>
+    </dl>
+  );
+}
+
 function PlayerRow({
   p,
   actions,
@@ -43,9 +174,7 @@ function PlayerRow({
   onActions: () => void;
 }) {
   const att = p.leftAt ? null : playerAttention(p);
-  const role = formatRole(p.role);
   const line = kitLine(p);
-  const vehicle = formatVehicle(p.vehicle);
   // Computed once per join (not every tick) so the CSS flash keeps its timing.
   const flashDelay = useMemo(() => joinFlashDelayMs(p, Date.now()), [p.joinedAt, p.leftAt]);
   const ref = useRef<HTMLDivElement>(null);
@@ -117,115 +246,7 @@ function PlayerRow({
         </button>
       </div>
       {open ? (
-        <dl class="p-detail" onClick={stop}>
-          <dt>SteamID64</dt>
-          <dd>
-            <span class="mono">{p.steamId64 ?? '—'}</span>
-            {p.steamId64 ? (
-              <button
-                class="icon-btn"
-                title="Copy SteamID64"
-                onClick={() => actions.copy(p.steamId64!, 'SteamID64')}
-              >
-                <Icon name="copy" />
-              </button>
-            ) : null}
-          </dd>
-          <dt>EOS ID</dt>
-          <dd>
-            <span class="mono">{p.eosId ?? '—'}</span>
-            {p.eosId ? (
-              <button
-                class="icon-btn"
-                title="Copy EOS ID"
-                onClick={() => actions.copy(p.eosId!, 'EOS ID')}
-              >
-                <Icon name="copy" />
-              </button>
-            ) : null}
-          </dd>
-          <dt>Team / squad</dt>
-          <dd>
-            {p.leftAt
-              ? 'Disconnected'
-              : (p.team ? 'Team ' + p.team : '—') +
-                ' · ' +
-                (p.squad ? 'Squad ' + p.squad : 'No squad') +
-                (p.squadLeader ? ' (leader)' : '')}
-          </dd>
-          {p.role ? (
-            <>
-              <dt>Kit</dt>
-              <dd>
-                {role} <span class="mono muted">{p.role}</span>
-              </dd>
-            </>
-          ) : null}
-          {vehicle ? (
-            <>
-              <dt>Vehicle</dt>
-              <dd>
-                {vehicle.name}
-                {vehicle.seat ? ' · ' + vehicle.seat : ''}{' '}
-                <span class="mono muted">{p.vehicle}</span>
-              </dd>
-            </>
-          ) : null}
-          <dt>Flags</dt>
-          <dd>{p.flags.length ? p.flags.map((f) => f.name).join(', ') : 'None'}</dd>
-          {att ? (
-            <>
-              <dt>Why flagged</dt>
-              <dd class="reasons">{att.reasons.join(' · ')}</dd>
-            </>
-          ) : null}
-          {evidence ? (
-            <>
-              <dt>Profile archive</dt>
-              <dd>
-                <EvidenceDetail e={evidence} actions={actions} />
-              </dd>
-            </>
-          ) : null}
-          <div class="links">
-            <a class="btn" href={actions.profileUrl(p.bmId)}>
-              <Icon name="user" /> Profile
-            </a>
-            {p.steamId64 ? (
-              <a
-                class="btn"
-                href={actions.cblUrl(p.steamId64)}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <Icon name="external" /> CBL
-              </a>
-            ) : null}
-            {p.steamId64 ? (
-              <a
-                class="btn"
-                href={actions.banSearchUrl(p.steamId64)}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <Icon name="external" /> BanSearch
-              </a>
-            ) : null}
-            {p.steamId64 ? (
-              <a
-                class="btn"
-                href={actions.steamUrl(p.steamId64)}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <Icon name="external" /> Steam
-              </a>
-            ) : null}
-            <button class="btn btn--action" onClick={onActions}>
-              <Icon name="shield" /> Warn / kick / ban
-            </button>
-          </div>
-        </dl>
+        <PlayerDetail p={p} actions={actions} evidence={evidence} onActions={onActions} />
       ) : null}
     </div>
   );

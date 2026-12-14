@@ -236,24 +236,36 @@ describe('NewDashboard', () => {
     expect(document.querySelector('[' + DASHBOARD_HIDE_ATTR + ']')).toBeNull();
   });
 
-  it('the top-bar toggle switches views and stays in place', async () => {
+  it('the top-bar switch moves between all three views and stays in place', async () => {
     dash.start('40375266');
     const host = document.querySelector('[' + DASHBOARD_HOST_ATTR + ']') as HTMLElement;
-    const toggle = (): HTMLButtonElement =>
-      host.shadowRoot!.querySelector('.view-toggle') as HTMLButtonElement;
+    const root = host.shadowRoot!;
+    const pick = (id: string): HTMLButtonElement =>
+      root.querySelector('.view-switch--' + id) as HTMLButtonElement;
     const flush = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 
-    toggle().click();
+    expect(pick('new').getAttribute('aria-pressed')).toBe('true');
+
+    pick('classic').click();
     await flush();
     expect(document.documentElement.getAttribute(DASHBOARD_VIEW_ATTR)).toBe('classic');
     // Our host (with its top bar) stays; Battlemetrics' blocks show again via CSS.
     expect(host.isConnected).toBe(true);
-    expect(host.shadowRoot!.querySelector('.body')).toBeNull();
-    expect(toggle().textContent).toContain('RCON Buddy view');
+    expect(root.querySelector('.body')).toBeNull();
+    expect(root.querySelector('.sb-body')).toBeNull();
+    expect(pick('classic').getAttribute('aria-pressed')).toBe('true');
 
-    toggle().click();
+    pick('scoreboard').click();
+    await flush();
+    // Both of our views hide Battlemetrics' blocks the same way.
+    expect(document.documentElement.getAttribute(DASHBOARD_VIEW_ATTR)).toBe('new');
+    expect(root.querySelector('.sb-body')).not.toBeNull();
+    expect(root.querySelector('.header-search')).not.toBeNull();
+
+    pick('new').click();
     await flush();
     expect(document.documentElement.getAttribute(DASHBOARD_VIEW_ATTR)).toBe('new');
-    expect(host.shadowRoot!.querySelector('.body')).not.toBeNull();
+    expect(root.querySelector('.body')).not.toBeNull();
+    expect(root.querySelector('.header-search')).toBeNull();
   });
 });

@@ -1,34 +1,68 @@
 import type { UiActions } from '../actions';
-import { useStore, type UiStore } from '../store';
+import { useStore, type DashboardView, type UiStore } from '../store';
 import { FeedPanel } from './FeedPanel';
-import { Icon } from './icons';
 import { PlayerPanel } from './PlayerPanel';
+import { ScoreboardView } from './ScoreboardView';
+
+const VIEWS: { id: DashboardView; label: string; title: string }[] = [
+  { id: 'classic', label: 'Classic', title: "Battlemetrics' original dashboard" },
+  { id: 'new', label: 'Remastered', title: 'RCON Buddy player list and feed' },
+  { id: 'scoreboard', label: 'Scoreboard', title: 'Both teams side by side, squad by squad' },
+];
 
 /**
- * Top bar. Stays in the same place in both views so the view toggle never moves;
- * the empty `tools` area is where future tools go.
+ * Top bar, the same in every view so the view switch never moves: server, map,
+ * players and queue on the left; the Scoreboard's player search and the view
+ * switch on the right.
  */
 function Header({ store, actions }: { store: UiStore; actions: UiActions }) {
   const label = useStore(store, (s) => s.serverLabel);
   const view = useStore(store, (s) => s.view);
+  const map = useStore(store, (s) => s.map);
+  const queue = useStore(store, (s) => s.queue);
+  const count = useStore(store, (s) => s.playerCount);
+  const max = useStore(store, (s) => s.maxPlayers);
+  const query = useStore(store, (s) => s.prefs.playerQuery);
   return (
     <header class="header">
       <div class="brand">
         {label ? <span class="server-pill">{label}</span> : null}
         <span>RCON Buddy</span>
       </div>
+      <div class="match">
+        {map ? <b title="Current layer">{map}</b> : null}
+        {count != null ? (
+          <span title="Players connected">
+            {count}
+            {max ? '/' + max : ''} players
+          </span>
+        ) : null}
+        {queue ? <span title="Waiting to join (public + reserved)">queue {queue}</span> : null}
+      </div>
       <div class="tools" />
-      <button
-        class={'btn view-toggle' + (view === 'classic' ? ' view-toggle--classic' : '')}
-        onClick={() => actions.setView(view === 'new' ? 'classic' : 'new')}
-        title={
-          view === 'new'
-            ? "Switch to Battlemetrics' original dashboard"
-            : 'Switch back to the RCON Buddy dashboard'
-        }
-      >
-        <Icon name="layout" /> {view === 'new' ? 'Classic view' : 'RCON Buddy view'}
-      </button>
+      {view === 'scoreboard' ? (
+        <input
+          class="search header-search"
+          type="search"
+          placeholder="Find player, kit, SteamID…"
+          value={query}
+          onInput={(e) => store.setPrefs({ playerQuery: (e.target as HTMLInputElement).value })}
+          aria-label="Search players"
+        />
+      ) : null}
+      <div class="seg view-switch" role="group" aria-label="Dashboard view">
+        {VIEWS.map((v) => (
+          <button
+            key={v.id}
+            class={'view-switch--' + v.id}
+            title={v.title}
+            aria-pressed={view === v.id}
+            onClick={() => actions.setView(v.id)}
+          >
+            {v.label}
+          </button>
+        ))}
+      </div>
     </header>
   );
 }
@@ -57,6 +91,8 @@ export function App({ store, actions }: { store: UiStore; actions: UiActions }) 
             <PlayerPanel store={store} actions={actions} />
             <FeedPanel store={store} actions={actions} />
           </div>
+        ) : view === 'scoreboard' ? (
+          <ScoreboardView store={store} actions={actions} />
         ) : null}
       </div>
       <Toast store={store} />

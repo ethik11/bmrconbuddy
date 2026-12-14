@@ -1,0 +1,302 @@
+import { Fragment } from 'preact';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import type { EvidenceEntry } from '../../evidence/model';
+import type { UiActions } from '../actions';
+import {
+  formatPlayTime,
+  formatVehicle,
+  isRiskyJoin,
+  joinFlashDelayMs,
+  kitKind,
+  kitName,
+  playerAttention,
+  type KitKind,
+  type UiPlayer,
+} from '../model';
+import { scoreboardTeams, type ScoreboardTeam } from '../player-list';
+import { useStore, type UiStore } from '../store';
+import { CompactChips } from './chips';
+import { FeedPanel } from './FeedPanel';
+import { Icon, type IconName } from './icons';
+import { PlayerDetail } from './PlayerPanel';
+
+const KIT_ICON: Record<KitKind, IconName> = {
+  lead: 'star',
+  medic: 'medic',
+  at: 'rocket',
+  crew: 'wrench',
+  pilot: 'heli',
+  engineer: 'hammer',
+  mg: 'mg',
+  grenadier: 'grenade',
+  marksman: 'crosshair',
+  rifle: 'rifle',
+};
+
+/** Narrowest a team table or the feed may be dragged to. */
+const MIN_PANE_PX = 260;
+
+function ScoreRow({
+  p,
+  open,
+  focused,
+  evidence,
+  actions,
+  onToggle,
+}: {
+  p: UiPlayer;
+  open: boolean;
+  focused: boolean;
+  evidence: EvidenceEntry | undefined;
+  actions: UiActions;
+  onToggle: () => void;
+}) {
+  const att = playerAttention(p);
+  // The icon shows the leader's star; the kit text keeps the kit's own colour.
+  const kind = kitKind(p.role, p.squadLeader);
+  const kitColour = kitKind(p.role);
+  const vehicle = formatVehicle(p.vehicle);
+  const kit = kitName(p.role);
+  // Computed once per join (not every tick) so the CSS flash keeps its timing.
+  const flashDelay = useMemo(() => joinFlashDelayMs(p, Date.now()), [p.joinedAt, p.leftAt]);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (focused && ref.current) ref.current.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, [focused]);
+
+  const cls = [
+    'sb-row',
+    att ? 'sb-row--' + att.level : '',
+    p.isAdmin ? 'sb-row--admin' : '',
+    open ? 'sb-row--open' : '',
+    focused ? 'sb-row--focused' : '',
+    flashDelay != null ? 'player--flash' + (isRiskyJoin(p) ? ' player--flash-red' : '') : '',
+  ].join(' ');
+  const why = att ? att.reasons.join(' · ') : undefined;
+
+  return (
+    <>
+      <div
+        ref={ref}
+        class={cls}
+        style={flashDelay != null ? { '--flash-delay': flashDelay + 'ms' } : undefined}
+        role="button"
+        tabIndex={0}
+        aria-expanded={open}
+        title={why}
+        onClick={onToggle}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onToggle();
+          }
+        }}
+      >
+        <span class={'sb-kit sb-kit--' + kind} title={kit ?? undefined}>
+          <Icon name={KIT_ICON[kind]} />
+        </span>
+        <span class="sb-name" title={p.name}>
+          {p.name}
+        </span>
+        <span
+          class={'sb-role' + (vehicle ? ' sb-role--vehicle' : ' sb-role--' + kitColour)}
+          title={vehicle ? (p.vehicle ?? undefined) : (kit ?? undefined)}
+        >
+          {vehicle ? (
+            <>
+              <Icon name="vehicle" />
+              {vehicle.name}
+              {vehicle.seat ? <span class="sb-seat"> · {vehicle.seat}</span> : null}
+            </>
+          ) : (
+            (kit ?? '—')
+          )}
+        </span>
+        <span class="sb-flags">
+          <CompactChips p={p} />
+        </span>
+        <span class={'sb-time' + (flashDelay != null ? ' sb-time--new' : '')}>
+          {flashDelay != null ? 'new' : formatPlayTime(p.playTimeSec)}
+        </span>
+      </div>
+      {open ? (
+        <div class="sb-detail">
+          <PlayerDetail
+            p={p}
+            actions={actions}
+            evidence={evidence}
+            onActions={() => actions.openActions(p.bmId)}
+          />
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+function TeamTable({
+  t,
+  openId,
+  focused,
+  evidence,
+  actions,
+  onToggle,
+  searching,
+}: {
+  t: ScoreboardTeam;
+  openId: string | null;
+  focused: string | null;
+  evidence: Record<string, EvidenceEntry>;
+  actions: UiActions;
+  onToggle: (bmId: string) => void;
+  searching: boolean;
+}) {
+  return (
+    <section class={'sb-pane sb-team sb-team--' + t.team} aria-label={'Team ' + t.team}>
+      <div class="sb-team-head">
+        <span class="sb-faction">{t.faction ?? 'Team ' + t.team}</span>
+        <span class="sb-meta">
+          Team {t.team} · {t.squadCount} {t.squadCount === 1 ? 'squad' : 'squads'}
+        </span>
+        {t.flagged.length ? (
+          <span class="sb-flagged" title={t.flagged.map((p) => p.name).join(', ')}>
+            <Icon name="shield" />
+            {t.flagged.length} flagged
+          </span>
+        ) : null}
+        <span class="sb-count">{t.count}</span>
+      </div>
+      <div class="sb-scroll">
+        <div class="sb-cols">
+          <span />
+          <span>Player</span>
+          <span>Kit / vehicle</span>
+          <span>Flags</span>
+          <span class="sb-r">Time</span>
+        </div>
+        {t.squads.length === 0 ? (
+          <div class="empty">{searching ? 'No players match.' : 'No players on this team.'}</div>
+        ) : (
+          t.squads.map((sq) => (
+            <Fragment key={sq.key}>
+              <div class={'sb-squad' + (sq.squad === 0 ? ' sb-squad--none' : '')}>
+                {sq.squad ? <span class="sb-no">{sq.squad}</span> : null}
+                <span class="sb-sqname">{sq.squad ? 'Squad ' + sq.squad : 'No squad'}</span>
+                {sq.vehicle ? (
+                  <span class="sb-veh">
+                    <Icon name="vehicle" />
+                    {sq.vehicle}
+                  </span>
+                ) : null}
+                <span class="sb-n">{sq.players.length}</span>
+              </div>
+              {sq.players.map((p) => (
+                <ScoreRow
+                  key={p.bmId}
+                  p={p}
+                  open={openId === p.bmId}
+                  focused={focused === p.bmId}
+                  evidence={p.steamId64 ? evidence[p.steamId64] : undefined}
+                  actions={actions}
+                  onToggle={() => onToggle(p.bmId)}
+                />
+              ))}
+            </Fragment>
+          ))
+        )}
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Grid template for the three panes. Saved widths act as proportions, so the
+ * layout keeps its shape when the window is resized.
+ */
+export function scoreboardTemplate(cols: number[] | null): string {
+  const pane = (w: number): string => 'minmax(' + MIN_PANE_PX + 'px, ' + w + 'fr)';
+  if (!cols) return pane(1) + ' 7px ' + pane(1) + ' 7px minmax(300px, 380px)';
+  return cols.map(pane).join(' 7px ');
+}
+
+/**
+ * Scoreboard view: both teams side by side as squad-by-squad tables, then the
+ * live feed. The dividers between the three can be dragged (double-click resets).
+ */
+export function ScoreboardView({ store, actions }: { store: UiStore; actions: UiActions }) {
+  const players = useStore(store, (s) => s.players);
+  const query = useStore(store, (s) => s.prefs.playerQuery);
+  const evidence = useStore(store, (s) => s.evidence);
+  const focused = useStore(store, (s) => s.focusedPlayer);
+  const saved = useStore(store, (s) => s.scoreboardColumns);
+  const [openId, setOpenId] = useState<string | null>(null);
+  /** Widths while a divider is being dragged (px), before they are saved. */
+  const [dragging, setDragging] = useState<number[] | null>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const teams = useMemo(() => scoreboardTeams(players, query), [players, query]);
+
+  const startDrag = (index: number, e: PointerEvent): void => {
+    const body = bodyRef.current;
+    if (!body) return;
+    const panes = Array.from(body.querySelectorAll<HTMLElement>(':scope > .sb-pane'));
+    if (panes.length !== 3) return;
+    e.preventDefault();
+    const start = panes.map((el) => el.getBoundingClientRect().width);
+    const x0 = e.clientX;
+    const pair = start[index] + start[index + 1];
+    let latest = start;
+    const move = (ev: PointerEvent): void => {
+      const a = Math.min(pair - MIN_PANE_PX, Math.max(MIN_PANE_PX, start[index] + ev.clientX - x0));
+      latest = start.slice();
+      latest[index] = a;
+      latest[index + 1] = pair - a;
+      setDragging(latest);
+    };
+    const up = (): void => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      setDragging(null);
+      if (latest !== start) actions.saveScoreboardColumns(latest.map((w) => Math.round(w)));
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  };
+
+  const divider = (index: number) => (
+    <div
+      class={'sb-split' + (dragging ? ' sb-split--drag' : '')}
+      role="separator"
+      aria-orientation="vertical"
+      title="Drag to resize · double-click to reset"
+      onPointerDown={(e) => startDrag(index, e)}
+      onDblClick={() => actions.saveScoreboardColumns(null)}
+    />
+  );
+
+  const table = (t: ScoreboardTeam) => (
+    <TeamTable
+      t={t}
+      openId={openId}
+      focused={focused}
+      evidence={evidence}
+      actions={actions}
+      onToggle={(id) => setOpenId(openId === id ? null : id)}
+      searching={query.trim() !== ''}
+    />
+  );
+
+  return (
+    <div
+      ref={bodyRef}
+      class={'sb-body' + (dragging ? ' sb-body--dragging' : '')}
+      style={{ gridTemplateColumns: scoreboardTemplate(dragging ?? saved) }}
+    >
+      {table(teams[0])}
+      {divider(0)}
+      {table(teams[1])}
+      {divider(1)}
+      <div class="sb-pane sb-feed">
+        <FeedPanel store={store} actions={actions} />
+      </div>
+    </div>
+  );
+}

@@ -1,4 +1,4 @@
-import { playerAttention, playerSearchText, type UiPlayer } from './model';
+import { formatVehicle, playerAttention, playerSearchText, type UiPlayer } from './model';
 import type { PlayerView, SortBy, TeamFilter } from './store';
 
 /** Pure list shaping for the player panel (filter → sort → group). */
@@ -214,4 +214,86 @@ export function groupPlayers(players: UiPlayer[], sortBy: SortBy): PlayerGroup[]
     groups.push({ key: k, label: teamLabel(team, list), team, squads, count: list.length });
   }
   return groups.concat(left);
+}
+
+interface ScoreboardSquad {
+  key: string;
+  /** Squad number; 0 = players in no squad (always listed last). */
+  squad: number;
+  /** The vehicle most of the squad sits in (e.g. "M1A2"), or null. */
+  vehicle: string | null;
+  /** Squad leader first, then by name. */
+  players: UiPlayer[];
+}
+
+export interface ScoreboardTeam {
+  team: 1 | 2;
+  faction: string | null;
+  /** Everyone connected on the team, whatever the search. */
+  count: number;
+  /** Real squads on the team (not counting "no squad"). */
+  squadCount: number;
+  /** Connected players an admin should look at (never admins). */
+  flagged: UiPlayer[];
+  /** Squads with at least one player matching the search. */
+  squads: ScoreboardSquad[];
+}
+
+function commonVehicle(players: UiPlayer[]): string | null {
+  const counts = new Map<string, number>();
+  for (const p of players) {
+    const v = formatVehicle(p.vehicle)?.name;
+    if (v) counts.set(v, (counts.get(v) ?? 0) + 1);
+  }
+  let best: string | null = null;
+  let n = 0;
+  for (const [v, c] of counts) {
+    if (c > n) {
+      best = v;
+      n = c;
+    }
+  }
+  return best;
+}
+
+/**
+ * Both teams for the Scoreboard view: connected players only, grouped into squads
+ * (in number order, "no squad" last). The search narrows the rows but not the
+ * team totals.
+ */
+export function scoreboardTeams(players: UiPlayer[], query = ''): ScoreboardTeam[] {
+  return ([1, 2] as const).map((team) => {
+    const onTeam = players.filter((p) => !p.leftAt && p.team === team);
+    const bySquad = new Map<number, UiPlayer[]>();
+    for (const p of onTeam) {
+      const s = p.squad ?? 0;
+      const list = bySquad.get(s);
+      if (list) list.push(p);
+      else bySquad.set(s, [p]);
+    }
+    const squads = [...bySquad.keys()]
+      .sort((a, b) => (a === 0 ? 1 : b === 0 ? -1 : a - b))
+      .map((s): ScoreboardSquad => {
+        const members = bySquad.get(s)!;
+        return {
+          key: team + ':' + s,
+          squad: s,
+          vehicle: s === 0 ? null : commonVehicle(members),
+          players: members
+            .filter((p) => matchesQuery(playerSearchText(p), query))
+            .sort((a, b) =>
+              a.squadLeader !== b.squadLeader ? (a.squadLeader ? -1 : 1) : byName(a, b),
+            ),
+        };
+      })
+      .filter((sq) => sq.players.length > 0);
+    return {
+      team,
+      faction: teamFaction(onTeam),
+      count: onTeam.length,
+      squadCount: [...bySquad.keys()].filter((s) => s !== 0).length,
+      flagged: onTeam.filter((p) => playerAttention(p)),
+      squads,
+    };
+  });
 }
