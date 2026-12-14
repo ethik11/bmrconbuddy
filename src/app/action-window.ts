@@ -80,8 +80,15 @@ function hideChromeAround(doc: Document): void {
     for (const sib of Array.from(el.parentElement.children) as HTMLElement[]) {
       if (sib === el || sib.tagName === 'SCRIPT' || sib.tagName === 'STYLE') continue;
       // Keep Battlemetrics' dialogs and menus (rendered at the body level) usable.
-      if (sib.getAttribute('role') === 'dialog' || sib.querySelector('[role="dialog"]')) continue;
-      if (/modal|popover|tooltip|dropdown|portal|menu/i.test(String(sib.className || ''))) continue;
+      // A container hidden while it was empty is shown again once a dialog is in it.
+      if (
+        sib.getAttribute('role') === 'dialog' ||
+        sib.querySelector('[role="dialog"]') ||
+        /modal|popover|tooltip|dropdown|portal|menu/i.test(String(sib.className || ''))
+      ) {
+        sib.removeAttribute(DASHBOARD_HIDE_ATTR);
+        continue;
+      }
       sib.setAttribute(DASHBOARD_HIDE_ATTR, '');
     }
     el = el.parentElement;

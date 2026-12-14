@@ -20,6 +20,8 @@ const subscribers = new Set<Subscriber>();
 /** Events seen before anything subscribed (the tap starts before the DOM exists). */
 const early: TapEvent[] = [];
 const EARLY_LIMIT = 200;
+/** Something has subscribed before (the dashboard has been open in this tab). */
+let hadSubscriber = false;
 let debug = false;
 
 function pathOf(url: string): string {
@@ -123,6 +125,10 @@ export function collectTapEvent(e: TapEvent): void {
     } catch {}
   }
   if (subscribers.size === 0) {
+    // With the dashboard closed again (a profile or another server tab), live
+    // messages go stale: replayed later they would show old joins as new and
+    // repeat old ban notices. Loaded pages (history, rosters) are still kept.
+    if (hadSubscriber && e.via === 'ws') return;
     early.push(e);
     if (early.length > EARLY_LIMIT) early.shift();
     return;
@@ -137,6 +143,7 @@ export function collectTapEvent(e: TapEvent): void {
 /** Subscribe; replays anything captured before the first subscriber. */
 export function onTapEvent(fn: Subscriber): () => void {
   subscribers.add(fn);
+  hadSubscriber = true;
   if (early.length) {
     const backlog = early.splice(0, early.length);
     backlog.forEach((e) => {

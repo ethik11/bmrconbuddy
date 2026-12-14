@@ -219,6 +219,52 @@ describe('NewDashboard', () => {
     ]);
   });
 
+  it('asks CBL again for a player who dropped off the list and came back', () => {
+    const asked: string[] = [];
+    const cbl = {
+      enqueue: (sid: string, done: (err: unknown, data: unknown) => void) => {
+        asked.push(sid);
+        done(null, null);
+      },
+    };
+    dash.stop();
+    dash = new NewDashboard(() => cbl as never);
+    dash.start('40375266');
+    const store = (dash as unknown as { store: UiStore }).store;
+    const sid = '76561198000000001';
+    const joining = { ...blankPlayer('1', 'Back'), steamId64: sid };
+    expect(joining.cbl.kind).toBe('loading');
+
+    store.set({ players: [joining] });
+    expect(asked).toEqual([sid]);
+    expect(store.get().players[0].cbl.kind).not.toBe('loading');
+    // Gone for over half an hour (so forgotten), then back: looked up again.
+    store.set({ players: [] });
+    store.set({ players: [joining] });
+    expect(asked).toEqual([sid, sid]);
+    expect(store.get().players[0].cbl.kind).not.toBe('loading');
+  });
+
+  it('placing the console settles instead of redrawing every frame', () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) => frames.push(fn));
+    vi.stubGlobal('cancelAnimationFrame', () => undefined);
+    dash.start('40375266');
+    // A console 46 screen pixels tall: 44 of the dashboard's own (6% larger) pixels.
+    const form = document.querySelector<HTMLElement>('form.console')!;
+    form.getBoundingClientRect = () => ({ height: 46, width: 400, left: 0, top: 0 }) as DOMRect;
+    const fit = (): void => (dash as unknown as { fit(): void }).fit();
+    fit();
+    fit();
+    fit();
+    // However often the layout is checked, at most one frame is waiting…
+    expect(frames).toHaveLength(1);
+    // …and once the slot has its height, no further frame is asked for.
+    for (let i = 0; i < 5 && frames.length; i++) frames.shift()!(0);
+    expect(frames).toHaveLength(0);
+    expect((dash as unknown as { store: UiStore }).store.get().consoleHeight).toBe(44);
+  });
+
   it('stop() restores the page completely', () => {
     dash.start('40375266');
     dash.stop();

@@ -186,6 +186,8 @@ export class NewDashboard {
   private styleEl: HTMLStyleElement | null = null;
   private unmount: (() => void) | null = null;
   private unsubscribers: (() => void)[] = [];
+  /** The pending frame that will place the console again (0 = none). */
+  private consoleFrame = 0;
   private timers: ReturnType<typeof setInterval>[] = [];
   private cblRequested = new Set<string>();
   private lastWsAt = 0;
@@ -287,6 +289,8 @@ export class NewDashboard {
     if (this.bmSyncTimer) clearTimeout(this.bmSyncTimer);
     this.bmSyncTimer = null;
     this.lastInputs = [];
+    if (this.consoleFrame) cancelAnimationFrame(this.consoleFrame);
+    this.consoleFrame = 0;
     if (this.unmount) this.unmount();
     this.unmount = null;
     this.host?.remove();
@@ -433,7 +437,7 @@ export class NewDashboard {
     if (store.get().consoleHeight !== formH) {
       store.set({ consoleHeight: formH });
       // The slot resizes on the next render; place the form after it.
-      requestAnimationFrame(() => this.placeConsole());
+      this.placeConsoleSoon();
       return;
     }
     const slot = this.host?.shadowRoot?.querySelector('.console-slot');
@@ -449,9 +453,19 @@ export class NewDashboard {
       if (form.style.getPropertyValue(k) !== v) form.style.setProperty(k, v);
     }
     // Its height depends on the width it just got (wrapping): settle next frame.
-    if (Math.ceil(form.getBoundingClientRect().height) !== formH) {
-      requestAnimationFrame(() => this.placeConsole());
+    // (Measured the same way as above, or this would never settle.)
+    if (Math.ceil(form.getBoundingClientRect().height / UI_ZOOM) !== formH) {
+      this.placeConsoleSoon();
     }
+  }
+
+  /** Place the console again next frame; at most one such frame is ever waiting. */
+  private placeConsoleSoon(): void {
+    if (this.consoleFrame) return;
+    this.consoleFrame = requestAnimationFrame(() => {
+      this.consoleFrame = 0;
+      this.placeConsole();
+    });
   }
 
   /**
@@ -504,6 +518,8 @@ export class NewDashboard {
       if (!sid || p.cbl.kind !== 'loading' || this.cblRequested.has(sid)) continue;
       this.cblRequested.add(sid);
       cbl.enqueue(sid, (err, data) => {
+        // Answered: a player who leaves, drops off the list and rejoins is asked for again.
+        this.cblRequested.delete(sid);
         if (this.store !== store) return;
         const state = cblStateFromPayload(err, data);
         const matches = store.get().players.filter((x) => x.steamId64 === sid);
