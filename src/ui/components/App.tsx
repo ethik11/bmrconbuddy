@@ -73,16 +73,6 @@ function SettingsMenu({ store, actions }: { store: UiStore; actions: UiActions }
                 Recolors the dashboard and CBL scores for this type of color vision.
               </span>
             </label>
-            <div class="more-title">Alerts</div>
-            <label class="more-item">
-              <input
-                type="checkbox"
-                checked={prefs.callSound}
-                onChange={() => store.setPrefs({ callSound: !prefs.callSound })}
-              />
-              Sound for !admin calls
-              <span class="more-hint">A short tone when a player types !admin in chat.</span>
-            </label>
             <div class="more-title">BattleMetrics API token</div>
             <TokenBox store={store} actions={actions} />
           </div>

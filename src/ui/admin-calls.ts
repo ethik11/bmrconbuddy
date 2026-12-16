@@ -1,7 +1,7 @@
 import type { ChatChannel, FeedPlayerRef, UiFeedEvent } from './model';
 
 /**
- * "!admin" calls: a player typing `!admin <what's wrong>` in chat, the way the
+ * "!admin" requests: a player typing `!admin <what's wrong>` in chat, the way the
  * org's Discord bot picks them up. Read from the feed, so they need nothing new
  * from BattleMetrics. Repeats from the same player within a few minutes are one
  * call (with a count), and an admin acting on that player afterwards (a warn, a
@@ -91,5 +91,5 @@ export function withAdminCalls(calls: AdminCall[], events: UiFeedEvent[]): Admin
   return out;
 }
 
-/** The reply a Reply button fills in (sent as a warn, so it shows on their screen). */
-export const CALL_REPLY = 'An admin has seen your request and will be with you shortly.';
+/** A request with no new !admin for this long no longer counts as waiting. */
+export const REQUEST_STALE_MS = 30 * 60_000;

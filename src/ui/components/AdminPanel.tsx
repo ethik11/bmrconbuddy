@@ -39,7 +39,7 @@ const OTHER = 'other';
 let lastBanListId = '';
 
 /** What's filled in, kept per player while the page is open. */
-export interface AdminDraft {
+interface AdminDraft {
   kind: AdminActionKind;
   text: string;
   rule: string;
@@ -55,11 +55,6 @@ export interface AdminDraft {
  * change, a disconnect), so what was typed lives here, not in the panel.
  */
 const drafts = new Map<string, AdminDraft>();
-
-/** Open Mod Tools on a player with this filled in (e.g. a reply to their !admin). */
-export function setAdminDraft(bmId: string, draft: Partial<AdminDraft>): void {
-  drafts.set(bmId, { ...blankDraft(draft.kind ?? 'warn'), ...draft });
-}
 
 function blankDraft(kind: AdminActionKind): AdminDraft {
   // Permanent first, like Battlemetrics' ban page (an empty "Banned until").

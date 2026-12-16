@@ -29,7 +29,8 @@ export const UI_CSS = `
   --orange: #fb923c;
   --yellow: #facc15;
   --green: #4ade80;
-  --blue: #60a5fa;
+  /* Indigo, not Team 1's blue, so chat never reads as a team colour. */
+  --blue: #818cf8;
   --purple: #c084fc;
   --tk: #ef4444;
   --team1: #60a5fa;
@@ -312,9 +313,10 @@ svg.i { width: 15px; height: 15px; flex: none; }
 .chip--muted { color: var(--muted); }
 .chip--cbl { border-color: rgba(255,255,255,.24); }
 .chip--evidence { color: color-mix(in srgb, var(--blue) 40%, #fff); border-color: color-mix(in srgb, var(--blue) 45%, transparent); background: color-mix(in srgb, var(--blue) 10%, transparent); }
-.chip--sl { color: var(--yellow); border-color: color-mix(in srgb, var(--yellow) 40%, transparent); background: color-mix(in srgb, var(--yellow) 8%, transparent); }
+/* Yellow means an admin action or a caution only; squad leader is a plain chip. */
+.chip--sl { color: var(--text); border-color: var(--border-strong); background: var(--panel-2); }
 .flag-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
-.chip--first { color: color-mix(in srgb, var(--yellow) 50%, #fff); border-color: color-mix(in srgb, var(--yellow) 35%, transparent); }
+.chip--first { color: color-mix(in srgb, var(--green) 45%, #fff); border-color: color-mix(in srgb, var(--green) 40%, transparent); background: color-mix(in srgb, var(--green) 8%, transparent); }
 .chip svg.i { width: 11px; height: 11px; }
 
 .p-detail {
@@ -483,7 +485,8 @@ svg.i { width: 15px; height: 15px; flex: none; }
 .calls-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .call { display: grid; gap: 4px; padding: 8px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--panel-2); box-shadow: inset 3px 0 0 var(--yellow); }
 .call--new { background: color-mix(in srgb, var(--yellow) 8%, var(--panel-2)); }
-.call--done { opacity: .55; box-shadow: none; }
+.call--done { box-shadow: none; }
+.call--done .call-head, .call--done .call-msg { opacity: .55; }
 .call-head { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: var(--fs-small); }
 .call-head time { color: var(--muted); font-variant-numeric: tabular-nums; }
 .call-who { font-weight: 600; color: var(--text); }
@@ -491,8 +494,10 @@ svg.i { width: 15px; height: 15px; flex: none; }
 .call-who.who--team2 { color: var(--team2); }
 .call-where { margin-left: auto; white-space: nowrap; }
 .call-msg { margin: 0; color: var(--text); overflow-wrap: anywhere; }
-.call-answer { margin: 0; color: var(--green); font-size: var(--fs-small); }
-.call-actions { display: flex; gap: 6px; }
+.call-actions { display: flex; align-items: center; gap: 6px; min-height: 24px; }
+.call-why { display: inline-flex; align-items: center; gap: 4px; min-width: 0; margin-right: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--green); font-size: var(--fs-small); }
+.call-why svg.i { width: 12px; height: 12px; }
+.call--done .call-actions { justify-content: flex-end; }
 
 .ev {
   display: grid;
@@ -536,7 +541,7 @@ svg.i { width: 15px; height: 15px; flex: none; }
 .tag--all { color: color-mix(in srgb, var(--blue) 40%, #fff); background: color-mix(in srgb, var(--blue) 15%, transparent); }
 .tag--team { color: color-mix(in srgb, var(--green) 40%, #fff); background: color-mix(in srgb, var(--green) 13%, transparent); }
 .tag--squad { color: color-mix(in srgb, var(--purple) 40%, #fff); background: color-mix(in srgb, var(--purple) 15%, transparent); }
-.tag--admin { color: color-mix(in srgb, var(--yellow) 50%, #fff); background: color-mix(in srgb, var(--yellow) 15%, transparent); }
+.tag--admin { color: color-mix(in srgb, var(--admin) 45%, #fff); background: color-mix(in srgb, var(--admin) 15%, transparent); }
 .tag--tk { color: color-mix(in srgb, var(--red) 40%, #fff); background: color-mix(in srgb, var(--red) 20%, transparent); }
 
 .new-pill {
@@ -648,8 +653,9 @@ button.sb-flagged[aria-pressed="true"] { background: var(--red); color: var(--on
 .sl { display: flex; align-items: center; min-width: 0; overflow: hidden; white-space: nowrap; }
 .sl-track { display: inline-flex; align-items: center; flex: none; }
 .sl--scroll { justify-content: flex-start; mask-image: linear-gradient(90deg, transparent, #000 6px, #000 calc(100% - 6px), transparent); }
-.sl--scroll > .sl-track { animation: sl-scroll var(--sl-time, 6s) ease-in-out infinite alternate; }
-.sb-row:hover .sl--scroll > .sl-track, .player:hover .sl--scroll > .sl-track, .sb-squad:hover .sl--scroll > .sl-track { animation-play-state: paused; }
+/* Still until the row is pointed at (or focused), so the lists don't move on their own. */
+.sl--scroll > .sl-track { animation: sl-scroll var(--sl-time, 6s) ease-in-out infinite alternate; animation-play-state: paused; }
+:is(.sb-row, .player, .sb-squad):is(:hover, :focus-within) .sl--scroll > .sl-track { animation-play-state: running; }
 @keyframes sl-scroll { 0%, 15% { transform: translateX(0); } 85%, 100% { transform: translateX(var(--sl-shift)); } }
 @media (prefers-reduced-motion: reduce) {
   .sl--scroll { overflow-x: auto; scrollbar-width: none; mask-image: none; }

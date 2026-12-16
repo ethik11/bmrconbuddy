@@ -315,3 +315,45 @@ if (location.hash === '#filters') {
     r.querySelector<HTMLButtonElement>('.filters-btn')?.click();
   }, 800);
 }
+
+// Screenshot scenes for the install site's "What's new" (made-up data only):
+// ?scene=requests (the !admin menu open), ?scene=ban (Mod Tools filling in a ban),
+// ?scene=colorblind (a color-blind palette).
+const scene = params.get('scene');
+if (scene) {
+  const r = (): ShadowRoot => document.getElementById('host')!.shadowRoot!;
+  const wait = (ms: number): Promise<void> => new Promise((res) => setTimeout(res, ms));
+  void (async () => {
+    await wait(700);
+    if (scene === 'requests') {
+      store.set({ callsSeenAt: new Date(Date.now() - 60_000).toISOString() });
+      pg.chat('Kettle', '!admin heli pilot keeps crashing on purpose at main');
+      await wait(50);
+      pg.chat('Mossy', '!admin squad 4 is locked with 2 people');
+      await wait(50);
+      pg.chat('Paperclip', '!admin');
+      await wait(100);
+      store.set({ toast: null });
+      r().querySelector<HTMLButtonElement>('.calls-btn')?.click();
+    }
+    if (scene === 'ban') {
+      store.set({ apiTokenSet: true });
+      const p = players.find((x) => x.steamId64 && x.eosId && !x.leftAt && x.team === 1)!;
+      store.set({ adminPanelFor: p.bmId });
+      store.focusPlayer(p);
+      await wait(300);
+      const panel = r().querySelector('.admin-panel')!;
+      panel.querySelectorAll<HTMLButtonElement>('.admin-kinds button')[2].click();
+      await wait(600);
+      const rule = panel.querySelector<HTMLSelectElement>('.admin-rule')!;
+      rule.value = rule.options[2].value;
+      rule.dispatchEvent(new Event('change', { bubbles: true }));
+      const len = panel.querySelector<HTMLSelectElement>('.admin-length')!;
+      len.value = len.options[3].value;
+      len.dispatchEvent(new Event('change', { bubbles: true }));
+      await wait(100);
+      panel.scrollIntoView({ block: 'center' });
+    }
+    if (scene === 'colorblind') store.setPrefs({ colorBlind: 'deuteranopia' });
+  })();
+}

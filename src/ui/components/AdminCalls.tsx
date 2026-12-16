@@ -1,43 +1,12 @@
-import { useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { CALL_REPLY, type AdminCall } from '../admin-calls';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { REQUEST_STALE_MS, type AdminCall } from '../admin-calls';
 import type { UiActions } from '../actions';
 import type { UiPlayer } from '../model';
-import { useStore, type UiStore } from '../store';
-import { setAdminDraft } from './AdminPanel';
+import { useStore, type UiState, type UiStore } from '../store';
+import { setTabBadge } from '../tab-badge';
 import { Icon } from './icons';
 
 const timeFmt = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' });
-
-let audio: AudioContext | null = null;
-
-/** Two short soft tones. Silent where the browser has no audio or hasn't allowed it yet. */
-function chime(): void {
-  try {
-    audio ??= new AudioContext();
-    void audio.resume();
-    const t = audio.currentTime;
-    [880, 1320].forEach((hz, i) => {
-      const start = t + i * 0.15;
-      const osc = audio!.createOscillator();
-      const gain = audio!.createGain();
-      osc.type = 'sine';
-      osc.frequency.value = hz;
-      gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.exponentialRampToValueAtTime(0.12, start + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.3);
-      osc.connect(gain).connect(audio!.destination);
-      osc.start(start);
-      osc.stop(start + 0.32);
-    });
-  } catch {
-    // No sound: the badge and the notification still show.
-  }
-}
-
-/** Calls still waiting: not answered by an admin action and not marked done. */
-function waiting(calls: AdminCall[], done: string[]): AdminCall[] {
-  return calls.filter((c) => !c.answer && !done.includes(c.id));
-}
 
 function findPlayer(players: UiPlayer[], c: AdminCall): UiPlayer | undefined {
   return (
@@ -47,25 +16,55 @@ function findPlayer(players: UiPlayer[], c: AdminCall): UiPlayer | undefined {
 }
 
 /**
- * The !admin button in the top bar: how many calls are waiting, a pulse and a
- * notification (and a soft sound, unless turned off) when a new one comes in.
- * Its menu lists the calls with who's asking and why, and the admins in game.
+ * Why a request no longer needs anyone, or null while it's waiting. Solved by
+ * itself when an admin acts on the player (warn, kick…), when they leave, or
+ * once it's old; otherwise when the admin dismisses it.
+ */
+function settled(s: UiState, c: AdminCall, now: number): string | null {
+  if (c.answer) return 'Handled: ' + c.answer;
+  if (s.callsDone.includes(c.id)) return 'Dismissed';
+  const p = findPlayer(s.players, c);
+  if (p?.leftAt) return 'Left the server';
+  if (now - Date.parse(c.at) > REQUEST_STALE_MS) return 'No new !admin in 30 minutes';
+  return null;
+}
+
+/** A re-render each minute, so requests age out without anything else happening. */
+function useMinute(): number {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(t);
+  }, []);
+  return now;
+}
+
+/**
+ * The !admin button in the top bar: a visual notifier for players asking for an
+ * admin in chat. It shows how many are waiting, pulses and pops a notification
+ * when a new one comes in, and puts the count in the browser tab's title.
  */
 export function AdminCallsMenu({ store, actions }: { store: UiStore; actions: UiActions }) {
-  const calls = useStore(store, (s) => s.adminCalls);
-  const done = useStore(store, (s) => s.callsDone);
+  const now = useMinute();
+  // Ids of the requests still waiting, as one string so the bar redraws only when they change.
+  const waitingKey = useStore(store, (s) =>
+    s.adminCalls
+      .filter((c) => !settled(s, c, now))
+      .map((c) => c.id + '@' + c.at)
+      .join(','),
+  );
   const seenAt = useStore(store, (s) => s.callsSeenAt);
-  const sound = useStore(store, (s) => s.prefs.callSound);
   const [open, setOpen] = useState(false);
   // What was new when the menu opened stays marked while it's open.
   const [openedAt, setOpenedAt] = useState(seenAt);
-  const live = waiting(calls, done);
-  const unread = open ? 0 : live.filter((c) => c.at > seenAt).length;
+  const waiting = waitingKey ? waitingKey.split(',').map((k) => k.slice(k.indexOf('@') + 1)) : [];
+  const unread = open ? 0 : waiting.filter((at) => at > seenAt).length;
 
-  // Tell the admin once per new call (or repeat), however they're looking at the page.
+  // One notification per new request (or repeat), whatever the admin is looking at.
   const alerted = useRef(seenAt);
   useLayoutEffect(() => {
-    const fresh = live.filter((c) => c.at > alerted.current);
+    const s = store.get();
+    const fresh = s.adminCalls.filter((c) => c.at > alerted.current && !settled(s, c, now));
     if (!fresh.length) return;
     alerted.current = fresh[0].at;
     const c = fresh[0];
@@ -73,13 +72,16 @@ export function AdminCallsMenu({ store, actions }: { store: UiStore; actions: Ui
       '!admin from ' + (c.player.name || 'Unknown player') + (c.message ? ': ' + c.message : ''),
       'call',
     );
-    if (sound) chime();
-  }, [calls]);
+  }, [waitingKey]);
+
+  useLayoutEffect(() => setTabBadge(waiting.length), [waiting.length]);
+  useEffect(() => () => setTabBadge(0), []);
 
   const toggle = (): void => {
     if (!open) {
       setOpenedAt(seenAt);
-      if (calls[0] && calls[0].at > seenAt) store.set({ callsSeenAt: calls[0].at });
+      const newest = store.get().adminCalls[0]?.at;
+      if (newest && newest > seenAt) store.set({ callsSeenAt: newest });
     }
     setOpen(!open);
   };
@@ -88,22 +90,22 @@ export function AdminCallsMenu({ store, actions }: { store: UiStore; actions: Ui
       <button
         class={
           'btn calls-btn' +
-          (live.length ? ' calls-btn--waiting' : '') +
+          (waiting.length ? ' calls-btn--waiting' : '') +
           (unread ? ' calls-btn--new' : '')
         }
         aria-expanded={open}
         title={
-          live.length
-            ? live.length +
-              (live.length === 1 ? ' player is' : ' players are') +
-              ' waiting for an admin'
-            : 'Players calling an admin (!admin in chat)'
+          waiting.length
+            ? waiting.length +
+              (waiting.length === 1 ? ' player is' : ' players are') +
+              ' asking for an admin'
+            : 'Players asking for an admin (!admin in chat)'
         }
         onClick={toggle}
       >
         <Icon name="bell" />
         <span>!admin</span>
-        <span class="calls-n">{live.length}</span>
+        <span class="calls-n">{waiting.length}</span>
       </button>
       {open ? (
         <>
@@ -112,6 +114,7 @@ export function AdminCallsMenu({ store, actions }: { store: UiStore; actions: Ui
             store={store}
             actions={actions}
             seenAt={openedAt}
+            now={now}
             close={() => setOpen(false)}
           />
         </>
@@ -124,43 +127,35 @@ function CallsList({
   store,
   actions,
   seenAt,
+  now,
   close,
 }: {
   store: UiStore;
   actions: UiActions;
   seenAt: string;
+  now: number;
   close: () => void;
 }) {
-  const calls = useStore(store, (s) => s.adminCalls);
-  const done = useStore(store, (s) => s.callsDone);
-  const players = useStore(store, (s) => s.players);
-  const view = useStore(store, (s) => s.view);
-  const admins = players.filter((p) => p.isAdmin && !p.leftAt);
-  const live = waiting(calls, done);
+  const s = useStore(store, (st) => st);
+  const admins = s.players.filter((p) => p.isAdmin && !p.leftAt);
+  const rows = s.adminCalls.map((c) => ({ c, why: settled(s, c, now) }));
+  const waiting = rows.filter((r) => !r.why);
 
-  // Show / Reply open the player's details in a view that has them.
-  const goTo = (p: UiPlayer, reply: boolean): void => {
-    if (view === 'classic') actions.setView('new');
-    if (reply) {
-      setAdminDraft(p.bmId, { kind: 'warn', text: CALL_REPLY });
-      store.set({ adminPanelFor: p.bmId });
-    }
+  const show = (p: UiPlayer): void => {
+    if (s.view === 'classic') actions.setView('new');
     store.focusPlayer(p);
     close();
   };
-  const setDone = (id: string, on: boolean): void =>
-    store.set({ callsDone: on ? [...done, id] : done.filter((x) => x !== id) });
+  const dismiss = (ids: string[]): void => store.set({ callsDone: [...s.callsDone, ...ids] });
+  const undo = (id: string): void => store.set({ callsDone: s.callsDone.filter((x) => x !== id) });
 
   return (
-    <div class="more-menu calls-menu" role="dialog" aria-label="Admin calls">
+    <div class="more-menu calls-menu" role="dialog" aria-label="!admin requests">
       <div class="more-title calls-title">
-        <span>!admin calls</span>
-        {live.length ? (
-          <button
-            class="link-btn"
-            onClick={() => store.set({ callsDone: [...done, ...live.map((c) => c.id)] })}
-          >
-            Mark all done
+        <span>!admin requests</span>
+        {waiting.length > 1 ? (
+          <button class="link-btn" onClick={() => dismiss(waiting.map((r) => r.c.id))}>
+            Dismiss all
           </button>
         ) : null}
       </div>
@@ -171,7 +166,7 @@ function CallsList({
             {admins.map((a, i) => (
               <span key={a.bmId}>
                 {i ? ', ' : ''}
-                <button class="link-btn calls-admin" onClick={() => goTo(a, false)}>
+                <button class="link-btn calls-admin" onClick={() => show(a)}>
                   {a.name}
                 </button>
               </span>
@@ -181,22 +176,19 @@ function CallsList({
           <span class="muted">No admins in game right now.</span>
         )}
       </p>
-      {calls.length === 0 ? (
-        <p class="calls-empty">No calls yet. Players call an admin by typing !admin in chat.</p>
+      {rows.length === 0 ? (
+        <p class="calls-empty">
+          No requests yet. Players ask for an admin by typing !admin in chat.
+        </p>
       ) : (
         <ul class="calls-list">
-          {calls.map((c) => {
-            const p = findPlayer(players, c);
+          {rows.map(({ c, why }) => {
+            const p = findPlayer(s.players, c);
             const here = !!p && !p.leftAt;
-            const handled = !!c.answer || done.includes(c.id);
             return (
               <li
                 key={c.id}
-                class={
-                  'call' +
-                  (handled ? ' call--done' : '') +
-                  (!handled && c.at > seenAt ? ' call--new' : '')
-                }
+                class={'call' + (why ? ' call--done' : c.at > seenAt ? ' call--new' : '')}
               >
                 <div class="call-head">
                   <time dateTime={c.at}>{timeFmt.format(new Date(c.at))}</time>
@@ -218,35 +210,30 @@ function CallsList({
                 <p class={'call-msg' + (c.message ? '' : ' muted')}>
                   {c.message || 'No details given'}
                 </p>
-                {c.answer ? <p class="call-answer">Answered: {c.answer}</p> : null}
                 <div class="call-actions">
+                  {why ? (
+                    <span class="call-why" title={why}>
+                      <Icon name="check" />
+                      {why}
+                    </span>
+                  ) : null}
                   <button
                     class="btn btn--sm"
                     disabled={!here}
                     title={here ? 'Show their details' : "They're not on the server"}
-                    onClick={() => p && goTo(p, false)}
+                    onClick={() => p && show(p)}
                   >
                     Show
                   </button>
-                  <button
-                    class="btn btn--sm btn--action"
-                    disabled={!here}
-                    title={
-                      here
-                        ? 'Open Mod Tools with a reply ready to send as a warning: "' +
-                          CALL_REPLY +
-                          '"'
-                        : "They're not on the server"
-                    }
-                    onClick={() => p && goTo(p, true)}
-                  >
-                    Reply…
-                  </button>
-                  {c.answer ? null : (
-                    <button class="btn btn--sm" onClick={() => setDone(c.id, !handled)}>
-                      {handled ? 'Reopen' : 'Done'}
+                  {!why ? (
+                    <button class="btn btn--sm call-dismiss" onClick={() => dismiss([c.id])}>
+                      Dismiss
                     </button>
-                  )}
+                  ) : why === 'Dismissed' ? (
+                    <button class="link-btn" onClick={() => undo(c.id)}>
+                      Undo
+                    </button>
+                  ) : null}
                 </div>
               </li>
             );
