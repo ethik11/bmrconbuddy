@@ -578,7 +578,11 @@ describe('Mod Tools in the player details', () => {
     };
     const store = new UiStore({ view: 'scoreboard', apiTokenSet: tokenSet });
     store.upsertPlayers([
-      p('a', 'Alder', { steamId64: '76561198000000001', eosId: '0002' + 'a'.repeat(28) }),
+      p('a', 'Alder', {
+        steamId64: '76561198000000001',
+        eosId: '0002' + 'a'.repeat(28),
+        sessionId: 'sess-a',
+      }),
     ]);
     const host = document.createElement('div');
     document.body.appendChild(host);
@@ -637,6 +641,7 @@ describe('Mod Tools in the player details', () => {
           name: 'Alder',
           steamId64: '76561198000000001',
           eosId: '0002' + 'a'.repeat(28),
+          sessionId: 'sess-a',
         },
         message: 'Follow your SL',
       },

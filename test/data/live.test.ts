@@ -125,6 +125,7 @@ describe('rosterFromServerPayload', () => {
     const [a, b] = r.players;
     expect(a).toMatchObject({
       bmId: 'p1',
+      sessionId: 's1',
       name: 'Kettle',
       team: 1,
       squad: 2,
@@ -249,6 +250,8 @@ describe('createLiveAdapter', () => {
       }),
     );
     expect(store.get().players.map((p) => p.bmId)).toEqual(['p5', 'p6']);
+    // Mod Tools' warn / kick need the new session.
+    expect(store.get().players.find((p) => p.bmId === 'p6')?.sessionId).toBe('s6');
 
     live.handle(
       ws('SERVER_UPDATE', {

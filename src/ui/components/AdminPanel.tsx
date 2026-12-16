@@ -104,7 +104,13 @@ export function AdminPanel({
 
   const list = lists?.find((l) => l.id === listId);
   const cbl = !!list && isCblList(list.name);
-  const target = { bmId: p.bmId, name: p.name, steamId64: p.steamId64, eosId: p.eosId };
+  const target = {
+    bmId: p.bmId,
+    name: p.name,
+    steamId64: p.steamId64,
+    eosId: p.eosId,
+    sessionId: p.sessionId,
+  };
   const ban: BanRequest = {
     kind: 'ban',
     target,

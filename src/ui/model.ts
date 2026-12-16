@@ -30,6 +30,8 @@ export interface UiPlayer {
   name: string;
   steamId64: string | null;
   eosId: string | null;
+  /** Their current Battlemetrics session on this server (Mod Tools' warn / kick target it). */
+  sessionId: string | null;
   team: TeamId | null;
   squad: number | null;
   squadLeader: boolean;

@@ -3,12 +3,11 @@ import {
   banBody,
   banListsFrom,
   BM_API,
-  commandBody,
   doneMessage,
+  playerCommandBody,
   newBanUid,
   orgIdFromServer,
   requestProblem,
-  squadCommand,
   type AdminRequest,
   type AdminResult,
   type BanListOption,
@@ -23,6 +22,10 @@ import { storageGet, storageSet } from '../platform/storage';
  */
 const TOKEN_KEY = 'bmApiToken';
 const TIMEOUT_MS = 15_000;
+const HARD_STOP_MS = 20_000;
+/** It may still have gone through: say so, so nobody gets warned or kicked twice. */
+const NO_ANSWER =
+  "Battlemetrics didn't answer in 20 seconds. Check in game whether it went through before trying again.";
 
 export function hasApiToken(): boolean {
   return !!storageGet<string>(TOKEN_KEY, '');
@@ -46,8 +49,12 @@ export class AdminApi {
     return storageGet<string>(TOKEN_KEY, '');
   }
 
+  /**
+   * One API call. Besides the request's own timeout there's a hard stop, so the
+   * panel can never sit on "Sending…" if the userscript manager never answers.
+   */
   private call(method: 'GET' | 'POST', path: string, body?: unknown): Promise<HttpResult> {
-    return this.send({
+    const sent = this.send({
       method,
       url: BM_API + path,
       headers: {
@@ -58,6 +65,11 @@ export class AdminApi {
       body: body ? JSON.stringify(body) : undefined,
       timeoutMs: TIMEOUT_MS,
     });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const stop = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error(NO_ANSWER)), HARD_STOP_MS);
+    });
+    return Promise.race([sent, stop]).finally(() => clearTimeout(timer));
   }
 
   /**
@@ -103,11 +115,11 @@ export class AdminApi {
     return this.lists;
   }
 
-  private async command(raw: string): Promise<HttpResult> {
+  private command(kind: 'warn' | 'kick', sessionId: string, text: string): Promise<HttpResult> {
     return this.call(
       'POST',
       '/servers/' + encodeURIComponent(this.serverId) + '/command',
-      commandBody(raw),
+      playerCommandBody(kind, sessionId, text),
     );
   }
 
@@ -119,7 +131,7 @@ export class AdminApi {
     try {
       if (req.kind === 'warn' || req.kind === 'kick') {
         const text = req.kind === 'warn' ? req.message : req.reason;
-        const r = await this.command(squadCommand(req.kind, req.target, text));
+        const r = await this.command(req.kind, req.target.sessionId ?? '', text);
         if (r.status >= 300) return { ok: false, message: apiErrorMessage(r.status, r.text) };
         return { ok: true, message: doneMessage(req) };
       }

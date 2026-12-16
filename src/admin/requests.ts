@@ -3,8 +3,10 @@
  * authorised by the admin's own personal access token. This module only builds
  * request bodies and reads replies: no network, no storage, so it is unit-tested.
  *
- * - Warn and kick are Squad RCON commands (`AdminWarn` / `AdminKick`) sent with
- *   Battlemetrics' raw command: `POST /servers/:id/command`.
+ * - Warn and kick are Battlemetrics' own Squad commands (`squad:warn` / `squad:kick`,
+ *   as its Warn / Kick buttons send them) on the player's current session:
+ *   `POST /servers/:id/command`. Each has its own role permission, unlike raw
+ *   console commands, which most admin roles can't run.
  * - A ban is a Battlemetrics ban (`POST /bans`) on one of the organization's ban
  *   lists, so it shows on the player's Battlemetrics page like any other ban, and
  *   Battlemetrics kicks them. Its reason is in the org's ban format (`ban-reasons.ts`).
@@ -25,6 +27,8 @@ export interface AdminTarget {
   name: string;
   steamId64: string | null;
   eosId: string | null;
+  /** Their current Battlemetrics session on this server (warn / kick need it). */
+  sessionId: string | null;
 }
 
 interface WarnRequest {
@@ -96,23 +100,20 @@ function oneLine(text: string): string {
 }
 
 /**
- * Who the RCON command is about: SteamID64, else EOS ID, else the name in quotes
- * (Squad matches names too, but an ID can't hit the wrong player).
+ * Body for `POST /servers/:id/command`: Battlemetrics' own Warn / Kick, exactly as
+ * its buttons send them (the reason on the player's current session).
  */
-export function rconTarget(t: AdminTarget): string {
-  if (t.steamId64 && /^\d{17}$/.test(t.steamId64)) return t.steamId64;
-  if (t.eosId && /^[0-9a-f]{32}$/i.test(t.eosId)) return t.eosId;
-  return '"' + oneLine(t.name).replace(/"/g, "'") + '"';
-}
-
-/** `AdminWarn <id> <message>` / `AdminKick <id> <reason>`. */
-export function squadCommand(kind: 'warn' | 'kick', t: AdminTarget, text: string): string {
-  return (kind === 'warn' ? 'AdminWarn ' : 'AdminKick ') + rconTarget(t) + ' ' + oneLine(text);
-}
-
-/** Body for `POST /servers/:id/command`. */
-export function commandBody(raw: string): unknown {
-  return { data: { type: 'rconCommand', attributes: { command: 'raw', options: { raw } } } };
+export function playerCommandBody(kind: 'warn' | 'kick', sessionId: string, text: string): unknown {
+  return {
+    data: {
+      type: 'rconCommand',
+      attributes: {
+        command: kind === 'warn' ? 'squad:warn' : 'squad:kick',
+        options: { reason: oneLine(text) },
+      },
+      relationships: { session: { data: { type: 'session', id: sessionId } } },
+    },
+  };
 }
 
 /** A fresh ban uid (Battlemetrics needs one per ban; it is used for syncing). */
@@ -166,8 +167,11 @@ function oneLineKeepBreaks(text: string): string {
 
 /** What's missing before a request can be sent, or null when it's ready. */
 export function requestProblem(req: AdminRequest): string | null {
-  if (req.kind === 'warn') return oneLine(req.message) ? null : 'Write the warning first';
-  if (req.kind === 'kick') return oneLine(req.reason) ? null : 'Give a reason';
+  if (req.kind === 'warn' || req.kind === 'kick') {
+    if (!req.target.sessionId) return "They're not on the server right now";
+    if (req.kind === 'warn') return oneLine(req.message) ? null : 'Write the warning first';
+    return oneLine(req.reason) ? null : 'Give a reason';
+  }
   if (!req.banListId) return 'Pick a ban list';
   if (!oneLine(req.crime)) return 'Pick the rule they broke';
   if (req.cbl && !req.note.trim()) return 'CBL bans need evidence';

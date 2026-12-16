@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { __resetGmStore } from '../mocks/gm';
 import { AdminApi, hasApiToken } from '../../src/app/admin-api';
 import type { AdminTarget, BanRequest } from '../../src/admin/requests';
@@ -16,6 +16,7 @@ const kettle: AdminTarget = {
   name: 'Kettle',
   steamId64: '76561198000010001',
   eosId: null,
+  sessionId: 'sess-9',
 };
 
 const SERVER = JSON.stringify({
@@ -58,7 +59,7 @@ describe('AdminApi', () => {
     expect(r.message).toMatch(/refused your API token/);
   });
 
-  it('warns and kicks with raw Squad commands', async () => {
+  it("warns with Battlemetrics' own squad:warn on the player's session", async () => {
     const api = fakeApi({ '/servers/42': { status: 200, text: SERVER } });
     const admin = new AdminApi('42', api.send);
     await admin.saveToken('abc');
@@ -67,9 +68,11 @@ describe('AdminApi', () => {
     const cmd = api.sent[1];
     expect(cmd.method).toBe('POST');
     expect(cmd.url).toBe('https://api.battlemetrics.com/servers/42/command');
-    expect(JSON.parse(cmd.body!).data.attributes.options.raw).toBe(
-      'AdminWarn 76561198000010001 Follow SL',
-    );
+    expect(JSON.parse(cmd.body!).data).toEqual({
+      type: 'rconCommand',
+      attributes: { command: 'squad:warn', options: { reason: 'Follow SL' } },
+      relationships: { session: { data: { type: 'session', id: 'sess-9' } } },
+    });
   });
 
   it('bans on the chosen list in the ban format, and leaves the kick to Battlemetrics', async () => {
@@ -100,6 +103,23 @@ describe('AdminApi', () => {
     // No separate kick: Battlemetrics kicks a banned player itself.
     expect(api.sent.filter((s) => s.url.endsWith('/command'))).toHaveLength(0);
   });
+
+  it('stops waiting after 20 seconds when nothing answers', async () => {
+    const api = fakeApi({ '/servers/42': { status: 200, text: SERVER } });
+    const admin = new AdminApi('42', (req) =>
+      req.url.endsWith('/command') ? new Promise<HttpResult>(() => undefined) : api.send(req),
+    );
+    await admin.saveToken('abc');
+    vi.useFakeTimers();
+    const pending = admin.run({ kind: 'warn', target: kettle, message: 'hi' });
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(await pending).toEqual({
+      ok: false,
+      message:
+        "Battlemetrics didn't answer in 20 seconds. Check in game whether it went through before trying again.",
+    });
+  });
+  afterEach(() => vi.useRealTimers());
 
   it('passes Battlemetrics errors on and never sends without a token', async () => {
     const api = fakeApi({

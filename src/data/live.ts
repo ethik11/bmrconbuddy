@@ -70,6 +70,7 @@ export function blankPlayer(bmId: string, name: string): UiPlayer {
     name,
     steamId64: null,
     eosId: null,
+    sessionId: null,
     team: null,
     squad: null,
     squadLeader: false,
@@ -203,6 +204,7 @@ export function rosterFromServerPayload(
     const bmId = relOne(s, 'player');
     if (!bmId) continue;
     let p = blankPlayer(bmId, str(a.name) || 'Unknown');
+    p.sessionId = s.id ? String(s.id) : null;
     p.firstTime = a.firstTime === true;
     const start = str(a.start);
     if (start) sessionStart.set(bmId, start);
@@ -363,6 +365,8 @@ export function createLiveAdapter(
       } else if (!player) {
         continue; // update for someone we haven't seen yet; the next roster load covers it
       }
+      const session = u.sessionId != null ? String(u.sessionId) : '';
+      if (session) player = { ...player, sessionId: session };
       current.set(id, applySessionMetadata(player, u.metadata, resolveFlag));
       dirty = true;
     }

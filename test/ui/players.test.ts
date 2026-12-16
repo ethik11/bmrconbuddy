@@ -29,6 +29,7 @@ function player(over: Partial<UiPlayer> = {}): UiPlayer {
     name: 'Kettle',
     steamId64: '76561198000010001',
     eosId: '0002aaaabbbbccccddddeeeeffff0000',
+    sessionId: 's-1',
     team: 1,
     squad: 1,
     squadLeader: false,

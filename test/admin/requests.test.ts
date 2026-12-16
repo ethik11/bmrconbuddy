@@ -6,13 +6,11 @@ import {
   banPostText,
   banReason,
   banListsFrom,
-  commandBody,
   doneMessage,
   newBanUid,
   orgIdFromServer,
-  rconTarget,
+  playerCommandBody,
   requestProblem,
-  squadCommand,
   type AdminTarget,
   type BanRequest,
 } from '../../src/admin/requests';
@@ -22,6 +20,7 @@ const kettle: AdminTarget = {
   name: 'Kettle',
   steamId64: '76561198000010001',
   eosId: '0002aaaabbbbccccddddeeeeffff0000',
+  sessionId: 'sess-9',
 };
 
 function ban(over: Partial<BanRequest> = {}): BanRequest {
@@ -40,26 +39,29 @@ function ban(over: Partial<BanRequest> = {}): BanRequest {
   };
 }
 
-describe('RCON commands', () => {
-  it('targets the SteamID, then the EOS ID, then the quoted name', () => {
-    expect(rconTarget(kettle)).toBe('76561198000010001');
-    expect(rconTarget({ ...kettle, steamId64: null })).toBe('0002aaaabbbbccccddddeeeeffff0000');
-    expect(rconTarget({ ...kettle, steamId64: null, eosId: null, name: 'Big "K" Kettle' })).toBe(
-      `"Big 'K' Kettle"`,
-    );
-  });
-
-  it('builds AdminWarn / AdminKick on one line', () => {
-    expect(squadCommand('warn', kettle, 'Stop\n  team killing')).toBe(
-      'AdminWarn 76561198000010001 Stop team killing',
-    );
-    expect(squadCommand('kick', kettle, 'AFK')).toBe('AdminKick 76561198000010001 AFK');
-    expect(commandBody('AdminKick 1 x')).toEqual({
+describe('warn and kick', () => {
+  it("send Battlemetrics' own Squad commands on the player's session, as its buttons do", () => {
+    expect(playerCommandBody('warn', 'sess-9', 'Stop\n  team killing')).toEqual({
       data: {
         type: 'rconCommand',
-        attributes: { command: 'raw', options: { raw: 'AdminKick 1 x' } },
+        attributes: { command: 'squad:warn', options: { reason: 'Stop team killing' } },
+        relationships: { session: { data: { type: 'session', id: 'sess-9' } } },
       },
     });
+    expect(
+      (playerCommandBody('kick', 'sess-9', 'AFK') as { data: { attributes: { command: string } } })
+        .data.attributes.command,
+    ).toBe('squad:kick');
+  });
+
+  it('need them on the server', () => {
+    const away = { ...kettle, sessionId: null };
+    expect(requestProblem({ kind: 'warn', target: away, message: 'hi' })).toBe(
+      "They're not on the server right now",
+    );
+    expect(requestProblem({ kind: 'kick', target: away, reason: 'AFK' })).toBe(
+      "They're not on the server right now",
+    );
   });
 });
 
