@@ -540,7 +540,7 @@ describe('squad names', () => {
   });
 });
 
-describe('warn / kick / ban in the player details', () => {
+describe('Mod Tools in the player details', () => {
   let unmount: (() => void) | null = null;
   afterEach(() => {
     unmount?.();
@@ -549,8 +549,9 @@ describe('warn / kick / ban in the player details', () => {
 
   function setup(tokenSet: boolean) {
     const sent: AdminRequest[] = [];
+    const copied: string[] = [];
     const actions: UiActions = {
-      copy: () => undefined,
+      copy: (text) => copied.push(text),
       profileUrl: (bmId) => '/rcon/players/' + bmId,
       cblUrl: (id) => 'cbl:' + id,
       steamUrl: (id) => 'steam:' + id,
@@ -561,7 +562,14 @@ describe('warn / kick / ban in the player details', () => {
       saveApiToken: () => Promise.resolve({ ok: true, message: '' }),
       banLists: () =>
         Promise.resolve([
-          { id: 'bl-1', name: 'Org bans', defaultIdentifiers: ['steamID'], defaultAutoAdd: true },
+          { id: 'cbl', name: 'Org - CBL', defaultIdentifiers: ['steamID'], defaultAutoAdd: true },
+          {
+            id: 'non',
+            name: 'Org - Non CBL',
+            defaultIdentifiers: ['steamID'],
+            defaultAutoAdd: true,
+          },
+          { id: 'gc', name: 'Org GC', defaultIdentifiers: null, defaultAutoAdd: null },
         ]),
       runAdminAction: (req) => {
         sent.push(req);
@@ -577,7 +585,7 @@ describe('warn / kick / ban in the player details', () => {
     unmount = mountDashboard(host, store, actions);
     const root = host.shadowRoot!;
     (root.querySelector('.sb-row') as HTMLElement).click();
-    return { root, sent, store };
+    return { root, sent, store, copied };
   }
   const tick = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
   const type = (el: HTMLInputElement, v: string): void => {
@@ -595,7 +603,7 @@ describe('warn / kick / ban in the player details', () => {
     expect(state.textContent).toContain('didn’t accept it: You are not allowed to do that.');
     store.set({ apiTokenProblem: null });
     await tick();
-    expect(root.querySelector('.token-state')!.textContent).toContain('Saved: warn / kick / ban');
+    expect(root.querySelector('.token-state')!.textContent).toContain('Saved: Mod Tools');
   });
 
   it('without a token, points to Settings and Battlemetrics', async () => {
@@ -603,6 +611,7 @@ describe('warn / kick / ban in the player details', () => {
     await tick();
     root.querySelector<HTMLButtonElement>('.p-detail .btn--action')!.click();
     await tick();
+    expect(root.querySelector('.admin-empty')!.textContent).toContain('Mod Tools');
     expect(root.querySelector('.admin-empty')!.textContent).toContain('Settings');
     expect(root.querySelector('.admin-empty a')!.getAttribute('href')).toBe('/rcon/players/a');
   });
@@ -635,25 +644,46 @@ describe('warn / kick / ban in the player details', () => {
     expect(root.querySelector('.admin-result--ok')!.textContent).toBe('Done it');
   });
 
-  it('bans with the ban page fields, using the list defaults', async () => {
-    const { root, sent } = setup(true);
+  it('bans in the ban format and leaves the Discord post ready to copy', async () => {
+    const { root, sent, copied } = setup(true);
     await tick();
-    root.querySelector<HTMLButtonElement>('.p-detail .btn--action')!.click();
+    const toggle = root.querySelector<HTMLButtonElement>('.p-detail .btn--action')!;
+    expect(toggle.textContent).toContain('Mod Tools');
+    toggle.click();
     await tick();
-    const kinds = [...root.querySelectorAll<HTMLButtonElement>('.admin-kinds button')];
-    kinds[2].click();
+    root.querySelectorAll<HTMLButtonElement>('.admin-kinds button')[2].click();
     // Ban lists load in an effect (after paint): wait for them to arrive.
-    for (let i = 0; i < 50 && !root.querySelector('.admin-panel option[value="bl-1"]'); i++) {
+    for (let i = 0; i < 50 && !root.querySelector('.admin-panel option[value="non"]'); i++) {
       await new Promise((r) => setTimeout(r, 20));
     }
-    const selects = [...root.querySelectorAll<HTMLSelectElement>('.admin-panel select')];
-    expect([...selects[0].options].map((o) => o.textContent)).toContain('Permanent');
-    expect(selects[1].value).toBe('bl-1');
+    const listPick = root.querySelector<HTMLSelectElement>('.admin-list')!;
+    // The old GC list is left out, and a non-CBL list comes first.
+    expect([...listPick.options].map((o) => o.value)).toEqual(['cbl', 'non']);
+    expect(listPick.value).toBe('non');
+    expect(root.textContent).not.toContain('Kick now');
     const checks = [...root.querySelectorAll<HTMLInputElement>('.admin-checks input')];
     // The list bans by SteamID only and auto-adds new IDs.
-    expect(checks.map((c) => c.checked)).toEqual([true, false, true, true, true]);
-    type(root.querySelector<HTMLInputElement>('.admin-panel input.admin-input')!, 'Cheating');
+    expect(checks.map((c) => c.checked)).toEqual([true, false, true, true]);
+
+    const rulePick = root.querySelector<HTMLSelectElement>('.admin-rule')!;
+    rulePick.value = 'Rule 1: Offensive Language / Hate Speech';
+    rulePick.dispatchEvent(new Event('change', { bubbles: true }));
     await tick();
+    expect(root.querySelector('.admin-preview')!.textContent).toContain(
+      'Rule 1: Offensive Language / Hate Speech | Expires: Perm | Appeal at discord.gg/northernlightsgaming',
+    );
+
+    // A CBL ban can't go without evidence.
+    listPick.value = 'cbl';
+    listPick.dispatchEvent(new Event('change', { bubbles: true }));
+    await tick();
+    expect(root.querySelector('.admin-cbl')).not.toBeNull();
+    expect(root.querySelector<HTMLButtonElement>('.admin-go .btn--action')!.disabled).toBe(true);
+    const note = root.querySelector<HTMLTextAreaElement>('.admin-note')!;
+    note.value = 'clip in evidence';
+    note.dispatchEvent(new Event('input', { bubbles: true }));
+    await tick();
+
     root.querySelector<HTMLButtonElement>('.admin-go .btn--action')!.click();
     await tick();
     root.querySelector<HTMLButtonElement>('.admin-confirm')!.click();
@@ -661,13 +691,27 @@ describe('warn / kick / ban in the player details', () => {
     await tick();
     expect(sent[0]).toMatchObject({
       kind: 'ban',
-      reason: 'Cheating',
-      banListId: 'bl-1',
+      crime: 'Rule 1: Offensive Language / Hate Speech',
+      note: 'clip in evidence',
+      banListId: 'cbl',
+      cbl: true,
       identifiers: ['steamID'],
-      durationMs: 86_400_000,
+      durationMs: null,
       orgWide: true,
       autoAddEnabled: true,
-      kickNow: true,
     });
+    const post = root.querySelector('.admin-post pre')!.textContent!;
+    expect(post).toBe(
+      [
+        'Name: Alder',
+        'Steam64: 76561198000000001',
+        'EOS: 0002' + 'a'.repeat(28),
+        'Crime: Rule 1: Offensive Language / Hate Speech',
+        'Time: Perm',
+        'Evidence/Note: clip in evidence',
+      ].join('\n'),
+    );
+    root.querySelector<HTMLButtonElement>('.admin-post button')!.click();
+    expect(copied).toEqual([post]);
   });
 });

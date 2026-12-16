@@ -199,7 +199,7 @@ export class NewDashboard {
   private lastInputs: unknown[] = [];
   /** SteamIDs already sent to the archiver for being flagged (this page load). */
   private flaggedSent = new Set<string>();
-  /** Warn / kick / ban for this server, with the admin's API token. */
+  /** Mod Tools (warn / kick / ban) for this server, with the admin's API token. */
   private admin: AdminApi | null = null;
 
   constructor(

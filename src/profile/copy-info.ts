@@ -26,13 +26,18 @@ export function extractProfilePlayerCopyInfo(): ProfileCopyInfo {
   };
 }
 
-/** Format the "Copy Player Info" clipboard block (exact layout is relied upon by admins). */
+/**
+ * Format the "Copy Player Info" clipboard block (exact layout is relied upon by admins).
+ * With `evidence` (a Mod Tools ban) it follows "Evidence/Note: " on the same line;
+ * without, the line is left open for the admin to paste it.
+ */
 export function formatCopyPlayerInfoBlock(info: {
   name: string;
   steam64: string;
   eos: string;
   crime?: string;
   time?: string;
+  evidence?: string;
 }): string {
   return (
     'Name: ' +
@@ -50,6 +55,6 @@ export function formatCopyPlayerInfoBlock(info: {
     'Time: ' +
     (info.time || '') +
     '\n' +
-    'Evidence/Note:\n'
+    (info.evidence ? 'Evidence/Note: ' + info.evidence : 'Evidence/Note:\n')
   );
 }

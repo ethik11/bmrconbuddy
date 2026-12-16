@@ -1,13 +1,16 @@
 /**
- * Warn / kick / ban through Battlemetrics' public API (https://api.battlemetrics.com),
+ * Mod Tools (warn / kick / ban) through Battlemetrics' public API (https://api.battlemetrics.com),
  * authorised by the admin's own personal access token. This module only builds
  * request bodies and reads replies: no network, no storage, so it is unit-tested.
  *
  * - Warn and kick are Squad RCON commands (`AdminWarn` / `AdminKick`) sent with
  *   Battlemetrics' raw command: `POST /servers/:id/command`.
  * - A ban is a Battlemetrics ban (`POST /bans`) on one of the organization's ban
- *   lists, so it shows on the player's Battlemetrics page like any other ban.
+ *   lists, so it shows on the player's Battlemetrics page like any other ban, and
+ *   Battlemetrics kicks them. Its reason is in the org's ban format (`ban-reasons.ts`).
  */
+import { banReasonText, banTimeText } from './ban-reasons';
+import { formatCopyPlayerInfoBlock } from '../profile/copy-info';
 
 export const BM_API = 'https://api.battlemetrics.com';
 /** Where an admin makes a personal access token. */
@@ -39,9 +42,9 @@ interface KickRequest {
 export interface BanRequest {
   kind: 'ban';
   target: AdminTarget;
-  /** Shown to the player. */
-  reason: string;
-  /** Only admins see it. */
+  /** The rule broken (or a reason of the admin's own): the post's "Crime". */
+  crime: string;
+  /** Evidence: kept with the ban on Battlemetrics, and the post's "Evidence/Note". */
   note: string;
   /** How long; null = permanent. */
   durationMs: number | null;
@@ -49,8 +52,8 @@ export interface BanRequest {
   identifiers: BanIdentifierType[];
   orgWide: boolean;
   autoAddEnabled: boolean;
-  /** Kick them straight away too (they may still be on the server). */
-  kickNow: boolean;
+  /** A Community Ban List list: it needs evidence. */
+  cbl: boolean;
 }
 
 export type AdminRequest = WarnRequest | KickRequest | BanRequest;
@@ -138,7 +141,7 @@ export function banBody(
       attributes: {
         uid: ctx.uid,
         timestamp: new Date(ctx.now).toISOString(),
-        reason: oneLine(req.reason),
+        reason: oneLine(banReason(req)),
         note: note || null,
         expires: req.durationMs == null ? null : new Date(ctx.now + req.durationMs).toISOString(),
         identifiers: ids,
@@ -165,8 +168,9 @@ function oneLineKeepBreaks(text: string): string {
 export function requestProblem(req: AdminRequest): string | null {
   if (req.kind === 'warn') return oneLine(req.message) ? null : 'Write the warning first';
   if (req.kind === 'kick') return oneLine(req.reason) ? null : 'Give a reason';
-  if (!oneLine(req.reason)) return 'Give a reason';
   if (!req.banListId) return 'Pick a ban list';
+  if (!oneLine(req.crime)) return 'Pick the rule they broke';
+  if (req.cbl && !req.note.trim()) return 'CBL bans need evidence';
   const have = req.identifiers.some((t) =>
     t === 'steamID' ? !!req.target.steamId64 : !!req.target.eosId,
   );
@@ -222,6 +226,29 @@ export function banListsFrom(text: string): BanListOption[] {
     });
   }
   return out.sort((x, y) => x.name.localeCompare(y.name));
+}
+
+/** "1 day", or null for a permanent ban. */
+function lengthLabel(durationMs: number | null): string | null {
+  if (durationMs == null) return null;
+  return BAN_DURATIONS.find((d) => d.ms === durationMs)?.label ?? null;
+}
+
+/** The ban's reason: `<rule> | Expires: <Perm or length> | Appeal at …`. */
+export function banReason(req: BanRequest): string {
+  return banReasonText(oneLine(req.crime), banTimeText(lengthLabel(req.durationMs)));
+}
+
+/** The ban as the Discord post and Copy Player Info write it (Name, Steam64, … Evidence/Note). */
+export function banPostText(req: BanRequest): string {
+  return formatCopyPlayerInfoBlock({
+    name: req.target.name,
+    steam64: req.target.steamId64 ?? '',
+    eos: req.target.eosId ?? '',
+    crime: oneLine(req.crime),
+    time: banTimeText(lengthLabel(req.durationMs)),
+    evidence: req.note.trim(),
+  });
 }
 
 /** "Warned Kettle", "Kicked Kettle", "Banned Kettle for 1 day". */

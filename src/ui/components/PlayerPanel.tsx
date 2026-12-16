@@ -171,7 +171,7 @@ export function PlayerDetail({
           aria-expanded={panelOpen}
           onClick={() => store.set({ adminPanelFor: panelOpen ? null : p.bmId })}
         >
-          <Icon name="shield" /> Warn / kick / ban
+          <Icon name="shield" /> Mod Tools
         </button>
       </div>
       {panelOpen ? <AdminPanel p={p} store={store} actions={actions} /> : null}
@@ -203,7 +203,7 @@ function PlayerRow({
   onToggle: () => void;
 }) {
   const att = p.leftAt ? null : playerAttention(p);
-  // The row's shield: open the details with warn / kick / ban showing.
+  // The row's shield: open the details with Mod Tools showing.
   const openActions = (): void => {
     store.set({ adminPanelFor: p.bmId });
     if (!open) onToggle();
@@ -287,7 +287,11 @@ function PlayerRow({
         <a class="icon-btn" href={actions.profileUrl(p.bmId)} title="Open Battlemetrics profile">
           <Icon name="user" />
         </a>
-        <button class="icon-btn icon-btn--action" title="Warn / kick / ban" onClick={openActions}>
+        <button
+          class="icon-btn icon-btn--action"
+          title="Mod Tools: warn, kick, ban"
+          onClick={openActions}
+        >
           <Icon name="shield" />
         </button>
       </div>

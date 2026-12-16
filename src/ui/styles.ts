@@ -382,7 +382,7 @@ svg.i { width: 15px; height: 15px; flex: none; }
 .token-input { flex: 1; min-width: 0; height: 28px; }
 .token-box .more-hint { padding-left: 0; }
 .token-box a { color: var(--text-2); }
-/* Warn / kick / ban, inside a player's details. */
+/* Mod Tools (warn / kick / ban), inside a player's details. */
 .admin-panel { grid-column: 1 / -1; margin-top: 8px; padding: 10px; display: grid; gap: 8px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); }
 .admin-empty { margin: 0; color: var(--text-2); font-size: 12px; }
 .admin-empty a { color: var(--text); }
@@ -407,6 +407,12 @@ svg.i { width: 15px; height: 15px; flex: none; }
 .admin-result--ok { color: var(--green); }
 .admin-result--err { color: var(--red); }
 .admin-hint { color: var(--muted); font-size: 12px; }
+.admin-cbl { margin: 0; padding: 6px 8px; border-radius: 5px; font-size: 12px; color: color-mix(in srgb, var(--yellow) 45%, #fff); background: color-mix(in srgb, var(--yellow) 10%, transparent); border: 1px solid color-mix(in srgb, var(--yellow) 35%, transparent); }
+.admin-preview { margin: 0; font-size: 12px; color: var(--text-2); overflow-wrap: anywhere; }
+.admin-preview > span { color: var(--muted); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; margin-right: 4px; }
+.admin-post { display: grid; gap: 4px; padding: 8px; border-radius: 5px; background: var(--panel-2); border: 1px solid var(--border); }
+.admin-post-head { display: flex; align-items: center; justify-content: space-between; color: var(--muted); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; }
+.admin-post pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.45 ui-monospace, SFMono-Regular, Consolas, monospace; color: var(--text); }
 .settings-menu .more-item { flex-wrap: wrap; }
 .more-hint { flex-basis: 100%; padding-left: 21px; color: var(--muted); font-size: 11px; }
 .settings-btn { padding: 0 7px; }

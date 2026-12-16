@@ -1,12 +1,16 @@
 import { useEffect, useState } from 'preact/hooks';
+import { BAN_RULES, hiddenBanList, isCblList } from '../../admin/ban-reasons';
 import {
   BAN_DURATIONS,
+  banPostText,
+  banReason,
   requestProblem,
   type AdminActionKind,
   type AdminRequest,
   type AdminResult,
   type BanIdentifierType,
   type BanListOption,
+  type BanRequest,
 } from '../../admin/requests';
 import type { UiActions } from '../actions';
 import type { UiPlayer } from '../model';
@@ -18,6 +22,9 @@ const KINDS: { id: AdminActionKind; label: string }[] = [
   { id: 'ban', label: 'Ban' },
 ];
 
+/** The rule picker's "type your own reason" choice. */
+const OTHER = 'other';
+
 /** The last ban list used, so the next ban starts on it (this page only). */
 let lastBanListId = '';
 
@@ -28,9 +35,17 @@ function ownIds(defaults: string[] | null): BanIdentifierType[] {
   return ids.length ? ids : ['steamID', 'eosID'];
 }
 
+/** First pick: the list used last, else a non-CBL one (a CBL ban should be a choice). */
+function firstList(lists: BanListOption[]): BanListOption | undefined {
+  return (
+    lists.find((l) => l.id === lastBanListId) ?? lists.find((l) => !isCblList(l.name)) ?? lists[0]
+  );
+}
+
 /**
- * Warn / kick / ban inside a player's details. Every action needs a second
- * "Confirm" click, and is sent by Battlemetrics with the admin's own API token.
+ * Mod Tools: warn / kick / ban inside a player's details. Every action needs a
+ * second "Confirm" click, and is sent by Battlemetrics with the admin's own API
+ * token. A ban uses the org's ban format and leaves the Discord post ready to copy.
  */
 export function AdminPanel({
   p,
@@ -45,28 +60,31 @@ export function AdminPanel({
   const gone = !!p.leftAt;
   const [kind, setKind] = useState<AdminActionKind>(gone ? 'ban' : 'warn');
   const [text, setText] = useState('');
+  const [rule, setRule] = useState('');
   const [note, setNote] = useState('');
-  const [duration, setDuration] = useState<number | null>(BAN_DURATIONS[2].ms);
+  // Permanent first, like Battlemetrics' ban page (an empty "Banned until").
+  const [duration, setDuration] = useState<number | null>(null);
   const [lists, setLists] = useState<BanListOption[] | null>(null);
   const [listError, setListError] = useState<string | null>(null);
   const [listId, setListId] = useState('');
   const [ids, setIds] = useState<BanIdentifierType[]>(['steamID', 'eosID']);
   const [orgWide, setOrgWide] = useState(true);
   const [autoAdd, setAutoAdd] = useState(false);
-  const [kickNow, setKickNow] = useState(true);
   const [confirming, setConfirming] = useState(false);
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<AdminResult | null>(null);
+  const [post, setPost] = useState<string | null>(null);
 
   // Ban lists are loaded the first time Ban is picked.
   useEffect(() => {
     if (!tokenSet || kind !== 'ban' || lists || listError) return;
     let live = true;
     actions.banLists().then(
-      (got) => {
+      (all) => {
         if (!live) return;
+        const got = all.filter((l) => !hiddenBanList(l.name));
         setLists(got);
-        const pick = got.find((l) => l.id === lastBanListId) ?? got[0];
+        const pick = firstList(got);
         if (pick) chooseList(pick);
         if (!got.length) setListError('Your token has no ban lists to add to.');
       },
@@ -84,43 +102,50 @@ export function AdminPanel({
     if (l.defaultAutoAdd != null) setAutoAdd(l.defaultAutoAdd);
   }
 
+  const list = lists?.find((l) => l.id === listId);
+  const cbl = !!list && isCblList(list.name);
   const target = { bmId: p.bmId, name: p.name, steamId64: p.steamId64, eosId: p.eosId };
+  const ban: BanRequest = {
+    kind: 'ban',
+    target,
+    crime: rule === OTHER ? text : rule,
+    note,
+    durationMs: duration,
+    banListId: listId,
+    identifiers: ids,
+    orgWide,
+    autoAddEnabled: autoAdd,
+    cbl,
+  };
   const request: AdminRequest =
     kind === 'warn'
       ? { kind, target, message: text }
       : kind === 'kick'
         ? { kind, target, reason: text }
-        : {
-            kind,
-            target,
-            reason: text,
-            note,
-            durationMs: duration,
-            banListId: listId,
-            identifiers: ids,
-            orgWide,
-            autoAddEnabled: autoAdd,
-            kickNow: kickNow && !gone,
-          };
+        : ban;
   const problem = requestProblem(request);
   const verb = kind === 'warn' ? 'Warn' : kind === 'kick' ? 'Kick' : 'Ban';
+  const edited = (): void => setConfirming(false);
 
   function pickKind(k: AdminActionKind): void {
     setKind(k);
+    setText('');
     setConfirming(false);
     setResult(null);
   }
 
   async function send(): Promise<void> {
+    const sent = request;
     setSending(true);
-    const r = await actions.runAdminAction(request);
+    const r = await actions.runAdminAction(sent);
     setSending(false);
     setConfirming(false);
     setResult(r);
-    if (r.ok) {
-      setText('');
-      setNote('');
-    }
+    if (!r.ok) return;
+    setPost(sent.kind === 'ban' ? banPostText(sent) : null);
+    setText('');
+    setRule('');
+    setNote('');
   }
 
   const stop = (e: Event): void => e.stopPropagation();
@@ -128,8 +153,7 @@ export function AdminPanel({
     return (
       <div class="admin-panel" onClick={stop}>
         <p class="admin-empty">
-          To warn, kick and ban from here, add your Battlemetrics API token in Settings (the gear,
-          top right).{' '}
+          To use Mod Tools, add your Battlemetrics API token in Settings (the gear, top right).{' '}
           <a href={actions.profileUrl(p.bmId)} target="_blank" rel="noopener noreferrer">
             Open on Battlemetrics instead
           </a>
@@ -140,6 +164,22 @@ export function AdminPanel({
 
   const toggleId = (t: BanIdentifierType): void =>
     setIds(ids.includes(t) ? ids.filter((x) => x !== t) : [...ids, t]);
+  const textField = (label: string, placeholder: string) => (
+    <label class="admin-field">
+      <span>{label}</span>
+      <input
+        class="admin-input"
+        type="text"
+        maxLength={200}
+        value={text}
+        placeholder={placeholder}
+        onInput={(e) => {
+          setText((e.target as HTMLInputElement).value);
+          edited();
+        }}
+      />
+    </label>
+  );
 
   return (
     <div class="admin-panel" onClick={stop}>
@@ -157,65 +197,88 @@ export function AdminPanel({
         ))}
       </div>
 
-      <label class="admin-field">
-        <span>{kind === 'warn' ? 'Message' : 'Reason'}</span>
-        <input
-          class="admin-input"
-          type="text"
-          maxLength={200}
-          value={text}
-          placeholder={kind === 'warn' ? 'The warning they see on screen' : 'Shown to the player'}
-          onInput={(e) => {
-            setText((e.target as HTMLInputElement).value);
-            setConfirming(false);
-          }}
-        />
-      </label>
+      {kind === 'warn' ? textField('Message', 'The warning they see on screen') : null}
+      {kind === 'kick' ? textField('Reason', 'Shown to the player') : null}
 
       {kind === 'ban' ? (
         <>
+          <label class="admin-field">
+            <span>Ban list</span>
+            <select
+              class="admin-input admin-list"
+              disabled={!lists?.length}
+              onChange={(e) => {
+                const l = lists?.find((x) => x.id === (e.target as HTMLSelectElement).value);
+                if (l) chooseList(l);
+                edited();
+              }}
+            >
+              {!lists ? <option value="">{listError ? 'Not available' : 'Loading…'}</option> : null}
+              {lists?.map((l) => (
+                <option key={l.id} value={l.id} selected={l.id === listId}>
+                  {l.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {listError ? <p class="admin-result admin-result--err">{listError}</p> : null}
+          {cbl ? (
+            <p class="admin-cbl">
+              CBL ban: it goes on the Community Ban List, so it has to meet the CBL requirements.
+              Evidence is required.
+            </p>
+          ) : null}
           <div class="admin-row">
+            <label class="admin-field">
+              <span>Rule broken</span>
+              <select
+                class="admin-input admin-rule"
+                onChange={(e) => {
+                  setRule((e.target as HTMLSelectElement).value);
+                  edited();
+                }}
+              >
+                <option value="" selected={!rule}>
+                  Pick the rule…
+                </option>
+                {BAN_RULES.map((r) => (
+                  <option key={r} value={r} selected={r === rule}>
+                    {r}
+                  </option>
+                ))}
+                <option value={OTHER} selected={rule === OTHER}>
+                  Other (type it)
+                </option>
+              </select>
+            </label>
             <label class="admin-field">
               <span>Length</span>
               <select
                 class="admin-input"
-                value={duration == null ? 'perm' : String(duration)}
                 onChange={(e) => {
                   const v = (e.target as HTMLSelectElement).value;
                   setDuration(v === 'perm' ? null : Number(v));
-                  setConfirming(false);
+                  edited();
                 }}
               >
-                {BAN_DURATIONS.map((d) => (
-                  <option key={d.label} value={d.ms == null ? 'perm' : String(d.ms)}>
+                {[...BAN_DURATIONS].reverse().map((d) => (
+                  <option
+                    key={d.label}
+                    value={d.ms == null ? 'perm' : String(d.ms)}
+                    selected={d.ms === duration}
+                  >
                     {d.label}
                   </option>
                 ))}
               </select>
             </label>
-            <label class="admin-field">
-              <span>Ban list</span>
-              <select
-                class="admin-input"
-                disabled={!lists?.length}
-                onChange={(e) => {
-                  const l = lists?.find((x) => x.id === (e.target as HTMLSelectElement).value);
-                  if (l) chooseList(l);
-                  setConfirming(false);
-                }}
-              >
-                {!lists ? (
-                  <option value="">{listError ? 'Not available' : 'Loading…'}</option>
-                ) : null}
-                {lists?.map((l) => (
-                  <option key={l.id} value={l.id} selected={l.id === listId}>
-                    {l.name}
-                  </option>
-                ))}
-              </select>
-            </label>
           </div>
-          {listError ? <p class="admin-result admin-result--err">{listError}</p> : null}
+          {rule === OTHER ? textField('Reason', 'What they did (shown to the player)') : null}
+          {ban.crime.trim() ? (
+            <p class="admin-preview">
+              <span>Reason</span> {banReason(ban)}
+            </p>
+          ) : null}
           <div class="admin-checks">
             <label title={p.steamId64 ?? 'No SteamID known'}>
               <input
@@ -243,26 +306,18 @@ export function AdminPanel({
               <input type="checkbox" checked={autoAdd} onChange={() => setAutoAdd(!autoAdd)} />
               Auto-add new IDs
             </label>
-            <label
-              title={gone ? "They've left the server" : 'Kick them off the server now as well'}
-            >
-              <input
-                type="checkbox"
-                checked={kickNow && !gone}
-                disabled={gone}
-                onChange={() => setKickNow(!kickNow)}
-              />
-              Kick now
-            </label>
           </div>
           <label class="admin-field">
-            <span>Note</span>
+            <span>Evidence / note{cbl ? ' (required)' : ''}</span>
             <textarea
               class="admin-input admin-note"
               rows={2}
               value={note}
-              placeholder="Only admins see this (evidence links, what happened)"
-              onInput={(e) => setNote((e.target as HTMLTextAreaElement).value)}
+              placeholder="Clip links, chat lines… Kept with the ban on Battlemetrics and in the Discord post"
+              onInput={(e) => {
+                setNote((e.target as HTMLTextAreaElement).value);
+                edited();
+              }}
             />
           </label>
         </>
@@ -289,6 +344,7 @@ export function AdminPanel({
             title={problem ?? undefined}
             onClick={() => {
               setResult(null);
+              setPost(null);
               setConfirming(true);
             }}
           >
@@ -302,10 +358,22 @@ export function AdminPanel({
           >
             {result.message}
           </span>
-        ) : problem && text ? (
+        ) : problem && (text || rule || note) ? (
           <span class="admin-hint">{problem}</span>
         ) : null}
       </div>
+
+      {post ? (
+        <div class="admin-post">
+          <div class="admin-post-head">
+            <span>For Discord</span>
+            <button class="btn btn--sm" onClick={() => actions.copy(post, 'Ban info')}>
+              Copy
+            </button>
+          </div>
+          <pre>{post}</pre>
+        </div>
+      ) : null}
     </div>
   );
 }

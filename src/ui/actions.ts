@@ -6,7 +6,7 @@ import type { DashboardView } from './store';
  * Battlemetrics navigation and Battlemetrics' API; the playground wires them to
  * harmless stand-ins.
  *
- * Admin actions (warn / kick / ban) only run after the admin confirms them in
+ * Mod Tools (warn / kick / ban) only run after the admin confirms them in
  * the player's details, and only with their own Battlemetrics API token.
  */
 export interface UiActions {

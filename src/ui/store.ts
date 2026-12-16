@@ -80,11 +80,11 @@ export interface UiState {
   /** Height of Battlemetrics' console pinned under the feed (0 = none). */
   consoleHeight: number;
   toast: string | null;
-  /** The admin has saved a Battlemetrics API token (warn / kick / ban work). */
+  /** The admin has saved a Battlemetrics API token (Mod Tools work). */
   apiTokenSet: boolean;
   /** Why the saved token failed its check when it was saved (stays until it's replaced or removed). */
   apiTokenProblem: string | null;
-  /** bmId of the player whose warn / kick / ban panel is open. */
+  /** bmId of the player whose Mod Tools panel is open. */
   adminPanelFor: string | null;
 }
 

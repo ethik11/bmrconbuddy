@@ -72,31 +72,33 @@ describe('AdminApi', () => {
     );
   });
 
-  it('bans on the chosen list, then kicks', async () => {
+  it('bans on the chosen list in the ban format, and leaves the kick to Battlemetrics', async () => {
     const api = fakeApi({ '/servers/42': { status: 200, text: SERVER }, '/bans': { status: 201 } });
     const admin = new AdminApi('42', api.send, () => Date.UTC(2026, 11, 15));
     await admin.saveToken('abc');
     const req: BanRequest = {
       kind: 'ban',
       target: kettle,
-      reason: 'Cheating',
+      crime: 'Rule 4: Cheating',
       note: '',
       durationMs: null,
       banListId: 'bl-1',
       identifiers: ['steamID'],
       orgWide: true,
       autoAddEnabled: true,
-      kickNow: true,
+      cbl: false,
     };
     const r = await admin.run(req);
-    expect(r).toEqual({ ok: true, message: 'Banned Kettle permanently and kicked them' });
+    expect(r).toEqual({ ok: true, message: 'Banned Kettle permanently' });
     const posted = api.sent.find((s) => s.url.endsWith('/bans'))!;
     const body = JSON.parse(posted.body!);
     expect(body.data.relationships.organization.data.id).toBe('7');
     expect(body.data.relationships.banList.data.id).toBe('bl-1');
-    expect(JSON.parse(api.sent.at(-1)!.body!).data.attributes.options.raw).toBe(
-      'AdminKick 76561198000010001 Cheating',
+    expect(body.data.attributes.reason).toBe(
+      'Rule 4: Cheating | Expires: Perm | Appeal at discord.gg/northernlightsgaming',
     );
+    // No separate kick: Battlemetrics kicks a banned player itself.
+    expect(api.sent.filter((s) => s.url.endsWith('/command'))).toHaveLength(0);
   });
 
   it('passes Battlemetrics errors on and never sends without a token', async () => {

@@ -29,7 +29,7 @@ export function hasApiToken(): boolean {
 }
 
 /**
- * Warn / kick / ban for one server, sent by Battlemetrics' API as the admin
+ * Mod Tools (warn / kick / ban) for one server, sent by Battlemetrics' API as the admin
  * whose token this is (so Battlemetrics logs it under their name).
  */
 export class AdminApi {
@@ -132,11 +132,8 @@ export class AdminApi {
       });
       const r = await this.call('POST', '/bans', body);
       if (r.status >= 300) return { ok: false, message: apiErrorMessage(r.status, r.text) };
-      if (!req.kickNow) return { ok: true, message: doneMessage(req) };
-      const k = await this.command(squadCommand('kick', req.target, req.reason));
-      return k.status < 300
-        ? { ok: true, message: doneMessage(req) + ' and kicked them' }
-        : { ok: true, message: doneMessage(req) + " (the kick didn't go through)" };
+      // Battlemetrics kicks a banned player itself, with the ban's reason.
+      return { ok: true, message: doneMessage(req) };
     } catch (e) {
       return { ok: false, message: (e as Error).message || 'Something went wrong' };
     }

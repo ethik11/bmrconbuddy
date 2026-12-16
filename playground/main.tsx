@@ -215,16 +215,18 @@ const actions: UiActions = {
     return [
       {
         id: 'bl-1',
-        name: 'Sample org bans',
+        name: 'Sample Org - CBL',
         defaultIdentifiers: ['steamID', 'eosID'],
-        defaultAutoAdd: true,
+        defaultAutoAdd: false,
       },
       {
         id: 'bl-2',
-        name: 'Shared cheater list',
-        defaultIdentifiers: ['steamID'],
+        name: 'Sample Org - Non CBL',
+        defaultIdentifiers: ['steamID', 'eosID'],
         defaultAutoAdd: false,
       },
+      // Mod Tools hides the old GC list.
+      { id: 'bl-3', name: 'Sample Org GC', defaultIdentifiers: ['steamID'], defaultAutoAdd: false },
     ];
   },
   async runAdminAction(req) {

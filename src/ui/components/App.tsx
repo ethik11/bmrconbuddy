@@ -16,7 +16,7 @@ const VIEWS: { id: DashboardView; label: string; title: string }[] = [
 ];
 
 /**
- * The admin's Battlemetrics API token, for warn / kick / ban. It's never shown
+ * The admin's Battlemetrics API token, for Mod Tools (warn / kick / ban). It's never shown
  * again once saved; a new one can replace it, or it can be removed.
  */
 function TokenBox({ store, actions }: { store: UiStore; actions: UiActions }) {
@@ -39,7 +39,7 @@ function TokenBox({ store, actions }: { store: UiStore; actions: UiActions }) {
           ? 'Not set yet.'
           : problem
             ? 'Saved, but Battlemetrics didn’t accept it: ' + problem
-            : 'Saved: warn / kick / ban work from a player’s details.'}
+            : 'Saved: Mod Tools work from a player’s details.'}
         {tokenSet ? (
           <button class="link-btn" disabled={busy} onClick={() => void save(null)}>
             Remove

@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { BAN_RULES, hiddenBanList, isCblList } from '../../src/admin/ban-reasons';
 import {
   apiErrorMessage,
   banBody,
+  banPostText,
+  banReason,
   banListsFrom,
   commandBody,
   doneMessage,
@@ -25,14 +28,14 @@ function ban(over: Partial<BanRequest> = {}): BanRequest {
   return {
     kind: 'ban',
     target: kettle,
-    reason: 'Cheating',
+    crime: 'Rule 4: Cheating',
     note: 'clip: example',
     durationMs: 86_400_000,
     banListId: 'bl-1',
     identifiers: ['steamID', 'eosID'],
     orgWide: true,
     autoAddEnabled: false,
-    kickNow: true,
+    cbl: false,
     ...over,
   };
 }
@@ -70,7 +73,7 @@ describe('ban body', () => {
     expect(body.data.attributes).toEqual({
       uid: 'rcbabc',
       timestamp: '2026-12-15T12:00:00.000Z',
-      reason: 'Cheating',
+      reason: 'Rule 4: Cheating | Expires: 1 day | Appeal at discord.gg/northernlightsgaming',
       note: 'clip: example',
       expires: '2026-12-16T12:00:00.000Z',
       identifiers: [
@@ -114,7 +117,9 @@ describe('what stops a request', () => {
       'Write the warning first',
     );
     expect(requestProblem({ kind: 'kick', target: kettle, reason: 'AFK' })).toBeNull();
-    expect(requestProblem(ban({ reason: '' }))).toBe('Give a reason');
+    expect(requestProblem(ban({ crime: ' ' }))).toBe('Pick the rule they broke');
+    expect(requestProblem(ban({ cbl: true, note: '' }))).toBe('CBL bans need evidence');
+    expect(requestProblem(ban({ cbl: true, note: 'clip' }))).toBeNull();
     expect(requestProblem(ban({ banListId: '' }))).toBe('Pick a ban list');
     expect(requestProblem(ban({ identifiers: [] }))).toBe('Pick at least one ID to ban');
     expect(
@@ -158,6 +163,32 @@ describe('reading Battlemetrics replies', () => {
     expect(lists[0].defaultAutoAdd).toBe(true);
     expect(lists[1].defaultIdentifiers).toEqual(['steamID']);
     expect(banListsFrom('junk')).toEqual([]);
+  });
+
+  it('writes the reason in the ban format, and the Discord post', () => {
+    expect(banReason(ban({ durationMs: null }))).toBe(
+      'Rule 4: Cheating | Expires: Perm | Appeal at discord.gg/northernlightsgaming',
+    );
+    expect(banPostText(ban({ durationMs: null, note: 'clip in evidence' }))).toBe(
+      [
+        'Name: Kettle',
+        'Steam64: 76561198000010001',
+        'EOS: 0002aaaabbbbccccddddeeeeffff0000',
+        'Crime: Rule 4: Cheating',
+        'Time: Perm',
+        'Evidence/Note: clip in evidence',
+      ].join('\n'),
+    );
+  });
+
+  it('knows CBL lists, and hides the old GC list', () => {
+    expect(isCblList('Northern Lights Gaming - CBL')).toBe(true);
+    expect(isCblList('Northern Lights Gaming - Non CBL')).toBe(false);
+    expect(isCblList('Northern Lights Gaming - Non-CBL')).toBe(false);
+    expect(isCblList('Northern Lights Gaming GC')).toBe(false);
+    expect(hiddenBanList('Northern Lights Gaming GC')).toBe(true);
+    expect(hiddenBanList('Northern Lights Gaming - CBL')).toBe(false);
+    expect(BAN_RULES).toContain('Rule 1: Offensive Language / Hate Speech');
   });
 
   it('says what was done', () => {
