@@ -555,7 +555,7 @@ export class NewDashboard {
       saveApiToken: async (token) => {
         if (!this.admin) return { ok: false, message: 'Open a server first' };
         const r = await this.admin.saveToken(token);
-        this.store?.set({ apiTokenSet: hasApiToken() });
+        this.store?.set({ apiTokenSet: hasApiToken(), apiTokenProblem: r.ok ? null : r.message });
         return r;
       },
       banLists: () =>

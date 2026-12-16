@@ -585,6 +585,19 @@ describe('warn / kick / ban in the player details', () => {
     el.dispatchEvent(new Event('input', { bubbles: true }));
   };
 
+  it('a token that failed its check stays flagged in Settings', async () => {
+    const { root, store } = setup(true);
+    store.set({ apiTokenProblem: 'You are not allowed to do that.' });
+    root.querySelector<HTMLButtonElement>('.settings-btn')!.click();
+    await tick();
+    const state = root.querySelector('.token-state')!;
+    expect(state.classList.contains('token-state--bad')).toBe(true);
+    expect(state.textContent).toContain('didn’t accept it: You are not allowed to do that.');
+    store.set({ apiTokenProblem: null });
+    await tick();
+    expect(root.querySelector('.token-state')!.textContent).toContain('Saved: warn / kick / ban');
+  });
+
   it('without a token, points to Settings and Battlemetrics', async () => {
     const { root } = setup(false);
     await tick();

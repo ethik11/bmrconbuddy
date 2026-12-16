@@ -198,7 +198,14 @@ const actions: UiActions = {
   // Stand-ins for Battlemetrics' API: nothing is sent anywhere.
   async saveApiToken(token) {
     await new Promise((r) => setTimeout(r, 300));
-    store.set({ apiTokenSet: !!token?.trim() });
+    // Type "bad" to see a token Battlemetrics refuses.
+    const refused = token?.trim() === 'bad';
+    store.set({
+      apiTokenSet: !!token?.trim(),
+      apiTokenProblem: refused ? 'Battlemetrics refused your API token. Make a new one.' : null,
+    });
+    if (refused)
+      return { ok: false, message: 'Battlemetrics refused your API token. Make a new one.' };
     return token?.trim()
       ? { ok: true, message: 'Token saved. It works for this server.' }
       : { ok: true, message: 'Token removed' };

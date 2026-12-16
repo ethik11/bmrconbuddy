@@ -377,6 +377,7 @@ svg.i { width: 15px; height: 15px; flex: none; }
 .settings-menu { right: 0; left: auto; width: 320px; max-height: 80vh; }
 .token-box { padding: 2px 8px 6px; display: grid; gap: 6px; }
 .token-state { margin: 0; display: flex; gap: 8px; align-items: baseline; color: var(--text-2); font-size: 12px; }
+.token-state--bad { color: var(--red); }
 .token-row { display: flex; gap: 6px; }
 .token-input { flex: 1; min-width: 0; height: 28px; }
 .token-box .more-hint { padding-left: 0; }

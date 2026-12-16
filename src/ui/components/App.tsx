@@ -21,6 +21,7 @@ const VIEWS: { id: DashboardView; label: string; title: string }[] = [
  */
 function TokenBox({ store, actions }: { store: UiStore; actions: UiActions }) {
   const tokenSet = useStore(store, (s) => s.apiTokenSet);
+  const problem = useStore(store, (s) => s.apiTokenProblem);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<AdminResult | null>(null);
@@ -33,8 +34,12 @@ function TokenBox({ store, actions }: { store: UiStore; actions: UiActions }) {
   };
   return (
     <div class="token-box">
-      <p class="token-state">
-        {tokenSet ? 'Saved: warn / kick / ban work from a player’s details.' : 'Not set yet.'}
+      <p class={'token-state' + (tokenSet && problem ? ' token-state--bad' : '')}>
+        {!tokenSet
+          ? 'Not set yet.'
+          : problem
+            ? 'Saved, but Battlemetrics didn’t accept it: ' + problem
+            : 'Saved: warn / kick / ban work from a player’s details.'}
         {tokenSet ? (
           <button class="link-btn" disabled={busy} onClick={() => void save(null)}>
             Remove

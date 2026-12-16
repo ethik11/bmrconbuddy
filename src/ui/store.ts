@@ -82,6 +82,8 @@ export interface UiState {
   toast: string | null;
   /** The admin has saved a Battlemetrics API token (warn / kick / ban work). */
   apiTokenSet: boolean;
+  /** Why the saved token failed its check when it was saved (stays until it's replaced or removed). */
+  apiTokenProblem: string | null;
   /** bmId of the player whose warn / kick / ban panel is open. */
   adminPanelFor: string | null;
 }
@@ -231,6 +233,7 @@ export class UiStore {
       evidence: {},
       toast: null,
       apiTokenSet: false,
+      apiTokenProblem: null,
       adminPanelFor: null,
       ...initial,
     };
