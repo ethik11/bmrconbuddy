@@ -14,6 +14,8 @@ describe('saved preferences', () => {
       dimTrigger: false,
       feedShown: { ...store.get().prefs.feedShown, chat: false, system: true },
       chatChannels: { all: false, team: true, squad: true, admin: true },
+      noFlash: true,
+      colorBlind: true,
     });
     const saved = JSON.parse(JSON.stringify(prefsToSave(store.get().prefs)));
     expect(saved).not.toHaveProperty('playerQuery');
@@ -27,6 +29,8 @@ describe('saved preferences', () => {
     expect(back.feedShown.chat).toBe(false);
     expect(back.feedShown.system).toBe(true);
     expect(back.chatChannels.all).toBe(false);
+    expect(back.noFlash).toBe(true);
+    expect(back.colorBlind).toBe(true);
     expect(back.playerQuery).toBe('');
     expect(back.squadFilter).toBeNull();
   });
@@ -41,7 +45,11 @@ describe('saved preferences', () => {
       teamFilter: 3,
       feedShown: { chat: 'no', squad: false, bogus: true },
       chatChannels: null,
+      noFlash: 'yes',
+      colorBlind: 1,
     });
+    expect(back.noFlash).toBe(false);
+    expect(back.colorBlind).toBe(false);
     expect(back.playerView).toBe('all');
     expect(back.sortBy).toBe('team');
     expect(back.teamFilter).toBe(0);

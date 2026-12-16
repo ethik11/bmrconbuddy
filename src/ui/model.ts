@@ -478,8 +478,12 @@ export function kitLine(p: Pick<UiPlayer, 'role' | 'vehicle'>): string | null {
  * CBL chip colours on the same green → red scale as the original chips
  * (`cbl/chip.ts`): severity 0 is green, 1 is red.
  */
-export function cblChipColors(severity: number): { background: string; color: string } {
+export function cblChipColors(
+  severity: number,
+  colorBlind = false,
+): { background: string; color: string } {
   const sev = Math.max(0, Math.min(1, severity));
+  if (colorBlind) return colorBlindCblColors(sev);
   const hue = Math.round(118 * (1 - sev));
   const sat = 60 + Math.round(22 * sev);
   const lig = 47 - Math.round(12 * sev);
@@ -500,5 +504,20 @@ export function cblChipColors(severity: number): { background: string; color: st
       lig +
       '%))',
     color: sev > 0.5 ? '#f8fafc' : '#0f172a',
+  };
+}
+
+/** Sky blue (low) → grey → orange (high): the Okabe–Ito pair that reads under red–green colour blindness. */
+const CB_LOW: [number, number, number] = [86, 180, 233];
+const CB_HIGH: [number, number, number] = [230, 120, 20];
+
+function colorBlindCblColors(sev: number): { background: string; color: string } {
+  const mix = (t: number): string => {
+    const c = CB_LOW.map((lo, i) => Math.round(lo + (CB_HIGH[i] - lo) * t));
+    return 'rgb(' + c.join(',') + ')';
+  };
+  return {
+    background: 'linear-gradient(135deg, ' + mix(sev) + ', ' + mix(Math.min(1, sev + 0.12)) + ')',
+    color: '#0f172a',
   };
 }

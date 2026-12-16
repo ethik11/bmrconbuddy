@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { blankPlayer } from '../../src/data/live';
+import type { AdminRequest } from '../../src/admin/requests';
 import type { UiActions } from '../../src/ui/actions';
 import { scoreboardTemplate } from '../../src/ui/components/ScoreboardView';
 import {
@@ -175,7 +176,9 @@ describe('Scoreboard view', () => {
     watchManualArchive: () => undefined,
     setView: () => undefined,
     saveScoreboardFeedWidth: (px) => saved.push(px),
-    openActions: () => undefined,
+    saveApiToken: () => Promise.resolve({ ok: true, message: '' }),
+    banLists: () => Promise.resolve([]),
+    runAdminAction: () => Promise.resolve({ ok: true, message: '' }),
   };
 
   function mount(store: UiStore): ShadowRoot {
@@ -184,6 +187,24 @@ describe('Scoreboard view', () => {
     unmount = mountDashboard(host, store, actions);
     return host.shadowRoot!;
   }
+
+  it('the settings menu turns off flashing and switches to colour-blind colours', async () => {
+    const store = new UiStore({ view: 'scoreboard' });
+    store.upsertPlayers([p('a', 'Alder', { joinedAt: new Date().toISOString() })]);
+    const root = mount(store);
+    const app = root.querySelector('.app')!;
+    expect(app.classList.contains('app--calm')).toBe(false);
+    root.querySelector<HTMLButtonElement>('.settings-btn')!.click();
+    await new Promise((r) => setTimeout(r, 0));
+    const [flash, cb] = [...root.querySelectorAll<HTMLInputElement>('.settings-menu input')];
+    flash.click();
+    cb.click();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(store.get().prefs.noFlash).toBe(true);
+    expect(store.get().prefs.colorBlind).toBe(true);
+    expect(app.classList.contains('app--calm')).toBe(true);
+    expect(app.classList.contains('app--cb')).toBe(true);
+  });
 
   it("the flagged pill shows only that team's flagged players; click again for everyone", async () => {
     const store = new UiStore({ view: 'scoreboard' });
@@ -398,7 +419,9 @@ describe('team-kill blink', () => {
         watchManualArchive: () => undefined,
         setView: () => undefined,
         saveScoreboardFeedWidth: () => undefined,
-        openActions: () => undefined,
+        saveApiToken: () => Promise.resolve({ ok: true, message: '' }),
+        banLists: () => Promise.resolve([]),
+        runAdminAction: () => Promise.resolve({ ok: true, message: '' }),
       });
       store.addFeed([tk('1', 'a', new Date(Date.now() - 2_000).toISOString())]);
       await new Promise((r) => setTimeout(r, 0));
@@ -494,7 +517,9 @@ describe('squad names', () => {
       watchManualArchive: () => undefined,
       setView: () => undefined,
       saveScoreboardFeedWidth: () => undefined,
-      openActions: () => undefined,
+      saveApiToken: () => Promise.resolve({ ok: true, message: '' }),
+      banLists: () => Promise.resolve([]),
+      runAdminAction: () => Promise.resolve({ ok: true, message: '' }),
     });
     await new Promise((r) => setTimeout(r, 0));
     expect(host.shadowRoot!.querySelector('.sb-squad .sb-sqlabel')!.textContent).toBe('MECH INF');
@@ -503,5 +528,124 @@ describe('squad names', () => {
     );
     unmount();
     host.remove();
+  });
+});
+
+describe('warn / kick / ban in the player details', () => {
+  let unmount: (() => void) | null = null;
+  afterEach(() => {
+    unmount?.();
+    unmount = null;
+  });
+
+  function setup(tokenSet: boolean) {
+    const sent: AdminRequest[] = [];
+    const actions: UiActions = {
+      copy: () => undefined,
+      profileUrl: (bmId) => '/rcon/players/' + bmId,
+      cblUrl: (id) => 'cbl:' + id,
+      steamUrl: (id) => 'steam:' + id,
+      banSearchUrl: (id) => 'bansearch:' + id,
+      watchManualArchive: () => undefined,
+      setView: () => undefined,
+      saveScoreboardFeedWidth: () => undefined,
+      saveApiToken: () => Promise.resolve({ ok: true, message: '' }),
+      banLists: () =>
+        Promise.resolve([
+          { id: 'bl-1', name: 'Org bans', defaultIdentifiers: ['steamID'], defaultAutoAdd: true },
+        ]),
+      runAdminAction: (req) => {
+        sent.push(req);
+        return Promise.resolve({ ok: true, message: 'Done it' });
+      },
+    };
+    const store = new UiStore({ view: 'scoreboard', apiTokenSet: tokenSet });
+    store.upsertPlayers([
+      p('a', 'Alder', { steamId64: '76561198000000001', eosId: '0002' + 'a'.repeat(28) }),
+    ]);
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    unmount = mountDashboard(host, store, actions);
+    const root = host.shadowRoot!;
+    (root.querySelector('.sb-row') as HTMLElement).click();
+    return { root, sent, store };
+  }
+  const tick = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
+  const type = (el: HTMLInputElement, v: string): void => {
+    el.value = v;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+
+  it('without a token, points to Settings and Battlemetrics', async () => {
+    const { root } = setup(false);
+    await tick();
+    root.querySelector<HTMLButtonElement>('.p-detail .btn--action')!.click();
+    await tick();
+    expect(root.querySelector('.admin-empty')!.textContent).toContain('Settings');
+    expect(root.querySelector('.admin-empty a')!.getAttribute('href')).toBe('/rcon/players/a');
+  });
+
+  it('warns only after Confirm', async () => {
+    const { root, sent } = setup(true);
+    await tick();
+    root.querySelector<HTMLButtonElement>('.p-detail .btn--action')!.click();
+    await tick();
+    type(root.querySelector<HTMLInputElement>('.admin-panel input.admin-input')!, 'Follow your SL');
+    await tick();
+    root.querySelector<HTMLButtonElement>('.admin-go .btn--action')!.click();
+    await tick();
+    expect(sent).toHaveLength(0);
+    root.querySelector<HTMLButtonElement>('.admin-confirm')!.click();
+    await tick();
+    await tick();
+    expect(sent).toEqual([
+      {
+        kind: 'warn',
+        target: {
+          bmId: 'a',
+          name: 'Alder',
+          steamId64: '76561198000000001',
+          eosId: '0002' + 'a'.repeat(28),
+        },
+        message: 'Follow your SL',
+      },
+    ]);
+    expect(root.querySelector('.admin-result--ok')!.textContent).toBe('Done it');
+  });
+
+  it('bans with the ban page fields, using the list defaults', async () => {
+    const { root, sent } = setup(true);
+    await tick();
+    root.querySelector<HTMLButtonElement>('.p-detail .btn--action')!.click();
+    await tick();
+    const kinds = [...root.querySelectorAll<HTMLButtonElement>('.admin-kinds button')];
+    kinds[2].click();
+    // Ban lists load in an effect (after paint): wait for them to arrive.
+    for (let i = 0; i < 50 && !root.querySelector('.admin-panel option[value="bl-1"]'); i++) {
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    const selects = [...root.querySelectorAll<HTMLSelectElement>('.admin-panel select')];
+    expect([...selects[0].options].map((o) => o.textContent)).toContain('Permanent');
+    expect(selects[1].value).toBe('bl-1');
+    const checks = [...root.querySelectorAll<HTMLInputElement>('.admin-checks input')];
+    // The list bans by SteamID only and auto-adds new IDs.
+    expect(checks.map((c) => c.checked)).toEqual([true, false, true, true, true]);
+    type(root.querySelector<HTMLInputElement>('.admin-panel input.admin-input')!, 'Cheating');
+    await tick();
+    root.querySelector<HTMLButtonElement>('.admin-go .btn--action')!.click();
+    await tick();
+    root.querySelector<HTMLButtonElement>('.admin-confirm')!.click();
+    await tick();
+    await tick();
+    expect(sent[0]).toMatchObject({
+      kind: 'ban',
+      reason: 'Cheating',
+      banListId: 'bl-1',
+      identifiers: ['steamID'],
+      durationMs: 86_400_000,
+      orgWide: true,
+      autoAddEnabled: true,
+      kickNow: true,
+    });
   });
 });

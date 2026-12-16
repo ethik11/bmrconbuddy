@@ -45,6 +45,10 @@ export interface UiPrefs {
   dimTrigger: boolean;
   /** Chat channels shown when Chat is on. */
   chatChannels: Record<ChatChannel, boolean>;
+  /** No flashing or blinking: joins and team kills get a steady tint that fades instead. */
+  noFlash: boolean;
+  /** Colour-blind friendly colours: blue instead of green, a blue → orange CBL scale. */
+  colorBlind: boolean;
 }
 
 export interface UiState {
@@ -75,6 +79,10 @@ export interface UiState {
   /** Height of Battlemetrics' console pinned under the feed (0 = none). */
   consoleHeight: number;
   toast: string | null;
+  /** The admin has saved a Battlemetrics API token (warn / kick / ban work). */
+  apiTokenSet: boolean;
+  /** bmId of the player whose warn / kick / ban panel is open. */
+  adminPanelFor: string | null;
 }
 
 const FEED_LIMIT = 600;
@@ -99,16 +107,25 @@ const DEFAULT_PREFS: UiPrefs = {
   },
   dimTrigger: true,
   chatChannels: { all: true, team: true, squad: true, admin: true },
+  noFlash: false,
+  colorBlind: false,
 };
 
 /**
  * The preferences kept between visits: feed filters, the player list's view,
- * sort and team. Searches and the squad filter are left out on purpose (they
+ * sort and team, and the display settings. Searches and the squad filter are left out on purpose (they
  * belong to the moment and the match).
  */
 type SavedPrefs = Pick<
   UiPrefs,
-  'playerView' | 'sortBy' | 'teamFilter' | 'feedShown' | 'chatChannels' | 'dimTrigger'
+  | 'playerView'
+  | 'sortBy'
+  | 'teamFilter'
+  | 'feedShown'
+  | 'chatChannels'
+  | 'dimTrigger'
+  | 'noFlash'
+  | 'colorBlind'
 >;
 
 export function prefsToSave(p: UiPrefs): SavedPrefs {
@@ -119,6 +136,8 @@ export function prefsToSave(p: UiPrefs): SavedPrefs {
     feedShown: p.feedShown,
     chatChannels: p.chatChannels,
     dimTrigger: p.dimTrigger,
+    noFlash: p.noFlash,
+    colorBlind: p.colorBlind,
   };
 }
 
@@ -157,6 +176,8 @@ export function restorePrefs(raw: unknown): UiPrefs {
     feedShown: mergeSwitches(d.feedShown, r.feedShown),
     chatChannels: mergeSwitches(d.chatChannels, r.chatChannels),
     dimTrigger: typeof r.dimTrigger === 'boolean' ? r.dimTrigger : d.dimTrigger,
+    noFlash: typeof r.noFlash === 'boolean' ? r.noFlash : d.noFlash,
+    colorBlind: typeof r.colorBlind === 'boolean' ? r.colorBlind : d.colorBlind,
   };
 }
 
@@ -208,6 +229,8 @@ export class UiStore {
       consoleHeight: 0,
       evidence: {},
       toast: null,
+      apiTokenSet: false,
+      adminPanelFor: null,
       ...initial,
     };
   }

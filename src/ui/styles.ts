@@ -243,10 +243,13 @@ svg.i { width: 15px; height: 15px; flex: none; }
   50% { opacity: 1; }
   100% { background-position: -10% 0; opacity: .35; }
 }
+/* "Turn off flashing" (and reduced motion): a steady tint that fades over the same 60 s. */
 @media (prefers-reduced-motion: reduce) {
-  .player--flash::after { background: rgba(74,222,128,.18); animation: bss-join-fade 60s linear 1; }
+  .player--flash::after { background: rgba(74,222,128,.18); animation: bss-join-fade 60s linear 1; animation-delay: var(--flash-delay, 0ms); }
   .player--flash-red::after { background: rgba(248,113,113,.22); }
 }
+.app--calm .player--flash::after { background: rgba(74,222,128,.18); animation: bss-join-fade 60s linear 1; animation-delay: var(--flash-delay, 0ms); }
+.app--calm .player--flash-red::after { background: rgba(248,113,113,.22); }
 @keyframes bss-join-fade { from { opacity: 1; } to { opacity: 0; } }
 /* Team kill: the killer's row blinks red twice a second for 15 s (both views). Only the
    middle keyframe is set, so the row's own background shows between blinks. */
@@ -254,6 +257,18 @@ svg.i { width: 15px; height: 15px; flex: none; }
 @keyframes bss-tk-blink { 50% { background-color: rgba(239,68,68,.55); } }
 @media (prefers-reduced-motion: reduce) {
   .row--tk-blink { animation: bss-tk-fade 15s linear 1; animation-delay: var(--tk-delay, 0ms); }
+}
+.app--calm .row--tk-blink { animation: bss-tk-fade 15s linear 1; animation-delay: var(--tk-delay, 0ms); }
+/* Colour-blind friendly: "good" green becomes sky blue (Okabe–Ito), so it never pairs with red. */
+.app--cb { --green: #56b4e9; }
+.app--cb .player--flash:not(.player--flash-red)::after {
+  background: linear-gradient(100deg, transparent 15%, rgba(86,180,233,.45) 45%, rgba(86,180,233,.3) 55%, transparent 85%);
+  background-size: 250% 100%;
+}
+.app--cb.app--calm .player--flash:not(.player--flash-red)::after { background: rgba(86,180,233,.2); }
+.app--cb .tag--team { color: #cfe8f7; background: rgba(86,180,233,.15); }
+@media (prefers-reduced-motion: reduce) {
+  .app--cb .player--flash:not(.player--flash-red)::after { background: rgba(86,180,233,.2); }
 }
 @keyframes bss-tk-fade { from { background-color: rgba(239,68,68,.4); } }
 .player--left { opacity: .5; }
@@ -370,6 +385,41 @@ svg.i { width: 15px; height: 15px; flex: none; }
 .more-item { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 4px; color: var(--text-2); font-size: 12px; cursor: pointer; }
 .more-item:hover { background: var(--row-hover); color: var(--text); }
 .more-item input { accent-color: var(--accent); margin: 0; }
+.settings-menu { right: 0; left: auto; width: 320px; max-height: 80vh; }
+.token-box { padding: 2px 8px 6px; display: grid; gap: 6px; }
+.token-state { margin: 0; display: flex; gap: 8px; align-items: baseline; color: var(--text-2); font-size: 12px; }
+.token-row { display: flex; gap: 6px; }
+.token-input { flex: 1; min-width: 0; height: 28px; }
+.token-box .more-hint { padding-left: 0; }
+.token-box a { color: var(--text-2); }
+/* Warn / kick / ban, inside a player's details. */
+.admin-panel { grid-column: 1 / -1; margin-top: 8px; padding: 10px; display: grid; gap: 8px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); }
+.admin-empty { margin: 0; color: var(--text-2); font-size: 12px; }
+.admin-empty a { color: var(--text); }
+.admin-kinds { justify-self: start; }
+.admin-kinds button { padding: 0 14px; height: 26px; font-weight: 600; }
+.admin-kinds button:disabled { opacity: .4; cursor: not-allowed; }
+.admin-field { display: grid; gap: 3px; min-width: 0; }
+.admin-field > span { color: var(--muted); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; }
+.admin-input { width: 100%; min-width: 0; height: 28px; padding: 0 8px; border-radius: 5px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); font: inherit; font-size: 12.5px; }
+.admin-input:focus { outline: none; border-color: var(--accent); }
+.admin-note { height: auto; padding: 6px 8px; resize: vertical; }
+.admin-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 8px; }
+.admin-checks { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--text-2); font-size: 12px; }
+.admin-checks label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+.admin-checks input { accent-color: var(--accent); margin: 0; }
+.admin-checks label:has(input:disabled) { opacity: .5; cursor: not-allowed; }
+.admin-go { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.admin-go .btn:disabled { opacity: .5; cursor: not-allowed; }
+.admin-confirm { background: var(--yellow); border-color: var(--yellow); color: #1a1400; font-weight: 700; }
+.admin-confirm--danger { background: var(--red); border-color: var(--red); color: #1f0606; }
+.admin-result { margin: 0; font-size: 12px; font-weight: 600; }
+.admin-result--ok { color: var(--green); }
+.admin-result--err { color: var(--red); }
+.admin-hint { color: var(--muted); font-size: 12px; }
+.settings-menu .more-item { flex-wrap: wrap; }
+.more-hint { flex-basis: 100%; padding-left: 21px; color: var(--muted); font-size: 11px; }
+.settings-btn { padding: 0 7px; }
 
 .ev {
   display: grid;

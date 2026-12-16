@@ -1,3 +1,4 @@
+import { doneMessage } from '../src/admin/requests';
 import { classifyActivityPage } from '../src/data/activity';
 import type { BmActivityMessage } from '../src/data/activity';
 import type { UiActions } from '../src/ui/actions';
@@ -194,9 +195,34 @@ const actions: UiActions = {
   saveScoreboardFeedWidth(px) {
     store.set({ scoreboardFeedWidth: px });
   },
-  openActions(bmId) {
-    // Stand-in for Battlemetrics' player page in the warn / kick / ban popup.
-    window.open('/player-frame.html#' + bmId, 'bss-actions', 'popup,width=900,height=600');
+  // Stand-ins for Battlemetrics' API: nothing is sent anywhere.
+  async saveApiToken(token) {
+    await new Promise((r) => setTimeout(r, 300));
+    store.set({ apiTokenSet: !!token?.trim() });
+    return token?.trim()
+      ? { ok: true, message: 'Token saved. It works for this server.' }
+      : { ok: true, message: 'Token removed' };
+  },
+  async banLists() {
+    await new Promise((r) => setTimeout(r, 300));
+    return [
+      {
+        id: 'bl-1',
+        name: 'Sample org bans',
+        defaultIdentifiers: ['steamID', 'eosID'],
+        defaultAutoAdd: true,
+      },
+      {
+        id: 'bl-2',
+        name: 'Shared cheater list',
+        defaultIdentifiers: ['steamID'],
+        defaultAutoAdd: false,
+      },
+    ];
+  },
+  async runAdminAction(req) {
+    await new Promise((r) => setTimeout(r, 500));
+    return { ok: true, message: '(Playground, nothing sent) ' + doneMessage(req) };
   },
 };
 

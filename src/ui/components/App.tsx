@@ -1,6 +1,10 @@
+import { useState } from 'preact/hooks';
+import { BM_TOKEN_PAGE, type AdminResult } from '../../admin/requests';
 import type { UiActions } from '../actions';
 import { useStore, type DashboardView, type UiStore } from '../store';
+import { ColorBlindContext } from './chips';
 import { FeedPanel } from './FeedPanel';
+import { Icon } from './icons';
 import { PlayerPanel } from './PlayerPanel';
 import { ScoreboardView } from './ScoreboardView';
 
@@ -9,6 +13,115 @@ const VIEWS: { id: DashboardView; label: string; title: string }[] = [
   { id: 'new', label: 'Remastered', title: 'RCON Buddy player list and feed' },
   { id: 'scoreboard', label: 'Scoreboard', title: 'Both teams side by side, squad by squad' },
 ];
+
+/**
+ * The admin's Battlemetrics API token, for warn / kick / ban. It's never shown
+ * again once saved; a new one can replace it, or it can be removed.
+ */
+function TokenBox({ store, actions }: { store: UiStore; actions: UiActions }) {
+  const tokenSet = useStore(store, (s) => s.apiTokenSet);
+  const [draft, setDraft] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState<AdminResult | null>(null);
+  const save = async (token: string | null): Promise<void> => {
+    setBusy(true);
+    const r = await actions.saveApiToken(token);
+    setBusy(false);
+    setStatus(r);
+    if (r.ok) setDraft('');
+  };
+  return (
+    <div class="token-box">
+      <p class="token-state">
+        {tokenSet ? 'Saved: warn / kick / ban work from a player’s details.' : 'Not set yet.'}
+        {tokenSet ? (
+          <button class="link-btn" disabled={busy} onClick={() => void save(null)}>
+            Remove
+          </button>
+        ) : null}
+      </p>
+      <div class="token-row">
+        <input
+          class="search token-input"
+          type="password"
+          autoComplete="off"
+          spellcheck={false}
+          placeholder={tokenSet ? 'Paste a new token to replace it' : 'Paste your token'}
+          aria-label="Battlemetrics API token"
+          value={draft}
+          onInput={(e) => setDraft((e.target as HTMLInputElement).value)}
+        />
+        <button
+          class="btn btn--sm"
+          disabled={!draft.trim() || busy}
+          onClick={() => void save(draft)}
+        >
+          {busy ? 'Checking…' : 'Save'}
+        </button>
+      </div>
+      {status ? (
+        <p class={'admin-result ' + (status.ok ? 'admin-result--ok' : 'admin-result--err')}>
+          {status.message}
+        </p>
+      ) : null}
+      <p class="more-hint">
+        Make one on{' '}
+        <a href={BM_TOKEN_PAGE} target="_blank" rel="noopener noreferrer">
+          Battlemetrics’ Developers page
+        </a>{' '}
+        (it needs bans, ban lists and RCON commands). It stays in this browser only, and actions are
+        logged under your name.
+      </p>
+    </div>
+  );
+}
+
+/** Dashboard settings (gear in the top bar): display options and the API token. */
+function SettingsMenu({ store, actions }: { store: UiStore; actions: UiActions }) {
+  const prefs = useStore(store, (s) => s.prefs);
+  const [open, setOpen] = useState(false);
+  return (
+    <div class="more settings">
+      <button
+        class="btn btn--sm settings-btn"
+        aria-expanded={open}
+        aria-label="Settings"
+        title="Settings"
+        onClick={() => setOpen(!open)}
+      >
+        <Icon name="gear" />
+      </button>
+      {open ? (
+        <>
+          <div class="more-scrim" onClick={() => setOpen(false)} />
+          <div class="more-menu settings-menu" role="menu">
+            <div class="more-title">Display</div>
+            <label class="more-item">
+              <input
+                type="checkbox"
+                checked={prefs.noFlash}
+                onChange={() => store.setPrefs({ noFlash: !prefs.noFlash })}
+              />
+              Turn off flashing
+              <span class="more-hint">Joins and team kills get a steady tint instead</span>
+            </label>
+            <label class="more-item">
+              <input
+                type="checkbox"
+                checked={prefs.colorBlind}
+                onChange={() => store.setPrefs({ colorBlind: !prefs.colorBlind })}
+              />
+              Colour-blind friendly colours
+              <span class="more-hint">Blue instead of green; CBL scores go blue → orange</span>
+            </label>
+            <div class="more-title">Battlemetrics API token</div>
+            <TokenBox store={store} actions={actions} />
+          </div>
+        </>
+      ) : null}
+    </div>
+  );
+}
 
 /**
  * Top bar, the same in every view so the view switch never moves: server, map,
@@ -63,6 +176,7 @@ function Header({ store, actions }: { store: UiStore; actions: UiActions }) {
           </button>
         ))}
       </div>
+      <SettingsMenu store={store} actions={actions} />
     </header>
   );
 }
@@ -79,23 +193,32 @@ function Toast({ store }: { store: UiStore }) {
 export function App({ store, actions }: { store: UiStore; actions: UiActions }) {
   const accent = useStore(store, (s) => s.serverAccent);
   const view = useStore(store, (s) => s.view);
+  const noFlash = useStore(store, (s) => s.prefs.noFlash);
+  const colorBlind = useStore(store, (s) => s.prefs.colorBlind);
   return (
-    <div class="app-wrap">
-      <div
-        class={'app' + (view === 'classic' ? ' app--bar-only' : '')}
-        style={{ '--server-accent': accent }}
-      >
-        <Header store={store} actions={actions} />
-        {view === 'new' ? (
-          <div class="body">
-            <PlayerPanel store={store} actions={actions} />
-            <FeedPanel store={store} actions={actions} />
-          </div>
-        ) : view === 'scoreboard' ? (
-          <ScoreboardView store={store} actions={actions} />
-        ) : null}
+    <ColorBlindContext.Provider value={colorBlind}>
+      <div class="app-wrap">
+        <div
+          class={
+            'app' +
+            (view === 'classic' ? ' app--bar-only' : '') +
+            (noFlash ? ' app--calm' : '') +
+            (colorBlind ? ' app--cb' : '')
+          }
+          style={{ '--server-accent': accent }}
+        >
+          <Header store={store} actions={actions} />
+          {view === 'new' ? (
+            <div class="body">
+              <PlayerPanel store={store} actions={actions} />
+              <FeedPanel store={store} actions={actions} />
+            </div>
+          ) : view === 'scoreboard' ? (
+            <ScoreboardView store={store} actions={actions} />
+          ) : null}
+        </div>
+        <Toast store={store} />
       </div>
-      <Toast store={store} />
-    </div>
+    </ColorBlindContext.Provider>
   );
 }

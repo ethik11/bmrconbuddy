@@ -26,7 +26,7 @@ import { storageGet, storageSet } from '../platform/storage';
 import { lookupServerIdentity } from '../server-config';
 import type { CblPayload } from '../types';
 import type { UiActions } from '../ui/actions';
-import { openActionWindow } from './action-window';
+import { AdminApi, hasApiToken } from './admin-api';
 import { riskReasons, type CblState } from '../ui/model';
 import { mountDashboard } from '../ui/mount';
 import { UI_ZOOM } from '../ui/styles';
@@ -198,6 +198,8 @@ export class NewDashboard {
   private lastInputs: unknown[] = [];
   /** SteamIDs already sent to the archiver for being flagged (this page load). */
   private flaggedSent = new Set<string>();
+  /** Warn / kick / ban for this server, with the admin's API token. */
+  private admin: AdminApi | null = null;
 
   constructor(
     private readonly cbl: () => CblReputationService | null,
@@ -220,8 +222,10 @@ export class NewDashboard {
       view: this.view(),
       scoreboardFeedWidth: savedFeedWidth(),
       prefs: restorePrefs(storageGet<unknown>(PREFS_KEY, null)),
+      apiTokenSet: hasApiToken(),
     });
     this.store = store;
+    this.admin = new AdminApi(serverId);
     this.live = createLiveAdapter(
       store,
       serverId,
@@ -299,6 +303,7 @@ export class NewDashboard {
     document.documentElement.removeAttribute(DASHBOARD_VIEW_ATTR);
     this.store = null;
     this.live = null;
+    this.admin = null;
     this.serverId = null;
     this.cblRequested.clear();
     this.lastWsAt = 0;
@@ -546,7 +551,16 @@ export class NewDashboard {
         storageSet(SCOREBOARD_FEED_KEY, px);
         this.store?.set({ scoreboardFeedWidth: px });
       },
-      openActions: (bmId) => openActionWindow('/rcon/players/' + encodeURIComponent(bmId)),
+      saveApiToken: async (token) => {
+        if (!this.admin) return { ok: false, message: 'Open a server first' };
+        const r = await this.admin.saveToken(token);
+        this.store?.set({ apiTokenSet: hasApiToken() });
+        return r;
+      },
+      banLists: () =>
+        this.admin ? this.admin.banLists() : Promise.reject(new Error('Open a server first')),
+      runAdminAction: async (req) =>
+        this.admin ? this.admin.run(req) : { ok: false, message: 'Open a server first' },
     };
   }
 }

@@ -1,12 +1,13 @@
+import type { AdminRequest, AdminResult, BanListOption } from '../admin/requests';
 import type { DashboardView } from './store';
 
 /**
  * Side effects the UI can ask for. The userscript wires these to GM clipboard /
- * Battlemetrics navigation; the playground wires them to harmless stand-ins.
+ * Battlemetrics navigation and Battlemetrics' API; the playground wires them to
+ * harmless stand-ins.
  *
- * Nothing here performs an admin action. The warn / kick / ban window shows
- * Battlemetrics' own player page; the admin picks and confirms any action there,
- * in Battlemetrics' UI.
+ * Admin actions (warn / kick / ban) only run after the admin confirms them in
+ * the player's details, and only with their own Battlemetrics API token.
  */
 export interface UiActions {
   copy(text: string, label: string): void;
@@ -20,9 +21,10 @@ export interface UiActions {
   setView(view: DashboardView): void;
   /** Remember the Scoreboard panel widths (px) after the admin drags a divider; null resets. */
   saveScoreboardFeedWidth(px: number | null): void;
-  /**
-   * Open the warn / kick / ban window: Battlemetrics' own player page in a
-   * compact popup, where the admin picks and confirms the action.
-   */
-  openActions(bmId: string): void;
+  /** Save the admin's Battlemetrics API token (null removes it); says whether it works. */
+  saveApiToken(token: string | null): Promise<AdminResult>;
+  /** Ban lists the token can add bans to. */
+  banLists(): Promise<BanListOption[]>;
+  /** Send a confirmed warn / kick / ban. */
+  runAdminAction(req: AdminRequest): Promise<AdminResult>;
 }

@@ -1,8 +1,14 @@
+import { createContext } from 'preact';
+import { useContext } from 'preact/hooks';
 import { cblChipColors, displayFlagName, type UiPlayer } from '../model';
+
+/** Colour-blind friendly chip colours (the dashboard's display setting). */
+export const ColorBlindContext = createContext(false);
 import { Icon } from './icons';
 
 /** CBL score chip, coloured green (low) → red (high) like the original chips. */
 function CblChip({ p }: { p: UiPlayer }) {
+  const colorBlind = useContext(ColorBlindContext);
   const c = p.cbl;
   if (c.kind === 'loading') return p.steamId64 ? <span class="chip chip--muted">CBL …</span> : null;
   if (c.kind !== 'ok') return null;
@@ -13,7 +19,7 @@ function CblChip({ p }: { p: UiPlayer }) {
   ]
     .filter(Boolean)
     .join(' · ');
-  const colors = cblChipColors(c.severity);
+  const colors = cblChipColors(c.severity, colorBlind);
   return (
     <span
       class="chip chip--cbl"
@@ -68,12 +74,13 @@ export function PlayerChips({ p }: { p: UiPlayer }) {
  * a one-line row (squad leader is the row's star, so it isn't repeated here).
  */
 export function CompactChips({ p }: { p: UiPlayer }) {
+  const colorBlind = useContext(ColorBlindContext);
   const c = p.cbl;
   const cbl =
     c.kind === 'ok' ? (
       <span
         class="chip chip--xs chip--cbl"
-        style={cblChipColors(c.severity)}
+        style={cblChipColors(c.severity, colorBlind)}
         title={
           'Community Ban List' +
           (c.reputationPoints != null ? ' · reputation points ' + c.reputationPoints : '') +

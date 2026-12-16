@@ -76,6 +76,7 @@ function FlagStrip({ p }: { p: UiPlayer }) {
 
 function ScoreRow({
   p,
+  store,
   open,
   focused,
   evidence,
@@ -84,6 +85,7 @@ function ScoreRow({
   teamkillAt,
 }: {
   p: UiPlayer;
+  store: UiStore;
   open: boolean;
   /** This player is being jumped to: scroll here once their details are open. */
   focused: boolean;
@@ -167,12 +169,7 @@ function ScoreRow({
       </div>
       {open ? (
         <div class="sb-detail">
-          <PlayerDetail
-            p={p}
-            actions={actions}
-            evidence={evidence}
-            onActions={() => actions.openActions(p.bmId)}
-          />
+          <PlayerDetail p={p} store={store} actions={actions} evidence={evidence} />
         </div>
       ) : null}
     </>
@@ -181,6 +178,7 @@ function ScoreRow({
 
 function TeamTable({
   t,
+  store,
   openId,
   focused,
   evidence,
@@ -192,6 +190,7 @@ function TeamTable({
   onFlaggedOnly,
 }: {
   t: ScoreboardTeam;
+  store: UiStore;
   /** Show only this team's flagged players. */
   flaggedOnly: boolean;
   onFlaggedOnly: () => void;
@@ -269,6 +268,7 @@ function TeamTable({
                 <ScoreRow
                   key={p.bmId}
                   p={p}
+                  store={store}
                   open={openId === p.bmId}
                   focused={focused === p.bmId}
                   evidence={p.steamId64 ? evidence[p.steamId64] : undefined}
@@ -400,6 +400,7 @@ export function ScoreboardView({ store, actions }: { store: UiStore; actions: Ui
   const table = (t: ScoreboardTeam) => (
     <TeamTable
       t={t}
+      store={store}
       openId={openId}
       focused={focused}
       evidence={evidence}

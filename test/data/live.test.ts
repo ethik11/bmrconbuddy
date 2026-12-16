@@ -4,6 +4,7 @@ import {
   blankPlayer,
   createLiveAdapter,
   rosterFromServerPayload,
+  vacBanCount,
 } from '../../src/data/live';
 import { UiStore } from '../../src/ui/store';
 
@@ -103,6 +104,30 @@ const serverPayload = {
     identifier('i3', 'steamID', '76561198000010002'),
   ],
 };
+
+describe('vacBanCount', () => {
+  it.each([
+    // [NumberOfVACBans, NumberOfGameBans, VACBanned, expected]
+    [2, 1, true, 1], // Steam profile: 1 VAC ban, 1 game ban
+    [1, 1, true, 1],
+    [1, 0, true, 1],
+    [3, 1, true, 2],
+    [1, 2, true, 1],
+    [0, 1, false, 0], // game ban only
+    [1, 1, false, 0],
+    [0, 0, false, 0],
+  ])('%i VAC / %i game ban, VACBanned %s → %i', (vac, game, banned, want) => {
+    expect(
+      vacBanCount({ NumberOfVACBans: vac, NumberOfGameBans: game, VACBanned: banned }, game),
+    ).toBe(want);
+  });
+
+  it('copes with missing fields', () => {
+    expect(vacBanCount({ VACBanned: true }, 0)).toBe(1);
+    expect(vacBanCount({}, 0)).toBe(0);
+    expect(vacBanCount({ NumberOfVACBans: 2 }, 0)).toBe(2);
+  });
+});
 
 describe('rosterFromServerPayload', () => {
   it('builds players from sessions, metadata and identifiers', () => {

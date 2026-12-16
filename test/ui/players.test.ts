@@ -150,6 +150,9 @@ describe('display helpers', () => {
     expect(cblChipColors(0).background).toContain('hsl(118,');
     expect(cblChipColors(1).background).toContain('hsl(0,');
     expect(cblChipColors(0.9).color).toBe('#f8fafc');
+    // Colour-blind scale: sky blue (low) → orange (high), never green.
+    expect(cblChipColors(0, true).background).toContain('rgb(86,180,233)');
+    expect(cblChipColors(1, true).background).toContain('rgb(230,120,20)');
   });
 
   it('flashes a row for the first 60 seconds after joining, in step with the join', () => {
