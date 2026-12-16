@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { BAN_RULES, hiddenBanList, isCblList } from '../../admin/ban-reasons';
 import {
@@ -19,6 +20,7 @@ import {
 import type { UiActions } from '../actions';
 import type { UiPlayer } from '../model';
 import { useStore, type UiStore } from '../store';
+import { Icon } from './icons';
 import { TokenBox } from './TokenBox';
 
 const KINDS: { id: AdminActionKind; label: string }[] = [
@@ -35,6 +37,43 @@ const OTHER = 'other';
 
 /** The last ban list used, so the next ban starts on it (this page only). */
 let lastBanListId = '';
+
+/** What's filled in, kept per player while the page is open. */
+export interface AdminDraft {
+  kind: AdminActionKind;
+  text: string;
+  rule: string;
+  note: string;
+  duration: number | null;
+  custom: boolean;
+  customN: string;
+  customUnit: string;
+}
+
+/**
+ * Drafts by bmId. The panel is redrawn from scratch when its row moves (a squad
+ * change, a disconnect), so what was typed lives here, not in the panel.
+ */
+const drafts = new Map<string, AdminDraft>();
+
+/** Open Mod Tools on a player with this filled in (e.g. a reply to their !admin). */
+export function setAdminDraft(bmId: string, draft: Partial<AdminDraft>): void {
+  drafts.set(bmId, { ...blankDraft(draft.kind ?? 'warn'), ...draft });
+}
+
+function blankDraft(kind: AdminActionKind): AdminDraft {
+  // Permanent first, like Battlemetrics' ban page (an empty "Banned until").
+  return {
+    kind,
+    text: '',
+    rule: '',
+    note: '',
+    duration: null,
+    custom: false,
+    customN: '',
+    customUnit: 'day',
+  };
+}
 
 function ownIds(defaults: string[] | null): BanIdentifierType[] {
   const ids = (defaults ?? []).filter(
@@ -67,15 +106,21 @@ export function AdminPanel({
   const tokenSet = useStore(store, (s) => s.apiTokenSet);
   const sendingHere = useStore(store, (s) => s.adminSending);
   const gone = !!p.leftAt;
-  const [kind, setKind] = useState<AdminActionKind>(gone ? 'ban' : 'warn');
-  const [text, setText] = useState('');
-  const [rule, setRule] = useState('');
-  const [note, setNote] = useState('');
-  // Permanent first, like Battlemetrics' ban page (an empty "Banned until").
-  const [duration, setDuration] = useState<number | null>(null);
-  const [custom, setCustom] = useState(false);
-  const [customN, setCustomN] = useState('');
-  const [customUnit, setCustomUnit] = useState('day');
+  const [start] = useState(() => {
+    const d = drafts.get(p.bmId) ?? blankDraft(gone ? 'ban' : 'warn');
+    return gone && d.kind !== 'ban' ? { ...d, kind: 'ban' as const } : d;
+  });
+  const [kind, setKind] = useState<AdminActionKind>(start.kind);
+  const [text, setText] = useState(start.text);
+  const [rule, setRule] = useState(start.rule);
+  const [note, setNote] = useState(start.note);
+  const [duration, setDuration] = useState<number | null>(start.duration);
+  const [custom, setCustom] = useState(start.custom);
+  const [customN, setCustomN] = useState(start.customN);
+  const [customUnit, setCustomUnit] = useState(start.customUnit);
+  useEffect(() => {
+    drafts.set(p.bmId, { kind, text, rule, note, duration, custom, customN, customUnit });
+  }, [p.bmId, kind, text, rule, note, duration, custom, customN, customUnit]);
   const [lists, setLists] = useState<BanListOption[] | null>(null);
   const [listError, setListError] = useState<string | null>(null);
   const [listId, setListId] = useState('');
@@ -100,7 +145,7 @@ export function AdminPanel({
         if (pick) chooseList(pick);
         if (!got.length) setListError('Your token has no ban lists to add to.');
       },
-      (e: unknown) => live && setListError((e as Error).message || "Couldn't load ban lists"),
+      (e: unknown) => live && setListError((e as Error).message || "Couldn't load ban lists."),
     );
     return () => {
       live = false;
@@ -196,6 +241,7 @@ export function AdminPanel({
       setText('');
       setRule('');
       setNote('');
+      drafts.delete(sent.target.bmId);
     });
   }
 
@@ -204,9 +250,10 @@ export function AdminPanel({
     return (
       <div class="admin-panel" onClick={stop}>
         <p class="admin-empty">
-          Mod Tools needs your own Battlemetrics token. It takes a minute, once.{' '}
+          Mod Tools needs your own BattleMetrics API token. Setup takes about a minute and is only
+          needed once.{' '}
           <a href={actions.profileUrl(p.bmId)} target="_blank" rel="noopener noreferrer">
-            Open on Battlemetrics instead
+            Open their BattleMetrics profile instead
           </a>
         </p>
         <TokenBox store={store} actions={actions} />
@@ -216,45 +263,164 @@ export function AdminPanel({
 
   const toggleId = (t: BanIdentifierType): void =>
     setIds(ids.includes(t) ? ids.filter((x) => x !== t) : [...ids, t]);
-  const textField = (label: string, placeholder: string) => (
-    <label class="admin-field">
-      <span>{label}</span>
+  // A field: its label line (which may carry a short note on the right), then the control.
+  const field = (label: string, control: ComponentChildren, note?: ComponentChildren) => (
+    <div class="admin-field">
+      <div class="admin-field-head">
+        <span class="admin-label">{label}</span>
+        {note ?? null}
+      </div>
+      {control}
+    </div>
+  );
+  const typed = (placeholder: string, label: string) => (
+    <input
+      class="admin-input admin-text"
+      type="text"
+      maxLength={200}
+      value={text}
+      placeholder={placeholder}
+      aria-label={label}
+      onInput={(e) => {
+        setText((e.target as HTMLInputElement).value);
+        edited();
+      }}
+    />
+  );
+  // "Other" swaps the rule list for a text box in the same spot, with a way back.
+  const ruleControl =
+    rule === OTHER ? (
+      <div class="admin-swap">
+        {typed('What they did (shown to the player)', 'Reason')}
+        <button
+          type="button"
+          class="icon-btn"
+          title="Back to the rule list"
+          aria-label="Back to the rule list"
+          onClick={() => {
+            setRule('');
+            setText('');
+            edited();
+          }}
+        >
+          <Icon name="close" />
+        </button>
+      </div>
+    ) : (
+      <select
+        class="admin-input admin-rule"
+        aria-label="Rule"
+        onChange={(e) => {
+          setRule((e.target as HTMLSelectElement).value);
+          edited();
+        }}
+      >
+        <option value="" selected={!rule}>
+          Pick the rule…
+        </option>
+        {BAN_RULES.map((r) => (
+          <option key={r} value={r} selected={r === rule}>
+            {r}
+          </option>
+        ))}
+        <option value={OTHER} selected={rule === OTHER}>
+          Other (type a reason)
+        </option>
+      </select>
+    );
+  // "Custom…" swaps the length list for a number and unit in the same spot.
+  const lengthControl = custom ? (
+    <div class="admin-swap">
       <input
-        class="admin-input"
-        type="text"
-        maxLength={200}
-        value={text}
-        placeholder={placeholder}
+        class="admin-input admin-custom-n"
+        type="number"
+        min="1"
+        step="1"
+        value={customN}
+        placeholder="How many"
+        aria-label="How many"
         onInput={(e) => {
-          setText((e.target as HTMLInputElement).value);
+          setCustomN((e.target as HTMLInputElement).value);
           edited();
         }}
       />
-    </label>
-  );
-
-  // One rule list for kicks and bans; the pick becomes the reason.
-  const ruleSelect = (
+      <select
+        class="admin-input admin-custom-unit"
+        aria-label="Unit"
+        onChange={(e) => {
+          setCustomUnit((e.target as HTMLSelectElement).value);
+          edited();
+        }}
+      >
+        {BAN_UNITS.map((u) => (
+          <option key={u.id} value={u.id} selected={u.id === customUnit}>
+            {u.many}
+          </option>
+        ))}
+      </select>
+      <button
+        type="button"
+        class="icon-btn"
+        title="Back to the set lengths"
+        aria-label="Back to the set lengths"
+        onClick={() => {
+          setCustom(false);
+          edited();
+        }}
+      >
+        <Icon name="close" />
+      </button>
+    </div>
+  ) : (
     <select
-      class="admin-input admin-rule"
+      class="admin-input admin-length"
+      aria-label="Length"
       onChange={(e) => {
-        setRule((e.target as HTMLSelectElement).value);
+        const v = (e.target as HTMLSelectElement).value;
+        setCustom(v === 'custom');
+        if (v !== 'custom') setDuration(v === 'perm' ? null : Number(v));
         edited();
       }}
     >
-      <option value="" selected={!rule}>
-        Pick the rule…
-      </option>
-      {BAN_RULES.map((r) => (
-        <option key={r} value={r} selected={r === rule}>
-          {r}
+      {[...BAN_DURATIONS].reverse().map((d) => (
+        <option
+          key={d.label}
+          value={d.ms == null ? 'perm' : String(d.ms)}
+          selected={!custom && d.ms === duration}
+        >
+          {d.label}
         </option>
       ))}
-      <option value={OTHER} selected={rule === OTHER}>
-        Other (type it)
+      <option value="custom" selected={custom}>
+        Custom…
       </option>
     </select>
   );
+  const listNote = listError ? (
+    <span class="admin-field-note admin-field-note--err" title={listError}>
+      {listError}{' '}
+      <button type="button" class="link-btn" onClick={() => setListError(null)}>
+        Retry
+      </button>
+    </span>
+  ) : cbl ? (
+    <span class="admin-field-note admin-field-note--caution admin-cbl">
+      CBL bans must follow the{' '}
+      <a href={CBL_GUIDELINES} target="_blank" rel="noopener noreferrer">
+        CBL guidelines
+      </a>
+    </span>
+  ) : null;
+  const reasonText = ban.crime.trim() && lengthSet ? banReason(ban) : '';
+
+  // One status line under the buttons, always there: sending, then the result, else
+  // what's still missing. Long text is cut to one line; the full text is its tooltip.
+  const hint = shownProblem && (kind === 'ban' || text || rule) ? shownProblem : '';
+  const status = busy
+    ? { tone: 'busy', text: 'Sending… The result will show as a notification.' }
+    : result
+      ? { tone: result.ok ? 'ok' : 'err', text: result.message }
+      : { tone: 'hint', text: hint };
 
   return (
     <div class="admin-panel" onClick={stop}>
@@ -264,7 +430,7 @@ export function AdminPanel({
             key={k.id}
             aria-pressed={kind === k.id}
             disabled={gone && k.id !== 'ban'}
-            title={gone && k.id !== 'ban' ? "They've left the server" : undefined}
+            title={gone && k.id !== 'ban' ? "They're not on the server" : undefined}
             onClick={() => pickKind(k.id)}
           >
             {k.label}
@@ -272,23 +438,18 @@ export function AdminPanel({
         ))}
       </div>
 
-      {kind === 'warn' ? textField('Message', 'The warning they see on screen') : null}
-      {kind === 'kick' ? (
-        <>
-          <label class="admin-field">
-            <span>Kick reason</span>
-            {ruleSelect}
-          </label>
-          {rule === OTHER ? textField('Reason', 'What they did (shown to the player)') : null}
-        </>
-      ) : null}
+      {kind === 'warn'
+        ? field('Warning message', typed('The warning they see on screen', 'Warning message'))
+        : null}
+      {kind === 'kick' ? field('Kick reason', ruleControl) : null}
 
       {kind === 'ban' ? (
         <>
-          <label class="admin-field">
-            <span>Ban list</span>
+          {field(
+            'Ban list',
             <select
-              class="admin-input admin-list"
+              class={'admin-input admin-list' + (cbl ? ' admin-input--caution' : '')}
+              aria-label="Ban list"
               disabled={!lists?.length}
               onChange={(e) => {
                 const l = lists?.find((x) => x.id === (e.target as HTMLSelectElement).value);
@@ -302,96 +463,28 @@ export function AdminPanel({
                   {l.name}
                 </option>
               ))}
-            </select>
-          </label>
-          {listError ? <p class="admin-result admin-result--err">{listError}</p> : null}
-          {cbl ? (
-            <p class="admin-cbl">
-              CBL bans must follow the{' '}
-              <a href={CBL_GUIDELINES} target="_blank" rel="noopener noreferrer">
-                CBL guidelines
-              </a>
-              .
-            </p>
-          ) : null}
+            </select>,
+            listNote,
+          )}
           <div class="admin-row">
-            <label class="admin-field">
-              <span>Rule broken</span>
-              {ruleSelect}
-            </label>
-            <label class="admin-field">
-              <span>Length</span>
-              <select
-                class="admin-input admin-length"
-                onChange={(e) => {
-                  const v = (e.target as HTMLSelectElement).value;
-                  setCustom(v === 'custom');
-                  if (v !== 'custom') setDuration(v === 'perm' ? null : Number(v));
-                  edited();
-                }}
-              >
-                {[...BAN_DURATIONS].reverse().map((d) => (
-                  <option
-                    key={d.label}
-                    value={d.ms == null ? 'perm' : String(d.ms)}
-                    selected={!custom && d.ms === duration}
-                  >
-                    {d.label}
-                  </option>
-                ))}
-                <option value="custom" selected={custom}>
-                  Custom…
-                </option>
-              </select>
-            </label>
+            {field('Rule broken', ruleControl)}
+            {field('Length', lengthControl)}
           </div>
-          {custom ? (
-            <div class="admin-field">
-              <span>Custom length</span>
-              <div class="admin-custom">
-                <input
-                  class="admin-input admin-custom-n"
-                  type="number"
-                  min="1"
-                  step="1"
-                  value={customN}
-                  placeholder="How many"
-                  onInput={(e) => {
-                    setCustomN((e.target as HTMLInputElement).value);
-                    edited();
-                  }}
-                />
-                <select
-                  class="admin-input admin-custom-unit"
-                  onChange={(e) => {
-                    setCustomUnit((e.target as HTMLSelectElement).value);
-                    edited();
-                  }}
-                >
-                  {BAN_UNITS.map((u) => (
-                    <option key={u.id} value={u.id} selected={u.id === customUnit}>
-                      {u.many}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-          ) : null}
-          {rule === OTHER ? textField('Reason', 'What they did (shown to the player)') : null}
-          {ban.crime.trim() && lengthSet ? (
-            <p class="admin-preview">
-              <span>Ban reason, filled in for you</span> {banReason(ban)}
-            </p>
-          ) : null}
+          <p class="admin-preview" title={reasonText || 'Filled in from the rule and length'}>
+            <span class="admin-label">Ban reason</span>
+            <span class={reasonText ? '' : 'muted'}>
+              {reasonText || 'Filled in from the rule and length'}
+            </span>
+          </p>
           <div class="admin-checks">
-            <label title={p.steamId64 ?? 'No SteamID known'}>
+            <label title={p.steamId64 ?? 'No SteamID64 known'}>
               <input
                 type="checkbox"
                 checked={ids.includes('steamID') && !!p.steamId64}
                 disabled={!p.steamId64}
                 onChange={() => toggleId('steamID')}
               />
-              SteamID
+              SteamID64
             </label>
             <label title={p.eosId ?? 'No EOS ID known'}>
               <input
@@ -406,22 +499,13 @@ export function AdminPanel({
               <input type="checkbox" checked={orgWide} onChange={() => setOrgWide(!orgWide)} />
               Whole organization
             </label>
-            <label title="Battlemetrics adds new IDs this player shows up with to the ban">
+            <label title="BattleMetrics adds any new IDs this player uses to the ban">
               <input type="checkbox" checked={autoAdd} onChange={() => setAutoAdd(!autoAdd)} />
               Auto-add new IDs
             </label>
           </div>
-          <div class="admin-field">
-            <div class="admin-note-head">
-              <span>Ban note</span>
-              <button
-                type="button"
-                class="btn btn--sm admin-copy"
-                onClick={() => actions.copy(noteText.trimEnd(), 'Ban info')}
-              >
-                Copy
-              </button>
-            </div>
+          {field(
+            'Ban note',
             <textarea
               class="admin-input admin-note"
               rows={7}
@@ -431,29 +515,27 @@ export function AdminPanel({
                 setNote((e.target as HTMLTextAreaElement).value);
                 edited();
               }}
-            />
-            <p class="admin-note-hint">
-              Add any extra details after &ldquo;Evidence/Note:&rdquo;. Saved on their Battlemetrics
-              profile.
-            </p>
-          </div>
+            />,
+            <button
+              type="button"
+              class="link-btn admin-copy"
+              onClick={() => actions.copy(noteText.trimEnd(), 'ban note')}
+            >
+              Copy
+            </button>,
+          )}
+          <p class="admin-hint-line">
+            Add any extra details after "Evidence/Note:". The note is saved on their BattleMetrics
+            profile.
+          </p>
         </>
       ) : null}
 
       <div class="admin-go">
         {confirming ? (
-          <>
-            <button
-              class={'btn admin-confirm' + (kind === 'warn' ? '' : ' admin-confirm--danger')}
-              disabled={busy}
-              onClick={send}
-            >
-              {'Confirm: ' + verb.toLowerCase() + ' ' + p.name}
-            </button>
-            <button class="btn" onClick={() => setConfirming(false)}>
-              Cancel
-            </button>
-          </>
+          <button class="btn admin-cancel" onClick={() => setConfirming(false)}>
+            Cancel
+          </button>
         ) : (
           <button
             class="btn btn--action"
@@ -465,36 +547,39 @@ export function AdminPanel({
               setConfirming(true);
             }}
           >
-            {verb} {p.name}…
+            <span>
+              {verb} {p.name}…
+            </span>
           </button>
         )}
-        {busy ? (
-          <span class="admin-hint" role="status">
-            Sending… carry on, the result pops up when Battlemetrics answers.
-          </span>
-        ) : result ? (
-          <span
-            class={'admin-result ' + (result.ok ? 'admin-result--ok' : 'admin-result--err')}
-            role="status"
-          >
-            {result.message}
-          </span>
-        ) : shownProblem && (kind === 'ban' || text || rule) ? (
-          <span class="admin-hint">{shownProblem}</span>
-        ) : null}
+        <button
+          class={
+            'btn admin-confirm' +
+            (kind === 'warn' ? '' : ' admin-confirm--danger') +
+            (confirming ? '' : ' is-hidden')
+          }
+          disabled={!confirming || busy}
+          aria-hidden={!confirming}
+          tabIndex={confirming ? 0 : -1}
+          onClick={send}
+        >
+          <span>{'Confirm: ' + verb.toLowerCase() + ' ' + p.name}</span>
+        </button>
       </div>
-
-      {post ? (
-        <div class="admin-post">
-          <div class="admin-post-head">
-            <span>For Discord</span>
-            <button class="btn btn--sm" onClick={() => actions.copy(post, 'Ban info')}>
-              Copy
-            </button>
-          </div>
-          <pre>{post}</pre>
-        </div>
-      ) : null}
+      <p class={'status status--' + status.tone} role="status" title={status.text || undefined}>
+        {busy ? <span class="spinner" aria-hidden="true" /> : null}
+        <span class="status-text">{status.text || '\u00a0'}</span>
+        {post && !busy ? (
+          <button
+            type="button"
+            class="link-btn admin-post"
+            title={post}
+            onClick={() => actions.copy(post, 'Discord post')}
+          >
+            Copy Discord post
+          </button>
+        ) : null}
+      </p>
     </div>
   );
 }

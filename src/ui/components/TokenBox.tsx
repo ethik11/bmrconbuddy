@@ -4,22 +4,26 @@ import type { UiActions } from '../actions';
 import { useStore, type UiStore } from '../store';
 
 /**
- * The admin's own Battlemetrics API token, for Mod Tools (warn / kick / ban), in
+ * The admin's own BattleMetrics API token, for Mod Tools (warn / kick / ban), in
  * Settings and inside Mod Tools until one is saved. Setting up takes a minute: the
- * link opens Battlemetrics with exactly the right permissions ticked. A saved token
+ * link opens BattleMetrics with exactly the right permissions ticked. A saved token
  * is never shown again; a new one can replace it, or it can be removed.
+ *
+ * Nothing above the input moves while it's open (the steps keep the state they
+ * opened with), and every message goes in the one status line under it.
  */
 export function TokenBox({ store, actions }: { store: UiStore; actions: UiActions }) {
   const tokenSet = useStore(store, (s) => s.apiTokenSet);
   const problem = useStore(store, (s) => s.apiTokenProblem);
+  const [stepsOpen] = useState(!tokenSet);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState<AdminResult | null>(null);
+  const [result, setResult] = useState<AdminResult | null>(null);
   const save = async (token: string | null): Promise<void> => {
     setBusy(true);
     const r = await actions.saveApiToken(token);
     setBusy(false);
-    setStatus(r);
+    setResult(r);
     if (r.ok) setDraft('');
   };
   const setup = (text: string) => (
@@ -27,24 +31,31 @@ export function TokenBox({ store, actions }: { store: UiStore; actions: UiAction
       {text}
     </a>
   );
+  // Already in Settings, so "Check it in Settings" would send them where they are.
+  const bad = problem
+    ? "This token doesn't work: " + problem.replace(/ Check it in Settings\.$/, '')
+    : '';
+  const status = busy
+    ? { tone: 'busy', text: 'Checking with BattleMetrics…' }
+    : result && !(result.ok && bad)
+      ? { tone: result.ok ? 'ok' : 'err', text: result.message }
+      : tokenSet
+        ? bad
+          ? { tone: 'err', text: bad }
+          : { tone: 'ok', text: 'Token saved.' }
+        : { tone: 'hint', text: 'No token saved yet.' };
   return (
     <div class="token-box">
-      {tokenSet ? (
-        <p class={'token-state' + (problem ? ' token-state--bad' : '')}>
-          {problem
-            ? 'Saved, but Battlemetrics didn’t accept it: ' + problem
-            : 'Saved: Mod Tools work from a player’s details.'}
-          <button class="link-btn" disabled={busy} onClick={() => void save(null)}>
-            Remove
-          </button>
-        </p>
-      ) : (
+      <details class="token-more" open={stepsOpen}>
+        <summary>
+          {tokenSet ? 'How to make a new token' : 'How to get a token (about a minute)'}
+        </summary>
         <ol class="token-steps">
-          <li>{setup('Get your token')}: Battlemetrics opens with the right boxes ticked.</li>
-          <li>Name it (e.g. RCON Buddy), press Create Token and copy it.</li>
-          <li>Paste it here and press Save.</li>
+          <li>{setup('Get your token')}: BattleMetrics opens with the right permissions ticked.</li>
+          <li>Name it (e.g. RCON Buddy), click Create Token and copy it.</li>
+          <li>Paste it below and click Save.</li>
         </ol>
-      )}
+      </details>
       <div class="token-row">
         <input
           class="search token-input"
@@ -52,26 +63,30 @@ export function TokenBox({ store, actions }: { store: UiStore; actions: UiAction
           autoComplete="off"
           spellcheck={false}
           placeholder={tokenSet ? 'Paste a new token to replace it' : 'Paste your token'}
-          aria-label="Battlemetrics API token"
+          aria-label="BattleMetrics API token"
           value={draft}
           onInput={(e) => setDraft((e.target as HTMLInputElement).value)}
         />
         <button
-          class="btn btn--sm"
+          class="btn token-save"
           disabled={!draft.trim() || busy}
           onClick={() => void save(draft)}
         >
-          {busy ? 'Checking…' : 'Save'}
+          Save
         </button>
       </div>
-      {status ? (
-        <p class={'admin-result ' + (status.ok ? 'admin-result--ok' : 'admin-result--err')}>
-          {status.message}
-        </p>
-      ) : null}
-      <p class="more-hint">
-        {tokenSet ? <>{setup('Make a new one')}. </> : null}
-        It stays in this browser only, and actions are logged under your name.
+      <p class={'status status--' + status.tone} role="status" title={status.text}>
+        {busy ? <span class="spinner" aria-hidden="true" /> : null}
+        <span class="status-text">{status.text}</span>
+        {tokenSet && !busy ? (
+          <button class="link-btn token-remove" onClick={() => void save(null)}>
+            Remove
+          </button>
+        ) : null}
+      </p>
+      <p class="more-hint more-hint--flush">
+        Your token stays in this browser only, and your actions are logged under your BattleMetrics
+        name.
       </p>
     </div>
   );

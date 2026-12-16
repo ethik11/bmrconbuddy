@@ -250,10 +250,10 @@ describe('Scoreboard view', () => {
     const root = mount(store);
 
     expect(root.querySelector('.match')!.textContent).toContain('Narva RAAS v1');
-    expect(root.querySelector('.match')!.textContent).toContain('queue 3');
+    expect(root.querySelector('.match')!.textContent).toContain('3 in queue');
     const team1 = root.querySelector('.sb-team--1')!;
     expect(team1.querySelector('.sb-faction')!.textContent).toBe('USA');
-    expect(team1.querySelector('.sb-flagged')!.textContent).toContain('1 flagged');
+    expect(team1.querySelector('.sb-flagged')!.textContent).toContain('Attention 1');
     expect(team1.querySelector('.sb-squad')!.textContent).toContain('Squad 1');
     const rows = [...team1.querySelectorAll('.sb-row')];
     expect(rows.map((r) => r.querySelector('.sb-name')!.textContent)).toEqual(['Alder', 'Moss']);
@@ -602,12 +602,13 @@ describe('Mod Tools in the player details', () => {
     store.set({ apiTokenProblem: 'You are not allowed to do that.' });
     root.querySelector<HTMLButtonElement>('.settings-btn')!.click();
     await tick();
-    const state = root.querySelector('.token-state')!;
-    expect(state.classList.contains('token-state--bad')).toBe(true);
-    expect(state.textContent).toContain('didn’t accept it: You are not allowed to do that.');
+    const state = root.querySelector('.token-box .status')!;
+    expect(state.classList.contains('status--err')).toBe(true);
+    expect(state.textContent).toContain("This token doesn't work: You are not allowed to do that.");
     store.set({ apiTokenProblem: null });
     await tick();
-    expect(root.querySelector('.token-state')!.textContent).toContain('Saved: Mod Tools');
+    expect(root.querySelector('.token-box .status')!.textContent).toContain('Token saved.');
+    expect(root.querySelector('.token-box .token-remove')).not.toBeNull();
   });
 
   it('without a token, sets one up right there, permissions pre-ticked', async () => {
@@ -650,7 +651,7 @@ describe('Mod Tools in the player details', () => {
         message: 'Follow your SL',
       },
     ]);
-    expect(root.querySelector('.admin-result--ok')!.textContent).toBe('Done it');
+    expect(root.querySelector('.admin-panel .status--ok')!.textContent).toBe('Done it');
   });
 
   it("never holds the panel while Battlemetrics answers, and can't send twice", async () => {
@@ -668,9 +669,10 @@ describe('Mod Tools in the player details', () => {
     await tick();
     root.querySelector<HTMLButtonElement>('.admin-confirm')!.click();
     await tick();
-    // Freed at once: no Confirm left, a note that it's on its way, no second send.
-    expect(root.querySelector('.admin-confirm')).toBeNull();
-    expect(root.querySelector('.admin-go')!.textContent).toContain('Sending…');
+    // Freed at once: Confirm put away, a note that it's on its way, no second send.
+    expect(root.querySelector('.admin-confirm')!.classList.contains('is-hidden')).toBe(true);
+    expect(root.querySelector<HTMLButtonElement>('.admin-confirm')!.disabled).toBe(true);
+    expect(root.querySelector('.admin-panel .status')!.textContent).toContain('Sending…');
     expect(root.querySelector<HTMLButtonElement>('.admin-go .btn--action')!.disabled).toBe(true);
     // Other tools stay usable meanwhile.
     root.querySelectorAll<HTMLButtonElement>('.admin-kinds button')[1].click();
@@ -686,7 +688,7 @@ describe('Mod Tools in the player details', () => {
     expect(root.querySelector<HTMLButtonElement>('.admin-go .btn--action')!.disabled).toBe(true);
     store.set({ adminSending: [] });
     await tick();
-    expect(root.querySelector('.admin-result--ok')!.textContent).toBe('Warned Alder');
+    expect(root.querySelector('.admin-panel .status--ok')!.textContent).toBe('Warned Alder');
     expect(sent).toHaveLength(1);
   });
 
@@ -699,7 +701,9 @@ describe('Mod Tools in the player details', () => {
     await tick();
     expect(root.querySelector<HTMLButtonElement>('.admin-go .btn--action')!.disabled).toBe(true);
     const rulePick = root.querySelector<HTMLSelectElement>('.admin-rule')!;
-    expect(root.querySelector('.admin-panel .admin-field > span')!.textContent).toBe('Kick reason');
+    expect(root.querySelector('.admin-panel .admin-field .admin-label')!.textContent).toBe(
+      'Kick reason',
+    );
     rulePick.value = 'Rule 1: Offensive Language / Hate Speech';
     rulePick.dispatchEvent(new Event('change', { bubbles: true }));
     await tick();
@@ -802,7 +806,9 @@ describe('Mod Tools in the player details', () => {
       orgWide: true,
       autoAddEnabled: true,
     });
-    const post = root.querySelector('.admin-post pre')!.textContent!;
+    // The Discord post is one click away in the status line, not dropped into the panel.
+    const postBtn = root.querySelector<HTMLButtonElement>('.admin-panel .status .admin-post')!;
+    const post = postBtn.title;
     expect(post).toBe(
       [
         'Name: Alder',
@@ -814,7 +820,7 @@ describe('Mod Tools in the player details', () => {
       ].join('\n'),
     );
     expect((sent[0] as { note: string }).note).toBe(post);
-    root.querySelector<HTMLButtonElement>('.admin-post button')!.click();
+    postBtn.click();
     expect(copied).toEqual([post]);
   });
 });

@@ -134,7 +134,7 @@ export function playerAttention(p: UiPlayer): Attention | null {
 
   if (flagNamed(p, 'Problem Player')) high.push('Problem Player flag');
   if (p.cbl.kind === 'ok' && p.cbl.severity >= CBL_ATTENTION_HIGH) high.push('High CBL risk');
-  if (p.vacBans > 0) high.push(p.vacBans === 1 ? 'VAC ban' : p.vacBans + ' VAC bans');
+  if (p.vacBans > 0) high.push(p.vacBans + (p.vacBans === 1 ? ' VAC ban' : ' VAC bans'));
 
   if (flagNamed(p, 'Sus')) medium.push('Sus flag');
   if (
@@ -472,6 +472,6 @@ export function vehicleKind(name: string | null): VehicleKind | null {
 export function kitLine(p: Pick<UiPlayer, 'role' | 'vehicle'>): string | null {
   const r = roleParts(p.role);
   const v = formatVehicle(p.vehicle);
-  const out = [r?.faction, r?.kit, v?.name].filter(Boolean).join(' - ');
+  const out = [r?.faction, r?.kit, v?.name].filter(Boolean).join(' · ');
   return out || null;
 }

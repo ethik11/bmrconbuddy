@@ -25,7 +25,7 @@ const TIMEOUT_MS = 15_000;
 const HARD_STOP_MS = 20_000;
 /** It may still have gone through: say so, so nobody gets warned or kicked twice. */
 const NO_ANSWER =
-  "Battlemetrics didn't answer in 20 seconds. Check in game whether it went through before trying again.";
+  "BattleMetrics didn't respond within 20 seconds. Check in game whether it went through before trying again.";
 
 export function hasApiToken(): boolean {
   return !!storageGet<string>(TOKEN_KEY, '');
@@ -81,10 +81,10 @@ export class AdminApi {
     this.lists = null;
     const t = (token ?? '').trim().replace(/^Bearer\s+/i, '');
     storageSet(TOKEN_KEY, t);
-    if (!t) return { ok: true, message: 'Token removed' };
+    if (!t) return { ok: true, message: 'Token removed.' };
     try {
       await this.organization();
-      return { ok: true, message: 'Token saved. It works for this server.' };
+      return { ok: true, message: 'Token works on this server.' };
     } catch (e) {
       return { ok: false, message: (e as Error).message };
     }
@@ -127,7 +127,7 @@ export class AdminApi {
     const problem = requestProblem(req);
     if (problem) return { ok: false, message: problem };
     if (!this.token())
-      return { ok: false, message: 'Add your Battlemetrics API token in Settings.' };
+      return { ok: false, message: 'Add your BattleMetrics API token in Settings.' };
     try {
       if (req.kind === 'warn' || req.kind === 'kick') {
         const text = req.kind === 'warn' ? req.message : req.reason;
@@ -147,7 +147,7 @@ export class AdminApi {
       // Battlemetrics kicks a banned player itself, with the ban's reason.
       return { ok: true, message: doneMessage(req) };
     } catch (e) {
-      return { ok: false, message: (e as Error).message || 'Something went wrong' };
+      return { ok: false, message: (e as Error).message || 'Something went wrong. Try again.' };
     }
   }
 }

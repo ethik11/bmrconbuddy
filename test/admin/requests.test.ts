@@ -137,7 +137,7 @@ describe('what stops a request', () => {
 describe('reading Battlemetrics replies', () => {
   it('explains errors in plain words', () => {
     expect(apiErrorMessage(401, '')).toMatch(/refused your API token/);
-    expect(apiErrorMessage(429, '')).toMatch(/too many requests/);
+    expect(apiErrorMessage(429, '')).toMatch(/limiting requests/);
     expect(
       apiErrorMessage(
         400,
@@ -145,7 +145,7 @@ describe('reading Battlemetrics replies', () => {
       ),
     ).toBe('Reason too long');
     expect(apiErrorMessage(403, 'not json')).toMatch(/isn't allowed/);
-    expect(apiErrorMessage(500, '')).toBe('Battlemetrics answered with an error (500).');
+    expect(apiErrorMessage(500, '')).toBe('BattleMetrics returned an error (500). Try again.');
   });
 
   it('finds the organization and the ban lists', () => {

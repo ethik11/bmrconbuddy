@@ -43,7 +43,7 @@ describe('AdminApi', () => {
     const api = fakeApi({ '/servers/42': { status: 200, text: SERVER } });
     const admin = new AdminApi('42', api.send);
     const r = await admin.saveToken('  Bearer abc123  ');
-    expect(r).toEqual({ ok: true, message: 'Token saved. It works for this server.' });
+    expect(r).toEqual({ ok: true, message: 'Token works on this server.' });
     expect(hasApiToken()).toBe(true);
     expect(api.sent[0].url).toBe('https://api.battlemetrics.com/servers/42?include=organization');
     expect(api.sent[0].headers?.Authorization).toBe('Bearer abc123');
@@ -116,7 +116,7 @@ describe('AdminApi', () => {
     expect(await pending).toEqual({
       ok: false,
       message:
-        "Battlemetrics didn't answer in 20 seconds. Check in game whether it went through before trying again.",
+        "BattleMetrics didn't respond within 20 seconds. Check in game whether it went through before trying again.",
     });
   });
   afterEach(() => vi.useRealTimers());
@@ -132,7 +132,7 @@ describe('AdminApi', () => {
     const admin = new AdminApi('42', api.send);
     expect(await admin.run({ kind: 'kick', target: kettle, reason: 'x' })).toEqual({
       ok: false,
-      message: 'Add your Battlemetrics API token in Settings.',
+      message: 'Add your BattleMetrics API token in Settings.',
     });
     expect(api.sent).toHaveLength(0);
     await admin.saveToken('abc');

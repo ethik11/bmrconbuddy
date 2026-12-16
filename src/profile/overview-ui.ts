@@ -117,13 +117,13 @@ export const PlayerProfileOverviewUi = {
     const label = btn.getAttribute('data-label-default') || 'Copy Player Info';
     copyTextToClipboard(text, (ok) => {
       if (!ok) {
-        btn.textContent = 'Copy failed';
+        btn.textContent = "Couldn't copy";
         setTimeout(() => {
           btn.textContent = label;
         }, 1600);
         return;
       }
-      btn.textContent = 'Copied!';
+      btn.textContent = 'Copied';
       btn.classList.add('bss-toolkit-btn--copied');
       setTimeout(() => {
         btn.textContent = label;

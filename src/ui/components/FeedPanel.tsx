@@ -1,5 +1,5 @@
 import { createContext } from 'preact';
-import { useContext, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { UiActions } from '../actions';
 import {
   isAdminMessage,
@@ -8,6 +8,7 @@ import {
   type FeedPlayerRef,
   type UiFeedEvent,
 } from '../model';
+import { adminCallText } from '../admin-calls';
 import { matchesQuery } from '../player-list';
 import { useStore, type UiStore } from '../store';
 import { Icon, type IconName } from './icons';
@@ -38,16 +39,16 @@ const FEED_CATEGORIES: {
   { id: 'squad', label: 'Squads', icon: 'users', color: 'var(--purple)', title: 'Squads created' },
   {
     id: 'joinleave',
-    label: 'Joins & leaves',
+    label: 'Joins and leaves',
     icon: 'swap',
-    color: '#94a3b8',
+    color: 'var(--text-2)',
     title: 'Players joining and leaving',
   },
   {
     id: 'trigger',
     label: 'Triggers',
     icon: 'robot',
-    color: '#64748b',
+    color: 'var(--muted)',
     title: 'Automatic trigger / bot lines',
   },
 ];
@@ -84,7 +85,7 @@ function Who({ who, store }: { who: FeedPlayerRef; store: UiStore }) {
     if (bmId && actions) {
       window.open(actions.profileUrl(bmId), '_blank', 'noopener');
     } else {
-      store.showToast(who.name + ' is not connected');
+      store.showToast(who.name + " isn't on the server");
     }
   };
   const cls =
@@ -94,11 +95,11 @@ function Who({ who, store }: { who: FeedPlayerRef; store: UiStore }) {
       class={cls}
       role="button"
       tabIndex={0}
-      title="Jump to this player and open their details (opens their Battlemetrics profile if they left)"
+      title="Show this player's details (opens their BattleMetrics profile if they've left)"
       onClick={focus}
       onKeyDown={(e) => e.key === 'Enter' && focus()}
     >
-      {who.name || 'Unknown'}
+      {who.name || 'Unknown player'}
     </span>
   );
 }
@@ -293,18 +294,24 @@ export function FeedPanel({ store, actions }: { store: UiStore; actions: UiActio
   const consoleHeight = useStore(store, (s) => s.consoleHeight);
   const scrollRef = useRef<HTMLDivElement>(null);
   const [pinned, setPinned] = useState(true);
-  const [seenCount, setSeenCount] = useState(0);
+  // While the admin reads further up, the lines stay as they were: new ones (and the
+  // oldest being dropped at the cap) would otherwise shift the text under the cursor.
+  // The pill counts what's waiting.
+  const [frozen, setFrozen] = useState<UiFeedEvent[] | null>(null);
+  const source = pinned || !frozen ? feed : frozen;
 
-  const visible = useMemo(
-    () =>
-      feed.filter(
-        (ev) =>
-          prefs.feedShown[ev.category] &&
-          (ev.category !== 'chat' || !ev.channel || prefs.chatChannels[ev.channel]) &&
-          matchesQuery(searchText(ev), prefs.feedQuery),
-      ),
-    [feed, prefs.feedShown, prefs.chatChannels, prefs.feedQuery],
+  const shows = useCallback(
+    (ev: UiFeedEvent): boolean =>
+      prefs.feedShown[ev.category] &&
+      (ev.category !== 'chat' || !ev.channel || prefs.chatChannels[ev.channel]) &&
+      matchesQuery(searchText(ev), prefs.feedQuery),
+    [prefs.feedShown, prefs.chatChannels, prefs.feedQuery],
   );
+  const visible = useMemo(() => source.filter(shows), [source, shows]);
+  const follow = (on: boolean): void => {
+    setPinned(on);
+    setFrozen(on ? null : feed);
+  };
 
   // Follow the newest line unless the admin scrolled up to read. Our own scrollTop
   // writes also fire `scroll`; `autoScrolling` lets onScroll ignore those so only a
@@ -320,7 +327,6 @@ export function FeedPanel({ store, actions }: { store: UiStore; actions: UiActio
         autoScrolling.current = true;
         el.scrollTop = bottom;
       }
-      setSeenCount(visible.length);
     }
   }, [visible, pinned]);
 
@@ -332,7 +338,7 @@ export function FeedPanel({ store, actions }: { store: UiStore; actions: UiActio
       return;
     }
     const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
-    if (atBottom !== pinned) setPinned(atBottom);
+    if (atBottom !== pinned) follow(atBottom);
   };
 
   const counts = useMemo(() => {
@@ -341,7 +347,11 @@ export function FeedPanel({ store, actions }: { store: UiStore; actions: UiActio
     return out;
   }, [feed]);
 
-  const unseen = pinned ? 0 : Math.max(0, visible.length - seenCount);
+  const lastAt = frozen?.length ? frozen[frozen.length - 1].at : '';
+  const unseen = useMemo(
+    () => (pinned ? 0 : feed.filter((ev) => ev.at > lastAt && shows(ev)).length),
+    [pinned, feed, lastAt, shows],
+  );
 
   return (
     <ActionsContext.Provider value={actions}>
@@ -350,10 +360,10 @@ export function FeedPanel({ store, actions }: { store: UiStore; actions: UiActio
           <input
             class="search"
             type="search"
-            placeholder="Filter feed…"
+            placeholder="Search feed…"
             value={prefs.feedQuery}
             onInput={(e) => store.setPrefs({ feedQuery: (e.target as HTMLInputElement).value })}
-            aria-label="Filter feed"
+            aria-label="Search feed"
           />
           <FeedFilterBar store={store} counts={counts} />
         </div>
@@ -373,6 +383,7 @@ export function FeedPanel({ store, actions }: { store: UiStore; actions: UiActio
                       'ev ev--' +
                       ev.category +
                       (isAdminMessage(ev) ? ' ev--adminmsg' : '') +
+                      (adminCallText(ev) != null ? ' ev--call' : '') +
                       (ev.category === 'trigger' && prefs.dimTrigger ? ' dim' : '')
                     }
                   >
@@ -389,12 +400,7 @@ export function FeedPanel({ store, actions }: { store: UiStore; actions: UiActio
             )}
           </div>
           {!pinned ? (
-            <button
-              class="new-pill"
-              onClick={() => {
-                setPinned(true);
-              }}
-            >
+            <button class="new-pill" onClick={() => follow(true)}>
               <Icon name="down" /> {unseen > 0 ? unseen + ' new' : 'Latest'}
             </button>
           ) : null}

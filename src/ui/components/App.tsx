@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks';
 import type { ColorBlindMode } from '../../cbl/colors';
 import type { UiActions } from '../actions';
 import { useStore, type DashboardView, type UiStore } from '../store';
+import { AdminCallsMenu } from './AdminCalls';
 import { ColorBlindContext } from './chips';
 import { FeedPanel } from './FeedPanel';
 import { Icon } from './icons';
@@ -10,7 +11,7 @@ import { ScoreboardView } from './ScoreboardView';
 import { TokenBox } from './TokenBox';
 
 const VIEWS: { id: DashboardView; label: string; title: string }[] = [
-  { id: 'classic', label: 'Classic', title: "Battlemetrics' original dashboard" },
+  { id: 'classic', label: 'Classic', title: "BattleMetrics' original dashboard" },
   { id: 'new', label: 'Remastered', title: 'RCON Buddy player list and feed' },
   { id: 'scoreboard', label: 'Scoreboard', title: 'Both teams side by side, squad by squad' },
 ];
@@ -29,7 +30,7 @@ function SettingsMenu({ store, actions }: { store: UiStore; actions: UiActions }
   return (
     <div class="more settings">
       <button
-        class="btn btn--sm settings-btn"
+        class="btn settings-btn"
         aria-expanded={open}
         aria-label="Settings"
         title="Settings"
@@ -49,10 +50,10 @@ function SettingsMenu({ store, actions }: { store: UiStore; actions: UiActions }
                 onChange={() => store.setPrefs({ noFlash: !prefs.noFlash })}
               />
               Turn off flashing
-              <span class="more-hint">Joins and team kills get a steady tint instead</span>
+              <span class="more-hint">Joins and team kills get a steady tint instead.</span>
             </label>
             <label class="more-item cb-pick">
-              Colour-blind mode
+              Color-blind mode
               <select
                 class="select"
                 value={prefs.colorBlind}
@@ -68,11 +69,21 @@ function SettingsMenu({ store, actions }: { store: UiStore; actions: UiActions }
                   </option>
                 ))}
               </select>
-              <span class="more-hint">
-                Recolours the whole dashboard and the CBL scores for that type of colour vision
+              <span class="more-hint more-hint--flush">
+                Recolors the dashboard and CBL scores for this type of color vision.
               </span>
             </label>
-            <div class="more-title">Battlemetrics API token</div>
+            <div class="more-title">Alerts</div>
+            <label class="more-item">
+              <input
+                type="checkbox"
+                checked={prefs.callSound}
+                onChange={() => store.setPrefs({ callSound: !prefs.callSound })}
+              />
+              Sound for !admin calls
+              <span class="more-hint">A short tone when a player types !admin in chat.</span>
+            </label>
+            <div class="more-title">BattleMetrics API token</div>
             <TokenBox store={store} actions={actions} />
           </div>
         </>
@@ -108,19 +119,24 @@ function Header({ store, actions }: { store: UiStore; actions: UiActions }) {
             {max ? '/' + max : ''} players
           </span>
         ) : null}
-        {queue ? <span title="Waiting to join (public + reserved)">queue {queue}</span> : null}
+        {count != null || queue != null ? (
+          <span class={queue ? undefined : 'muted'} title="Waiting to join (public + reserved)">
+            {queue ?? 0} in queue
+          </span>
+        ) : null}
       </div>
       <div class="tools" />
-      {view === 'scoreboard' ? (
-        <input
-          class="search header-search"
-          type="search"
-          placeholder="Find player, kit, squad, SteamID…"
-          value={query}
-          onInput={(e) => store.setPrefs({ playerQuery: (e.target as HTMLInputElement).value })}
-          aria-label="Search players"
-        />
-      ) : null}
+      {/* Always there (hidden outside the Scoreboard), so the view switch never moves. */}
+      <input
+        class={'search header-search' + (view === 'scoreboard' ? '' : ' header-search--off')}
+        type="search"
+        placeholder="Search name, SteamID64, kit, vehicle, squad, flag…"
+        value={query}
+        tabIndex={view === 'scoreboard' ? 0 : -1}
+        aria-hidden={view !== 'scoreboard'}
+        onInput={(e) => store.setPrefs({ playerQuery: (e.target as HTMLInputElement).value })}
+        aria-label="Search players"
+      />
       <div class="seg view-switch" role="group" aria-label="Dashboard view">
         {VIEWS.map((v) => (
           <button
@@ -134,6 +150,7 @@ function Header({ store, actions }: { store: UiStore; actions: UiActions }) {
           </button>
         ))}
       </div>
+      <AdminCallsMenu store={store} actions={actions} />
       <SettingsMenu store={store} actions={actions} />
     </header>
   );

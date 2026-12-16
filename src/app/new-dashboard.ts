@@ -260,8 +260,8 @@ export class NewDashboard {
         store.set({ evidence: { ...store.get().evidence, [e.steamId64]: e } });
         // Flagged players are archived quietly (the row chip shows it); bans get a toast.
         if (!e.reasons.includes(BANNED_REASON)) return;
-        const who = e.name || 'player';
-        if (e.status === 'done') store.showToast('Steam profile archived for ' + who);
+        const who = e.name || 'Unknown player';
+        if (e.status === 'done') store.showToast('Archived ' + who + "'s Steam profile", 'ok');
         else if (e.status === 'failed') {
           store.showToast("Couldn't archive " + who + "'s Steam profile — see their details");
         }
@@ -519,12 +519,12 @@ export class NewDashboard {
     const steamId64 = ban.steamId64 || p?.steamId64 || null;
     const name = ban.name || p?.name || 'Unknown player';
     if (!steamId64) {
-      store.showToast('Ban seen for ' + name + ' but no SteamID is known — not archived');
+      store.showToast("Couldn't archive " + name + "'s Steam profile — no SteamID64 known", 'err');
       return;
     }
     const reasons = [BANNED_REASON, ...(p ? riskReasons(p) : [])];
     if (this.evidence.archive({ steamId64, bmId: ban.bmId || p?.bmId || null, name, reasons })) {
-      store.showToast('Banned: ' + name + ' — archiving their Steam profile…');
+      store.showToast('Archiving ' + name + "'s Steam profile…");
     }
   }
 
@@ -552,7 +552,7 @@ export class NewDashboard {
     const toast = (t: string): void => this.store?.showToast(t);
     return {
       copy(text, label) {
-        copyTextToClipboard(text, (ok) => toast(ok ? 'Copied ' + label : 'Copy failed'));
+        copyTextToClipboard(text, (ok) => toast(ok ? 'Copied ' + label : "Couldn't copy " + label));
       },
       profileUrl: (bmId) => '/rcon/players/' + encodeURIComponent(bmId),
       cblUrl: (steamId64) => cblSearchUrl(steamId64),
@@ -567,7 +567,7 @@ export class NewDashboard {
         this.store?.set({ scoreboardFeedWidth: px });
       },
       saveApiToken: async (token) => {
-        if (!this.admin) return { ok: false, message: 'Open a server first' };
+        if (!this.admin) return { ok: false, message: 'Open a server first.' };
         const r = await this.admin.saveToken(token);
         this.store?.set({ apiTokenSet: hasApiToken(), apiTokenProblem: r.ok ? null : r.message });
         return r;
@@ -577,7 +577,7 @@ export class NewDashboard {
         // the API is the fallback when the page hasn't loaded them.
         const fromPage = this.pageBanLists();
         if (fromPage?.length) return fromPage;
-        if (!this.admin) throw new Error('Open a server first');
+        if (!this.admin) throw new Error('Open a server first.');
         return this.admin.banLists();
       },
       // The panel doesn't wait on this: the admin carries on, and the result pops up.
@@ -587,7 +587,7 @@ export class NewDashboard {
         store?.set({ adminSending: [...store.get().adminSending, key] });
         const r = this.admin
           ? await this.admin.run(req)
-          : { ok: false, message: 'Open a server first' };
+          : { ok: false, message: 'Open a server first.' };
         if (store) {
           store.set({ adminSending: store.get().adminSending.filter((k) => k !== key) });
           store.showToast(

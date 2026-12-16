@@ -212,15 +212,17 @@ function json(text: string): unknown {
 
 /** A plain-English message for a failed API call. */
 export function apiErrorMessage(status: number, text: string): string {
-  if (status === 401) return 'Battlemetrics refused your API token. Check it in Settings.';
-  if (status === 429) return 'Battlemetrics says too many requests. Wait a moment and try again.';
+  if (status === 401) return 'BattleMetrics refused your API token. Check it in Settings.';
+  if (status === 429)
+    return 'BattleMetrics is limiting requests right now. Wait a moment and try again.';
   const body = json(text) as { errors?: { title?: unknown; detail?: unknown }[] } | null;
   const err = body?.errors?.[0];
   const detail = err && (typeof err.detail === 'string' ? err.detail : err.title);
   if (typeof detail === 'string' && detail.trim()) return detail.trim();
   if (status === 403) return "Your API token isn't allowed to do this. Check its permissions.";
-  if (status === 404) return "Battlemetrics couldn't find that (or your token can't see it).";
-  return 'Battlemetrics answered with an error (' + status + ').';
+  if (status === 404)
+    return "BattleMetrics couldn't find this (or your API token can't access it).";
+  return 'BattleMetrics returned an error (' + status + '). Try again.';
 }
 
 /** The server's organization id, from `GET /servers/:id?include=organization`. */

@@ -9,6 +9,7 @@ import {
   type UiPlayer,
 } from './model';
 import { filterPlayers, matchesQuery, playerHaystack } from './player-list';
+import { withAdminCalls, type AdminCall } from './admin-calls';
 
 /**
  * Tiny observable store for the dashboard UI. Data adapters push players and feed
@@ -50,6 +51,8 @@ export interface UiPrefs {
   noFlash: boolean;
   /** Colour-blind mode: every dashboard colour (and the CBL scale) switches to that type's palette. */
   colorBlind: ColorBlindMode;
+  /** Play a short sound when a player calls an admin (!admin). */
+  callSound: boolean;
 }
 
 export interface UiState {
@@ -90,10 +93,16 @@ export interface UiState {
   adminPanelFor: string | null;
   /** Mod Tools actions waiting on Battlemetrics, as `bmId:kind` (one at a time each). */
   adminSending: string[];
+  /** Players' !admin calls, newest first (see `withAdminCalls`). */
+  adminCalls: AdminCall[];
+  /** Calls after this (ISO) are new to the admin; the page's history from before it opened isn't. */
+  callsSeenAt: string;
+  /** Calls the admin marked done, by id. */
+  callsDone: string[];
 }
 
-export type ToastTone = 'info' | 'ok' | 'err';
-const TOAST_MS: Record<ToastTone, number> = { info: 1_600, ok: 3_000, err: 7_000 };
+export type ToastTone = 'info' | 'ok' | 'err' | 'call';
+const TOAST_MS: Record<ToastTone, number> = { info: 1_600, ok: 3_000, err: 7_000, call: 8_000 };
 
 const FEED_LIMIT = 600;
 /** How long a jump stays "in progress" (long enough for the list to redraw and scroll). */
@@ -119,6 +128,7 @@ const DEFAULT_PREFS: UiPrefs = {
   chatChannels: { all: true, team: true, squad: true, admin: true },
   noFlash: false,
   colorBlind: 'off',
+  callSound: true,
 };
 
 /**
@@ -136,6 +146,7 @@ type SavedPrefs = Pick<
   | 'dimTrigger'
   | 'noFlash'
   | 'colorBlind'
+  | 'callSound'
 >;
 
 export function prefsToSave(p: UiPrefs): SavedPrefs {
@@ -148,6 +159,7 @@ export function prefsToSave(p: UiPrefs): SavedPrefs {
     dimTrigger: p.dimTrigger,
     noFlash: p.noFlash,
     colorBlind: p.colorBlind,
+    callSound: p.callSound,
   };
 }
 
@@ -188,6 +200,7 @@ export function restorePrefs(raw: unknown): UiPrefs {
     dimTrigger: typeof r.dimTrigger === 'boolean' ? r.dimTrigger : d.dimTrigger,
     noFlash: typeof r.noFlash === 'boolean' ? r.noFlash : d.noFlash,
     colorBlind: colorBlindModeFrom(r.colorBlind),
+    callSound: typeof r.callSound === 'boolean' ? r.callSound : d.callSound,
   };
 }
 
@@ -244,6 +257,9 @@ export class UiStore {
       apiTokenProblem: null,
       adminPanelFor: null,
       adminSending: [],
+      adminCalls: [],
+      callsSeenAt: new Date().toISOString(),
+      callsDone: [],
       ...initial,
     };
   }
@@ -283,10 +299,12 @@ export class UiStore {
         teamkills[killer] = e.at;
       }
     }
+    const inOrder = fresh.slice().sort((x, y) => (x.at < y.at ? -1 : x.at > y.at ? 1 : 0));
     this.set({
       feed: feed.length > FEED_LIMIT ? feed.slice(feed.length - FEED_LIMIT) : feed,
       teamkills,
       squadNames: withSquadNames(this.state.squadNames, fresh),
+      adminCalls: withAdminCalls(this.state.adminCalls, inOrder),
     });
   }
 

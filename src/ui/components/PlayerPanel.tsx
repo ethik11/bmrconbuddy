@@ -65,28 +65,26 @@ export function PlayerDetail({
       <dt>SteamID64</dt>
       <dd>
         <span class="mono">{p.steamId64 ?? '—'}</span>
-        {p.steamId64 ? (
-          <button
-            class="icon-btn"
-            title="Copy SteamID64"
-            onClick={() => actions.copy(p.steamId64!, 'SteamID64')}
-          >
-            <Icon name="copy" />
-          </button>
-        ) : null}
+        <button
+          class="icon-btn"
+          title={p.steamId64 ? 'Copy SteamID64' : 'No SteamID64 known'}
+          disabled={!p.steamId64}
+          onClick={() => p.steamId64 && actions.copy(p.steamId64, 'SteamID64')}
+        >
+          <Icon name="copy" />
+        </button>
       </dd>
       <dt>EOS ID</dt>
       <dd>
         <span class="mono">{p.eosId ?? '—'}</span>
-        {p.eosId ? (
-          <button
-            class="icon-btn"
-            title="Copy EOS ID"
-            onClick={() => actions.copy(p.eosId!, 'EOS ID')}
-          >
-            <Icon name="copy" />
-          </button>
-        ) : null}
+        <button
+          class="icon-btn"
+          title={p.eosId ? 'Copy EOS ID' : 'No EOS ID known'}
+          disabled={!p.eosId}
+          onClick={() => p.eosId && actions.copy(p.eosId, 'EOS ID')}
+        >
+          <Icon name="copy" />
+        </button>
       </dd>
       <dt>Team / squad</dt>
       <dd>
@@ -97,68 +95,70 @@ export function PlayerDetail({
             (p.squad ? 'Squad ' + p.squad : 'No squad') +
             (p.squadLeader ? ' (leader)' : '')}
       </dd>
-      {p.role ? (
-        <>
-          <dt>Kit</dt>
-          <dd>
+      {/* Every row is always there ("—" when empty), so live changes (spawning,
+          getting in a vehicle) never move Mod Tools below. */}
+      <dt>Kit</dt>
+      <dd>
+        {p.role ? (
+          <>
             {role} <span class="mono muted">{p.role}</span>
-          </dd>
-        </>
-      ) : null}
-      {vehicle ? (
-        <>
-          <dt>Vehicle</dt>
-          <dd>
+          </>
+        ) : (
+          '—'
+        )}
+      </dd>
+      <dt>Vehicle</dt>
+      <dd>
+        {vehicle ? (
+          <>
             {vehicle.name}
             {vehicle.seat ? ' · ' + vehicle.seat : ''} <span class="mono muted">{p.vehicle}</span>
-          </dd>
-        </>
-      ) : null}
+          </>
+        ) : p.leftAt ? (
+          '—'
+        ) : (
+          'On foot'
+        )}
+      </dd>
       <dt>Flags</dt>
       {/* The same coloured chips as the row, so nothing changes look when opened. */}
       <dd class="p-chips">{hasChips(p) ? <PlayerChips p={p} /> : 'None'}</dd>
-      {evidence ? (
-        <>
-          <dt>Profile archive</dt>
-          <dd>
-            <EvidenceDetail e={evidence} actions={actions} />
-          </dd>
-        </>
-      ) : null}
+      <dt>Steam archive</dt>
+      <dd>{evidence ? <EvidenceDetail e={evidence} actions={actions} /> : '—'}</dd>
       <div class="links">
         <a class="btn" href={actions.profileUrl(p.bmId)}>
           <Icon name="user" /> Profile
         </a>
-        {p.steamId64 ? (
-          <a
-            class="btn"
-            href={actions.cblUrl(p.steamId64)}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Icon name="external" /> CBL
-          </a>
-        ) : null}
-        {p.steamId64 ? (
-          <a
-            class="btn"
-            href={actions.banSearchUrl(p.steamId64)}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Icon name="external" /> BanSearch
-          </a>
-        ) : null}
-        {p.steamId64 ? (
-          <a
-            class="btn"
-            href={actions.steamUrl(p.steamId64)}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Icon name="external" /> Steam
-          </a>
-        ) : null}
+        <a
+          class={'btn' + (p.steamId64 ? '' : ' is-disabled')}
+          href={p.steamId64 ? actions.cblUrl(p.steamId64) : undefined}
+          aria-disabled={!p.steamId64}
+          title={p.steamId64 ? undefined : 'No SteamID64 known'}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <Icon name="external" /> CBL
+        </a>
+        <a
+          class={'btn' + (p.steamId64 ? '' : ' is-disabled')}
+          href={p.steamId64 ? actions.banSearchUrl(p.steamId64) : undefined}
+          aria-disabled={!p.steamId64}
+          title={p.steamId64 ? undefined : 'No SteamID64 known'}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <Icon name="external" /> BanSearch
+        </a>
+        <a
+          class={'btn' + (p.steamId64 ? '' : ' is-disabled')}
+          href={p.steamId64 ? actions.steamUrl(p.steamId64) : undefined}
+          aria-disabled={!p.steamId64}
+          title={p.steamId64 ? undefined : 'No SteamID64 known'}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <Icon name="external" /> Steam
+        </a>
         <button
           class="btn btn--action"
           aria-expanded={panelOpen}
@@ -277,7 +277,7 @@ function PlayerRow({
             <Icon name="copy" />
           </button>
         ) : null}
-        <a class="icon-btn" href={actions.profileUrl(p.bmId)} title="Open Battlemetrics profile">
+        <a class="icon-btn" href={actions.profileUrl(p.bmId)} title="Open BattleMetrics profile">
           <Icon name="user" />
         </a>
         <button
@@ -375,7 +375,7 @@ export function PlayerPanel({ store, actions }: { store: UiStore; actions: UiAct
         <input
           class="search"
           type="search"
-          placeholder="Search name, SteamID, kit, vehicle, squad, flag…"
+          placeholder="Search name, SteamID64, kit, vehicle, squad, flag…"
           value={prefs.playerQuery}
           onInput={(e) => store.setPrefs({ playerQuery: (e.target as HTMLInputElement).value })}
           aria-label="Search players"
@@ -404,7 +404,7 @@ export function PlayerPanel({ store, actions }: { store: UiStore; actions: UiAct
             onChange={(e) =>
               store.setPrefs({ sortBy: (e.target as HTMLSelectElement).value as SortBy })
             }
-            title="Team and Squad also group the list; Name and Newest are one list"
+            title="Team and Squad group the list; Name and Newest show one list"
           >
             <option value="team">Team</option>
             <option value="squad">Squad</option>
@@ -436,7 +436,7 @@ export function PlayerPanel({ store, actions }: { store: UiStore; actions: UiAct
                 <option value={sc.team + ':'}>All of Team {sc.team}</option>
                 {sc.squads.map((sq) => (
                   <option key={sq} value={sc.team + ':' + sq}>
-                    {sq === 0 ? 'No Squad' : 'Squad ' + sq}
+                    {sq === 0 ? 'No squad' : 'Squad ' + sq}
                   </option>
                 ))}
               </optgroup>
@@ -447,7 +447,7 @@ export function PlayerPanel({ store, actions }: { store: UiStore; actions: UiAct
             ) ? (
               <option value={scopeValue}>
                 Team {prefs.teamFilter} ·{' '}
-                {prefs.squadFilter === 0 ? 'No Squad' : 'Squad ' + prefs.squadFilter} (empty)
+                {prefs.squadFilter === 0 ? 'No squad' : 'Squad ' + prefs.squadFilter} (empty)
               </option>
             ) : null}
           </select>

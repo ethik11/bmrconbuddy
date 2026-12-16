@@ -59,7 +59,7 @@ describe('playerAttention', () => {
     expect(
       playerAttention(player({ flags: [{ name: 'Problem Player', color: null }] }))?.level,
     ).toBe('high');
-    expect(playerAttention(player({ vacBans: 1 }))?.reasons).toEqual(['VAC ban']);
+    expect(playerAttention(player({ vacBans: 1 }))?.reasons).toEqual(['1 VAC ban']);
     expect(
       playerAttention(
         player({ cbl: { kind: 'ok', reputationPoints: 14, riskRating: '8/10', severity: 0.8 } }),
@@ -118,7 +118,7 @@ describe('filterPlayers / groupPlayers', () => {
 
   it('groups by squad with unassigned last and the leader first', () => {
     const team1 = groupPlayers(list, 'squad')[0];
-    expect(team1.squads.map((s) => s.label)).toEqual(['Squad 1', 'No Squad']);
+    expect(team1.squads.map((s) => s.label)).toEqual(['Squad 1', 'No squad']);
     expect(team1.squads[0].players[0].name).toBe('Amy');
   });
 });
@@ -207,9 +207,9 @@ describe('display helpers', () => {
     });
     expect(formatVehicle(null)).toBeNull();
     expect(kitLine(player({ role: 'USA_Rifleman_01', vehicle: 'USA_M1126_M2 (Driver)' }))).toBe(
-      'USA - Rifleman - M1126 M2',
+      'USA · Rifleman · M1126 M2',
     );
-    expect(kitLine(player({ role: 'USA_Rifleman_01' }))).toBe('USA - Rifleman');
+    expect(kitLine(player({ role: 'USA_Rifleman_01' }))).toBe('USA · Rifleman');
     expect(kitLine(player({ role: null }))).toBeNull();
   });
 
