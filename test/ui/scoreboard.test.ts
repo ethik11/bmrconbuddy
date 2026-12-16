@@ -710,10 +710,38 @@ describe('Mod Tools in the player details', () => {
     await tick();
     expect(root.querySelector('.admin-cbl')).not.toBeNull();
     expect(root.querySelector<HTMLButtonElement>('.admin-go .btn--action')!.disabled).toBe(true);
+    // The note is the Copy Player Info block, Crime and Time filled from the picks.
     const note = root.querySelector<HTMLTextAreaElement>('.admin-note')!;
-    note.value = 'clip in evidence';
+    expect(note.value).toBe(
+      [
+        'Name: Alder',
+        'Steam64: 76561198000000001',
+        'EOS: 0002' + 'a'.repeat(28),
+        'Crime: Rule 1: Offensive Language / Hate Speech',
+        'Time: Perm',
+        'Evidence/Note: ',
+      ].join('\n'),
+    );
+    note.value += 'clip in evidence';
     note.dispatchEvent(new Event('input', { bubbles: true }));
     await tick();
+
+    // A custom length goes into the reason and the note's Time line.
+    const length = root.querySelector<HTMLSelectElement>('.admin-length')!;
+    length.value = 'custom';
+    length.dispatchEvent(new Event('change', { bubbles: true }));
+    await tick();
+    expect(root.querySelector<HTMLButtonElement>('.admin-go .btn--action')!.disabled).toBe(true);
+    type(root.querySelector<HTMLInputElement>('.admin-custom-n')!, '5');
+    await tick();
+    await tick();
+    expect(root.querySelector('.admin-preview')!.textContent).toContain('Expires: 5 days');
+    expect(root.querySelector<HTMLTextAreaElement>('.admin-note')!.value).toContain(
+      'Time: 5 days\nEvidence/Note: clip in evidence',
+    );
+    root.querySelector<HTMLButtonElement>('.admin-copy')!.click();
+    expect(copied[0]).toContain('Crime: Rule 1: Offensive Language / Hate Speech\nTime: 5 days');
+    copied.length = 0;
 
     root.querySelector<HTMLButtonElement>('.admin-go .btn--action')!.click();
     await tick();
@@ -723,11 +751,10 @@ describe('Mod Tools in the player details', () => {
     expect(sent[0]).toMatchObject({
       kind: 'ban',
       crime: 'Rule 1: Offensive Language / Hate Speech',
-      note: 'clip in evidence',
       banListId: 'cbl',
       cbl: true,
       identifiers: ['steamID'],
-      durationMs: null,
+      durationMs: 5 * 86_400_000,
       orgWide: true,
       autoAddEnabled: true,
     });
@@ -738,10 +765,11 @@ describe('Mod Tools in the player details', () => {
         'Steam64: 76561198000000001',
         'EOS: 0002' + 'a'.repeat(28),
         'Crime: Rule 1: Offensive Language / Hate Speech',
-        'Time: Perm',
+        'Time: 5 days',
         'Evidence/Note: clip in evidence',
       ].join('\n'),
     );
+    expect((sent[0] as { note: string }).note).toBe(post);
     root.querySelector<HTMLButtonElement>('.admin-post button')!.click();
     expect(copied).toEqual([post]);
   });

@@ -6,7 +6,10 @@ import {
   banPostText,
   banReason,
   banListsFrom,
+  banNoteEvidence,
   doneMessage,
+  durationLabel,
+  fillBanNote,
   newBanUid,
   orgIdFromServer,
   playerCommandBody,
@@ -180,6 +183,51 @@ describe('reading Battlemetrics replies', () => {
         'Time: Perm',
         'Evidence/Note: clip in evidence',
       ].join('\n'),
+    );
+  });
+
+  it('fills the ban note in the Copy Player Info layout and keeps what the admin typed', () => {
+    const fresh = fillBanNote('', kettle, '', 'Perm');
+    expect(fresh).toBe(
+      [
+        'Name: Kettle',
+        'Steam64: 76561198000010001',
+        'EOS: 0002aaaabbbbccccddddeeeeffff0000',
+        'Crime: ',
+        'Time: Perm',
+        'Evidence/Note: ',
+      ].join('\n'),
+    );
+    const typed = fresh + 'said a slur in all chat\nclip: https://example.com/c';
+    const updated = fillBanNote(
+      typed,
+      kettle,
+      'Rule 1: Offensive Language / Hate Speech',
+      '5 days',
+    );
+    expect(updated.split('\n').slice(3)).toEqual([
+      'Crime: Rule 1: Offensive Language / Hate Speech',
+      'Time: 5 days',
+      'Evidence/Note: said a slur in all chat',
+      'clip: https://example.com/c',
+    ]);
+    expect(banNoteEvidence(fresh)).toBe('');
+    expect(banNoteEvidence(updated)).toBe('said a slur in all chat\nclip: https://example.com/c');
+    expect(banNoteEvidence('just evidence')).toBe('just evidence');
+    // The post is the note as the admin left it.
+    expect(banPostText(ban({ note: updated + '\n\n' }))).toBe(updated);
+  });
+
+  it('names custom ban lengths', () => {
+    expect(durationLabel(null)).toBeNull();
+    expect(durationLabel(86_400_000)).toBe('1 day');
+    expect(durationLabel(5 * 86_400_000)).toBe('5 days');
+    expect(durationLabel(21 * 86_400_000)).toBe('3 weeks');
+    expect(durationLabel(60 * 86_400_000)).toBe('2 months');
+    expect(durationLabel(36 * 3_600_000)).toBe('36 hours');
+    expect(requestProblem(ban({ durationMs: 0 }))).toBe('Set how long the ban is');
+    expect(requestProblem(ban({ cbl: true, note: fillBanNote('', kettle, 'x', 'Perm') }))).toBe(
+      'CBL bans need evidence',
     );
   });
 

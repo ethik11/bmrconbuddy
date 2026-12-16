@@ -48,7 +48,10 @@ export interface BanRequest {
   target: AdminTarget;
   /** The rule broken (or a reason of the admin's own): the post's "Crime". */
   crime: string;
-  /** Evidence: kept with the ban on Battlemetrics, and the post's "Evidence/Note". */
+  /**
+   * The ban's note on Battlemetrics, normally the Copy Player Info block
+   * (`fillBanNote`) with the evidence after "Evidence/Note:". It is also the Discord post.
+   */
   note: string;
   /** How long; null = permanent. */
   durationMs: number | null;
@@ -89,6 +92,14 @@ export const BAN_DURATIONS: readonly { label: string; ms: number | null }[] = [
   { label: '1 month', ms: 30 * DAY },
   { label: '3 months', ms: 90 * DAY },
   { label: 'Permanent', ms: null },
+];
+
+/** Units for a custom ban length (a month is 30 days, as in BAN_DURATIONS). */
+export const BAN_UNITS: readonly { id: string; one: string; many: string; ms: number }[] = [
+  { id: 'hour', one: 'hour', many: 'hours', ms: HOUR },
+  { id: 'day', one: 'day', many: 'days', ms: DAY },
+  { id: 'week', one: 'week', many: 'weeks', ms: 7 * DAY },
+  { id: 'month', one: 'month', many: 'months', ms: 30 * DAY },
 ];
 
 /** One line, no control characters: what goes after an RCON command. */
@@ -174,7 +185,8 @@ export function requestProblem(req: AdminRequest): string | null {
   }
   if (!req.banListId) return 'Pick a ban list';
   if (!oneLine(req.crime)) return 'Pick the rule they broke';
-  if (req.cbl && !req.note.trim()) return 'CBL bans need evidence';
+  if (req.durationMs != null && !(req.durationMs > 0)) return 'Set how long the ban is';
+  if (req.cbl && !banNoteEvidence(req.note)) return 'CBL bans need evidence';
   const have = req.identifiers.some((t) =>
     t === 'steamID' ? !!req.target.steamId64 : !!req.target.eosId,
   );
@@ -232,25 +244,76 @@ export function banListsFrom(text: string): BanListOption[] {
   return out.sort((x, y) => x.name.localeCompare(y.name));
 }
 
-/** "1 day", or null for a permanent ban. */
-function lengthLabel(durationMs: number | null): string | null {
+/**
+ * "1 day", "5 days", "2 months"; null for a permanent ban. A preset's own label,
+ * else the largest unit that fits evenly (so a custom 60 days reads "2 months").
+ */
+export function durationLabel(durationMs: number | null): string | null {
   if (durationMs == null) return null;
-  return BAN_DURATIONS.find((d) => d.ms === durationMs)?.label ?? null;
+  const preset = BAN_DURATIONS.find((d) => d.ms === durationMs)?.label;
+  if (preset) return preset;
+  for (const u of [...BAN_UNITS].reverse()) {
+    if (durationMs >= u.ms && durationMs % u.ms === 0) {
+      const n = durationMs / u.ms;
+      return n + ' ' + (n === 1 ? u.one : u.many);
+    }
+  }
+  const minutes = Math.max(1, Math.round(durationMs / 60_000));
+  return minutes + (minutes === 1 ? ' minute' : ' minutes');
+}
+
+/** The post's "Time": "Perm" or the length. */
+export function banLengthText(durationMs: number | null): string {
+  return banTimeText(durationLabel(durationMs));
+}
+
+/**
+ * The ban note in Copy Player Info layout (Name, Steam64, EOS, Crime, Time,
+ * Evidence/Note), stacked exactly as admins post it. An empty note gets the whole
+ * block; otherwise only the Crime and Time lines are brought up to date, so what
+ * the admin typed stays.
+ */
+export function fillBanNote(
+  note: string,
+  target: AdminTarget,
+  crime: string,
+  time: string,
+): string {
+  if (!note.trim()) {
+    return formatCopyPlayerInfoBlock({
+      name: target.name,
+      steam64: target.steamId64 ?? '',
+      eos: target.eosId ?? '',
+      crime: oneLine(crime),
+      time,
+    }).replace(/\n$/, ' ');
+  }
+  return note
+    .replace(/^Crime:.*$/m, 'Crime: ' + oneLine(crime))
+    .replace(/^Time:.*$/m, 'Time: ' + time);
+}
+
+/** The evidence in a ban note: what follows "Evidence/Note:", or the whole note. */
+export function banNoteEvidence(note: string): string {
+  const m = /^Evidence\/Note:([\s\S]*)$/m.exec(note);
+  return (m ? m[1] : note).trim();
 }
 
 /** The ban's reason: `<rule> | Expires: <Perm or length> | Appeal at …`. */
 export function banReason(req: BanRequest): string {
-  return banReasonText(oneLine(req.crime), banTimeText(lengthLabel(req.durationMs)));
+  return banReasonText(oneLine(req.crime), banLengthText(req.durationMs));
 }
 
 /** The ban as the Discord post and Copy Player Info write it (Name, Steam64, … Evidence/Note). */
 export function banPostText(req: BanRequest): string {
+  // The note already is the block (what the admin saw and edited): post it as is.
+  if (/^Evidence\/Note:/m.test(req.note)) return req.note.replace(/\r\n?/g, '\n').trimEnd();
   return formatCopyPlayerInfoBlock({
     name: req.target.name,
     steam64: req.target.steamId64 ?? '',
     eos: req.target.eosId ?? '',
     crime: oneLine(req.crime),
-    time: banTimeText(lengthLabel(req.durationMs)),
+    time: banLengthText(req.durationMs),
     evidence: req.note.trim(),
   });
 }
@@ -259,7 +322,7 @@ export function banPostText(req: BanRequest): string {
 export function doneMessage(req: AdminRequest): string {
   if (req.kind === 'warn') return 'Warned ' + req.target.name;
   if (req.kind === 'kick') return 'Kicked ' + req.target.name;
-  const len = BAN_DURATIONS.find((d) => d.ms === req.durationMs)?.label;
+  const len = durationLabel(req.durationMs);
   return (
     'Banned ' +
     req.target.name +

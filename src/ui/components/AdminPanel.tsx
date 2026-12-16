@@ -2,8 +2,11 @@ import { useEffect, useState } from 'preact/hooks';
 import { BAN_RULES, hiddenBanList, isCblList } from '../../admin/ban-reasons';
 import {
   BAN_DURATIONS,
+  BAN_UNITS,
+  banLengthText,
   banPostText,
   banReason,
+  fillBanNote,
   requestProblem,
   type AdminActionKind,
   type AdminRequest,
@@ -64,6 +67,9 @@ export function AdminPanel({
   const [note, setNote] = useState('');
   // Permanent first, like Battlemetrics' ban page (an empty "Banned until").
   const [duration, setDuration] = useState<number | null>(null);
+  const [custom, setCustom] = useState(false);
+  const [customN, setCustomN] = useState('');
+  const [customUnit, setCustomUnit] = useState('day');
   const [lists, setLists] = useState<BanListOption[] | null>(null);
   const [listError, setListError] = useState<string | null>(null);
   const [listId, setListId] = useState('');
@@ -111,12 +117,24 @@ export function AdminPanel({
     eosId: p.eosId,
     sessionId: p.sessionId,
   };
+  const unit = BAN_UNITS.find((u) => u.id === customUnit) ?? BAN_UNITS[1];
+  const durationMs = custom
+    ? Number(customN) > 0
+      ? Math.round(Number(customN) * unit.ms)
+      : 0
+    : duration;
+  const lengthSet = durationMs == null || durationMs > 0;
+  const crime = rule === OTHER ? text : rule;
+  const time = lengthSet ? banLengthText(durationMs) : '';
+  // The note is the Copy Player Info block, its Crime and Time lines always
+  // matching the picks: what's shown is exactly what's sent.
+  const noteText = fillBanNote(note, target, crime, time);
   const ban: BanRequest = {
     kind: 'ban',
     target,
-    crime: rule === OTHER ? text : rule,
-    note,
-    durationMs: duration,
+    crime,
+    note: noteText,
+    durationMs,
     banListId: listId,
     identifiers: ids,
     orgWide,
@@ -282,10 +300,11 @@ export function AdminPanel({
             <label class="admin-field">
               <span>Length</span>
               <select
-                class="admin-input"
+                class="admin-input admin-length"
                 onChange={(e) => {
                   const v = (e.target as HTMLSelectElement).value;
-                  setDuration(v === 'perm' ? null : Number(v));
+                  setCustom(v === 'custom');
+                  if (v !== 'custom') setDuration(v === 'perm' ? null : Number(v));
                   edited();
                 }}
               >
@@ -293,16 +312,51 @@ export function AdminPanel({
                   <option
                     key={d.label}
                     value={d.ms == null ? 'perm' : String(d.ms)}
-                    selected={d.ms === duration}
+                    selected={!custom && d.ms === duration}
                   >
                     {d.label}
                   </option>
                 ))}
+                <option value="custom" selected={custom}>
+                  Custom…
+                </option>
               </select>
             </label>
           </div>
+          {custom ? (
+            <div class="admin-field">
+              <span>Custom length</span>
+              <div class="admin-custom">
+                <input
+                  class="admin-input admin-custom-n"
+                  type="number"
+                  min="1"
+                  step="1"
+                  value={customN}
+                  placeholder="How many"
+                  onInput={(e) => {
+                    setCustomN((e.target as HTMLInputElement).value);
+                    edited();
+                  }}
+                />
+                <select
+                  class="admin-input admin-custom-unit"
+                  onChange={(e) => {
+                    setCustomUnit((e.target as HTMLSelectElement).value);
+                    edited();
+                  }}
+                >
+                  {BAN_UNITS.map((u) => (
+                    <option key={u.id} value={u.id} selected={u.id === customUnit}>
+                      {u.many}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          ) : null}
           {rule === OTHER ? textField('Reason', 'What they did (shown to the player)') : null}
-          {ban.crime.trim() ? (
+          {ban.crime.trim() && lengthSet ? (
             <p class="admin-preview">
               <span>Ban reason, filled in for you</span> {banReason(ban)}
             </p>
@@ -335,19 +389,32 @@ export function AdminPanel({
               Auto-add new IDs
             </label>
           </div>
-          <label class="admin-field">
-            <span>Evidence / note{cbl ? ' (required)' : ' (optional)'}</span>
+          <div class="admin-field">
+            <div class="admin-note-head">
+              <span>Ban note{cbl ? ' (evidence required)' : ''}</span>
+              <button
+                type="button"
+                class="btn btn--sm admin-copy"
+                onClick={() => actions.copy(noteText.trimEnd(), 'Ban info')}
+              >
+                Copy
+              </button>
+            </div>
             <textarea
               class="admin-input admin-note"
-              rows={2}
-              value={note}
-              placeholder="Clip links, chat lines… Saved as the ban's note on Battlemetrics and goes in the Discord post. Not part of the reason."
+              rows={7}
+              value={noteText}
+              aria-label="Ban note"
               onInput={(e) => {
                 setNote((e.target as HTMLTextAreaElement).value);
                 edited();
               }}
             />
-          </label>
+            <span class="admin-note-hint">
+              Crime and Time fill in from your picks. Add the evidence after
+              &ldquo;Evidence/Note:&rdquo;. Saved as the ban&rsquo;s note on Battlemetrics.
+            </span>
+          </div>
         </>
       ) : null}
 
@@ -386,7 +453,7 @@ export function AdminPanel({
           >
             {result.message}
           </span>
-        ) : problem && (text || rule || note) ? (
+        ) : problem && (kind === 'ban' || text || rule) ? (
           <span class="admin-hint">{problem}</span>
         ) : null}
       </div>
