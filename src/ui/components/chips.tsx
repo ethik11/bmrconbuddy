@@ -1,19 +1,31 @@
-import { cblChipColors, displayFlagName, type UiPlayer } from '../model';
+import { createContext } from 'preact';
+import { useContext } from 'preact/hooks';
+import { cblChipColors, type ColorBlindMode } from '../../cbl/colors';
+import { displayFlagName, type UiPlayer } from '../model';
+
+/** Colour-blind friendly chip colours (the dashboard's display setting). */
+export const ColorBlindContext = createContext<ColorBlindMode>('off');
 import { Icon } from './icons';
+
+/** "1 VAC ban", "3 game bans": the chip's tooltip. */
+function banCount(n: number, kind: 'VAC' | 'game'): string {
+  return n + ' ' + kind + (n === 1 ? ' ban' : ' bans');
+}
 
 /** CBL score chip, coloured green (low) → red (high) like the original chips. */
 function CblChip({ p }: { p: UiPlayer }) {
+  const colorBlind = useContext(ColorBlindContext);
   const c = p.cbl;
-  if (c.kind === 'loading') return p.steamId64 ? <span class="chip chip--muted">CBL …</span> : null;
+  if (c.kind === 'loading') return p.steamId64 ? <span class="chip chip--muted">CBL…</span> : null;
   if (c.kind !== 'ok') return null;
   const label = c.reputationPoints != null ? 'CBL ' + c.reputationPoints : 'CBL';
   const detail = [
-    c.reputationPoints != null ? 'Reputation points ' + c.reputationPoints : null,
-    c.riskRating ? 'Risk ' + c.riskRating : null,
+    c.reputationPoints != null ? 'Reputation points: ' + c.reputationPoints : null,
+    c.riskRating ? 'Risk: ' + c.riskRating : null,
   ]
     .filter(Boolean)
     .join(' · ');
-  const colors = cblChipColors(c.severity);
+  const colors = cblChipColors(c.severity, colorBlind);
   return (
     <span
       class="chip chip--cbl"
@@ -32,12 +44,12 @@ export function PlayerChips({ p }: { p: UiPlayer }) {
       {p.squadLeader ? <span class="chip chip--sl">SL</span> : null}
       <CblChip p={p} />
       {p.vacBans > 0 ? (
-        <span class="chip chip--red" title={p.vacBans + ' VAC ban(s)'}>
-          VAC{p.vacBans > 1 ? ' ×' + p.vacBans : ''}
+        <span class="chip chip--red" title={banCount(p.vacBans, 'VAC')}>
+          VAC{p.vacBans > 1 ? '×' + p.vacBans : ''}
         </span>
       ) : null}
       {p.gameBans > 0 ? (
-        <span class="chip chip--orange" title={p.gameBans + ' game ban(s)'}>
+        <span class="chip chip--orange" title={banCount(p.gameBans, 'game')}>
           Game ban{p.gameBans > 1 ? ' ×' + p.gameBans : ''}
         </span>
       ) : null}
@@ -48,7 +60,7 @@ export function PlayerChips({ p }: { p: UiPlayer }) {
       ) : null}
       {p.firstTime ? (
         <span class="chip chip--first" title="First time on this server">
-          <Icon name="star" /> First Time
+          <Icon name="star" /> First time
         </span>
       ) : null}
       {p.flags
@@ -68,16 +80,17 @@ export function PlayerChips({ p }: { p: UiPlayer }) {
  * a one-line row (squad leader is the row's star, so it isn't repeated here).
  */
 export function CompactChips({ p }: { p: UiPlayer }) {
+  const colorBlind = useContext(ColorBlindContext);
   const c = p.cbl;
   const cbl =
     c.kind === 'ok' ? (
       <span
         class="chip chip--xs chip--cbl"
-        style={cblChipColors(c.severity)}
+        style={cblChipColors(c.severity, colorBlind)}
         title={
           'Community Ban List' +
-          (c.reputationPoints != null ? ' · reputation points ' + c.reputationPoints : '') +
-          (c.riskRating ? ' · risk ' + c.riskRating : '')
+          (c.reputationPoints != null ? ' · Reputation points: ' + c.reputationPoints : '') +
+          (c.riskRating ? ' · Risk: ' + c.riskRating : '')
         }
       >
         CBL{c.reputationPoints != null ? ' ' + c.reputationPoints : ''}
@@ -88,12 +101,12 @@ export function CompactChips({ p }: { p: UiPlayer }) {
       {p.isAdmin ? <span class="chip chip--xs chip--admin">Admin</span> : null}
       {cbl}
       {p.vacBans > 0 ? (
-        <span class="chip chip--xs chip--red" title={p.vacBans + ' VAC ban(s)'}>
+        <span class="chip chip--xs chip--red" title={banCount(p.vacBans, 'VAC')}>
           VAC{p.vacBans > 1 ? '×' + p.vacBans : ''}
         </span>
       ) : null}
       {p.gameBans > 0 ? (
-        <span class="chip chip--xs chip--orange" title={p.gameBans + ' game ban(s)'}>
+        <span class="chip chip--xs chip--orange" title={banCount(p.gameBans, 'game')}>
           GB{p.gameBans > 1 ? '×' + p.gameBans : ''}
         </span>
       ) : null}

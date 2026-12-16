@@ -355,6 +355,8 @@ describe('NewDashboard', () => {
     await flush();
     expect(document.documentElement.getAttribute(DASHBOARD_VIEW_ATTR)).toBe('new');
     expect(root.querySelector('.body')).not.toBeNull();
-    expect(root.querySelector('.header-search')).toBeNull();
+    expect(root.querySelector('.header-search')!.classList.contains('header-search--off')).toBe(
+      true,
+    );
   });
 });

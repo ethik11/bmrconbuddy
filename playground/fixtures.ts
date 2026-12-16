@@ -163,6 +163,7 @@ export function samplePlayers(): UiPlayer[] {
       name: i === 4 ? '[NL] ' + name : name,
       steamId64: steam(i),
       eosId: eos(i + 1),
+      sessionId: 'sample-session-' + (i + 1),
       team: i === 45 || i === 47 ? null : team,
       squad: i === 45 || i === 47 ? null : squad,
       squadLeader: squad != null && i % 5 === 3 && i !== 45 && i !== 47,

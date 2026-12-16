@@ -44,7 +44,9 @@ export function EvidenceDetail({ e, actions }: { e: EvidenceEntry; actions: UiAc
     return (
       <>
         {why}
-        <span class="muted">{e.status === 'queued' ? 'Queued for archive.ph…' : 'Archiving…'}</span>
+        <span class="muted">
+          {e.status === 'queued' ? 'Queued — archiving shortly…' : 'Archiving…'}
+        </span>
       </>
     );
   }
@@ -52,7 +54,7 @@ export function EvidenceDetail({ e, actions }: { e: EvidenceEntry; actions: UiAc
     return (
       <>
         {why}
-        <span class="reasons">Archive failed{e.error ? ' (' + e.error + ')' : ''}.</span>
+        <span class="reasons">Archive failed{e.error ? ': ' + e.error : ''}</span>
         <a
           class="btn btn--sm"
           href={archivePhSubmitUrl(steamProfileUrl(e.steamId64))}
@@ -90,11 +92,11 @@ export function EvidenceDetail({ e, actions }: { e: EvidenceEntry; actions: UiAc
         class="btn btn--sm"
         onClick={(ev) => {
           ev.stopPropagation();
-          actions.copy(evidenceNoteText(e), 'note text');
+          actions.copy(evidenceNoteText(e), 'note line');
         }}
-        title="Copy a line for the Battlemetrics note (the player page also offers it)"
+        title="Copy a line for their BattleMetrics note (the player page also offers it)"
       >
-        <Icon name="copy" /> Copy note
+        <Icon name="copy" /> Copy note line
       </button>
     </>
   );

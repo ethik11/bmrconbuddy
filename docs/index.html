@@ -6,13 +6,13 @@
     <title>BM RCON Buddy — Install &amp; update</title>
     <meta
       name="description"
-      content="Install or update BM RCON Buddy, the Squad admin toolkit for Battlemetrics RCON."
+      content="Install or update BM RCON Buddy, the Squad admin toolkit for BattleMetrics RCON."
     />
     <meta name="theme-color" content="#0e1114" />
     <meta property="og:title" content="BM RCON Buddy — Install &amp; update" />
     <meta
       property="og:description"
-      content="One click to install or update the Squad admin toolkit for Battlemetrics RCON."
+      content="One click to install or update the Squad admin toolkit for BattleMetrics RCON."
     />
     <meta property="og:image" content="https://ethik11.github.io/bmrconbuddy/icon.png" />
     <meta property="og:url" content="https://ethik11.github.io/bmrconbuddy/" />
@@ -325,6 +325,48 @@
       .rel .more:hover {
         color: var(--text);
       }
+      /* ---------- setup and FAQ ---------- */
+      .guide {
+        color: var(--text-2);
+        font-size: 13.5px;
+        margin-bottom: 18px;
+      }
+      .guide p {
+        margin: 0 0 8px;
+      }
+      .guide ol {
+        margin: 0 0 8px;
+        padding-left: 20px;
+      }
+      .guide li {
+        margin: 4px 0;
+      }
+      .guide b {
+        color: var(--text);
+      }
+      .guide code {
+        color: var(--text);
+        background: var(--panel-2);
+        padding: 0 4px;
+        border-radius: 4px;
+      }
+      .guide .guide-note {
+        margin: 0;
+        color: var(--muted);
+        font-size: 12.5px;
+      }
+      .guide details + details {
+        border-top: 1px solid var(--border);
+      }
+      .guide summary {
+        cursor: pointer;
+        padding: 8px 0;
+        color: var(--text);
+        font-weight: 600;
+      }
+      .guide details p {
+        margin: 0 0 10px;
+      }
       /* ---------- what's new: pictures ---------- */
       .shots {
         background: var(--panel);
@@ -439,7 +481,7 @@
           <img src="icon.png" width="36" height="36" alt="" />
           <div>
             <h1 id="title">BM RCON Buddy</h1>
-            <p>Squad admin toolkit for Battlemetrics RCON</p>
+            <p>Squad admin toolkit for BattleMetrics RCON</p>
           </div>
         </div>
 
@@ -461,7 +503,7 @@
             </li>
             <li>
               <span class="n">2</span>
-              <span>Install below, then open Battlemetrics</span>
+              <span>Install below, then open BattleMetrics</span>
             </li>
           </ol>
 
@@ -484,25 +526,27 @@
         </div>
 
         <nav class="links" aria-label="Links">
+          <a href="#setup">Mod Tools setup</a>
+          <a href="#faq">FAQ</a>
           <a href="https://github.com/ethik11/bmrconbuddy">GitHub</a>
           <a href="https://discord.gg/northernlightsgaming">Discord</a>
         </nav>
       </section>
 
       <section class="notes" aria-labelledby="notes-title">
-        <h2 class="label" id="shots-title">What's new in 2.0</h2>
+        <h2 class="label" id="shots-title">What's new</h2>
         <div class="shots" id="shots" role="group" aria-labelledby="shots-title">
           <div class="shots-frame">
             <a
               id="shot-link"
-              href="media/remastered.png"
+              href="media/admin-requests.png"
               target="_blank"
               rel="noopener"
               title="Open full size"
               ><img
                 id="shot-img"
-                src="media/remastered.png"
-                alt="Remastered: the new player list and live feed"
+                src="media/admin-requests.png"
+                alt="!admin requests: who asked, why and where, with the admins in game"
             /></a>
             <button class="shots-nav shots-nav--prev" id="shot-prev" aria-label="Previous picture">
               ‹
@@ -513,11 +557,97 @@
           </div>
           <p class="shots-cap">
             <span id="shot-cap" aria-live="polite"
-              >Remastered: the new player list and live feed</span
+              >!admin requests: who asked, why and where, with the admins in game</span
             >
-            <span class="shots-count" id="shot-count">1 / 12</span>
+            <span class="shots-count" id="shot-count">1 / 15</span>
           </p>
           <div class="shots-dots" id="shot-dots"></div>
+        </div>
+
+        <h2 class="label" id="setup">Set up Mod Tools (about a minute, once)</h2>
+        <div class="rel guide">
+          <p>
+            Mod Tools lets you warn, kick and ban from a player's details. It uses your own
+            BattleMetrics API token, so every action is logged under your name.
+          </p>
+          <ol>
+            <li>
+              Open a server's RCON page on BattleMetrics, then the gear (Settings) in the RCON Buddy
+              bar, or Mod Tools on any player.
+            </li>
+            <li>
+              Click <b>Get your token</b>. BattleMetrics opens with exactly four permissions ticked:
+              add new bans, view ban lists, view RCON information and execute RCON commands.
+            </li>
+            <li>
+              Name it (e.g. RCON Buddy), click <b>Create Token</b>, copy it, paste it into RCON
+              Buddy and click <b>Save</b>. It's checked straight away.
+            </li>
+          </ol>
+          <p class="guide-note">
+            Use your own token and never share it. It stays in your browser only, and you can remove
+            it in Settings at any time. Every warn, kick and ban asks you to confirm. CBL bans must
+            follow the
+            <a href="https://communitybanlist.com/faq" target="_blank" rel="noopener"
+              >CBL guidelines</a
+            >.
+          </p>
+        </div>
+
+        <h2 class="label" id="faq">FAQ</h2>
+        <div class="rel guide">
+          <details>
+            <summary>It doesn't show up on BattleMetrics</summary>
+            <p>
+              In Chrome, open <code>chrome://extensions</code>, click <b>Details</b> on Tampermonkey
+              and turn on <b>Allow User Scripts</b>. Then check the script is switched on in the
+              Tampermonkey dashboard and reload the BattleMetrics page.
+            </p>
+          </details>
+          <details>
+            <summary>How do I update?</summary>
+            <p>
+              Updates install by themselves. To update now, open this page and click the button at
+              the top.
+            </p>
+          </details>
+          <details>
+            <summary>What is the !admin button?</summary>
+            <p>
+              When a player types <code>!admin</code> in chat, the button in the top bar counts it,
+              pulses, and the browser tab shows the count. Open it to see who asked, why and where
+              they are. A request clears itself when an admin warns, kicks or bans that player, when
+              they leave, or after 30 minutes; otherwise click <b>Dismiss</b> once it's solved.
+            </p>
+          </details>
+          <details>
+            <summary>Can we share one API token?</summary>
+            <p>
+              Please don't: actions are logged under the token's owner, and a shared token can't be
+              taken back from one person. Each admin makes their own in a minute.
+            </p>
+          </details>
+          <details>
+            <summary>Does it change BattleMetrics for everyone?</summary>
+            <p>
+              No. It only changes what you see in your own browser. <b>Classic</b> in the top bar
+              brings back BattleMetrics' own dashboard at any time.
+            </p>
+          </details>
+          <details>
+            <summary>Colors are hard to tell apart</summary>
+            <p>
+              Settings has color-blind modes (red-weak, green-weak and blue-weak) and a switch to
+              turn off flashing.
+            </p>
+          </details>
+          <details>
+            <summary>Something looks broken</summary>
+            <p>
+              Switch to <b>Classic</b> to keep working, and post a screenshot in our
+              <a href="https://discord.gg/northernlightsgaming">Discord</a>.
+            </p>
+          </details>
         </div>
 
         <h2 class="label" id="notes-title">Release notes</h2>
@@ -537,6 +667,15 @@
       // All of them come from the playground's made-up server, never a real one.
       (function () {
         var SHOTS = [
+          [
+            'admin-requests.png',
+            '!admin requests: who asked, why and where, with the admins in game',
+          ],
+          [
+            'mod-tools-ban.png',
+            'Mod Tools: warn, kick and ban from the player, with the ban note filled in',
+          ],
+          ['color-blind.png', 'Color-blind modes recolor the whole dashboard'],
           ['remastered.png', 'Remastered: the new player list and live feed'],
           ['scoreboard.png', 'Scoreboard: both teams side by side, squad by squad'],
           ['view-switch.gif', 'Switch between Classic, Remastered and Scoreboard from the top bar'],

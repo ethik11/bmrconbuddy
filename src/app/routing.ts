@@ -7,7 +7,6 @@ import { CblReputationService, ensureProfilePageCblService } from '../cbl/servic
 import { ConnectedPlayersPanel } from '../panels/connected-players';
 import { RconLiveFeed } from '../panels/live-feed';
 import { ProfilePageRunner } from '../profile/scheduler';
-import { decorateActionWindow, isActionWindow } from './action-window';
 import { SteamBanLookup } from '../steam/ban-lookup';
 import { MATCHED_SERVER_PATH_RE } from '../server-config';
 import { NewDashboard } from './new-dashboard';
@@ -104,7 +103,6 @@ export function applyBattlemetricsRoute(): void {
     ProfilePageRunner.start();
     ProfilePageRunner.schedule();
     scheduleSelfCheck('profile');
-    if (isActionWindow()) decorateActionWindow();
     return;
   }
 

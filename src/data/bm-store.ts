@@ -1,3 +1,4 @@
+import type { BanListOption } from '../admin/requests';
 import type { PlayerFlag, UiPlayer } from '../ui/model';
 import {
   applyIdentifiers,
@@ -12,13 +13,16 @@ import {
  * full live roster (it applies its realtime updates there). Reading it needs no
  * network request; we only call `getState()` and `subscribe()`, never `dispatch`.
  *
- * Only these slices are read (never `env`, `account` or anything else):
+ * Only these slices are read (never `env`, the rest of `account`, or anything else):
  * - `sessions.byServerActive[serverId]` → active session ids
  * - `sessions.sessions[id]` → { player_id, name, start (ms), stop, firstTime,
  *   identifierIds, metadata: [{key, value}] }
  * - `players.identifiers[id]` → { type, identifier, metadata: { bans } }
  * - `players.flags[id]` → { name, color } (session `flags` metadata holds ids)
  * - `servers.servers[serverId]` → { name, players, maxPlayers, details }
+ * - `account.organizations[]` → only `servers` (ids) and `ban_lists` (list_id, name,
+ *   perm_create, default_identifiers, default_auto_add_enabled): the ban lists
+ *   Battlemetrics' own ban form offers, for Mod Tools
  */
 
 export interface ReduxLike {
@@ -69,6 +73,7 @@ export function findBattlemetricsStore(doc: Document): ReduxLike | null {
 type Dict<T> = Record<string, T | undefined>;
 
 interface BmSession {
+  id?: unknown;
   player_id?: unknown;
   name?: unknown;
   start?: unknown;
@@ -82,6 +87,7 @@ interface BmState {
   sessions?: { byServerActive?: Dict<unknown>; sessions?: Dict<BmSession> };
   players?: { identifiers?: Dict<Record<string, unknown>>; flags?: Dict<Record<string, unknown>> };
   servers?: { servers?: Dict<Record<string, unknown>> };
+  account?: { organizations?: unknown };
 }
 
 export interface BmRoster {
@@ -130,6 +136,8 @@ export function rosterFromBmState(
     if (!sess || sess.stop != null || sess.player_id == null) continue;
     const bmId = String(sess.player_id);
     let p = blankPlayer(bmId, typeof sess.name === 'string' && sess.name ? sess.name : 'Unknown');
+    // Mod Tools' warn / kick target the live session, as Battlemetrics' own buttons do.
+    p.sessionId = sess.id != null ? String(sess.id) : String(sid);
     p.firstTime = sess.firstTime === true;
     const start = toIso(sess.start);
     if (start) {
@@ -157,4 +165,33 @@ export function rosterFromBmState(
     maxPlayers: server ? num(server.maxPlayers) : null,
     match: server ? matchFromDetails(server.details) : null,
   };
+}
+
+/**
+ * The ban lists you can add bans to for this server's organization, exactly as
+ * Battlemetrics' own ban form offers them (`perm_create`). Null when the page
+ * hasn't loaded them; [] when it has and there are none.
+ */
+export function banListsFromBmState(state: unknown, serverId: string): BanListOption[] | null {
+  const orgs = ((state || {}) as BmState).account?.organizations;
+  if (!Array.isArray(orgs)) return null;
+  const org = (orgs as Record<string, unknown>[]).find(
+    (o) => !!o && Array.isArray(o.servers) && o.servers.some((id) => String(id) === serverId),
+  );
+  if (!org || !Array.isArray(org.ban_lists)) return null;
+  const out: BanListOption[] = [];
+  for (const l of org.ban_lists as Record<string, unknown>[]) {
+    if (!l || l.perm_create !== true || l.list_id == null) continue;
+    const name = typeof l.name === 'string' ? l.name.trim() : '';
+    out.push({
+      id: String(l.list_id),
+      name: name || 'Ban list ' + String(l.list_id),
+      defaultIdentifiers: Array.isArray(l.default_identifiers)
+        ? l.default_identifiers.filter((x): x is string => typeof x === 'string')
+        : null,
+      defaultAutoAdd:
+        typeof l.default_auto_add_enabled === 'boolean' ? l.default_auto_add_enabled : null,
+    });
+  }
+  return out.sort((x, y) => x.name.localeCompare(y.name));
 }

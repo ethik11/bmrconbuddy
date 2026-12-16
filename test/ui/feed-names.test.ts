@@ -14,7 +14,9 @@ const actions: UiActions = {
   watchManualArchive: () => undefined,
   setView: () => undefined,
   saveScoreboardFeedWidth: () => undefined,
-  openActions: () => undefined,
+  saveApiToken: () => Promise.resolve({ ok: true, message: '' }),
+  banLists: () => Promise.resolve([]),
+  runAdminAction: () => Promise.resolve({ ok: true, message: '' }),
 };
 
 function chat(id: string, bmId: string, name: string): UiFeedEvent {

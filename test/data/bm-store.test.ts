@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { findBattlemetricsStore, rosterFromBmState, rosterInputs } from '../../src/data/bm-store';
+import {
+  banListsFromBmState,
+  findBattlemetricsStore,
+  rosterFromBmState,
+  rosterInputs,
+} from '../../src/data/bm-store';
 
 // Mirrors the slices of Battlemetrics' Redux state observed in Dec 2026; all
 // names and ids are made up.
@@ -69,6 +74,8 @@ describe('rosterFromBmState', () => {
     expect(r.players).toHaveLength(1);
     expect(r.players[0]).toMatchObject({
       bmId: 'p1',
+      // Mod Tools' warn / kick need the live session.
+      sessionId: 's1',
       name: 'Kettle',
       firstTime: true,
       team: 1,
@@ -123,5 +130,52 @@ describe('findBattlemetricsStore', () => {
     expect(findBattlemetricsStore(document)).toBeNull();
     document.body.innerHTML = '';
     expect(findBattlemetricsStore(document)).toBeNull();
+  });
+});
+
+describe('banListsFromBmState', () => {
+  const account = {
+    account: {
+      organizations: [
+        {
+          org_id: '9',
+          servers: ['111'],
+          ban_lists: [{ list_id: 'x', name: 'Other org', perm_create: true }],
+        },
+        {
+          org_id: '7',
+          servers: [SERVER],
+          ban_lists: [
+            {
+              list_id: 'b',
+              name: 'Sample Org - Non CBL',
+              perm_create: true,
+              default_identifiers: ['steamID', 'eosID'],
+              default_auto_add_enabled: false,
+            },
+            { list_id: 'a', name: 'Sample Org - CBL', perm_create: true },
+            { list_id: 'c', name: 'Read only', perm_create: false },
+          ],
+        },
+      ],
+    },
+  };
+
+  it("offers what Battlemetrics' own ban form does: this server's org, lists you can add to", () => {
+    expect(banListsFromBmState(account, SERVER)).toEqual([
+      { id: 'a', name: 'Sample Org - CBL', defaultIdentifiers: null, defaultAutoAdd: null },
+      {
+        id: 'b',
+        name: 'Sample Org - Non CBL',
+        defaultIdentifiers: ['steamID', 'eosID'],
+        defaultAutoAdd: false,
+      },
+    ]);
+  });
+
+  it("is null when the page hasn't loaded them", () => {
+    expect(banListsFromBmState({}, SERVER)).toBeNull();
+    expect(banListsFromBmState(account, '555')).toBeNull();
+    expect(banListsFromBmState(null, SERVER)).toBeNull();
   });
 });

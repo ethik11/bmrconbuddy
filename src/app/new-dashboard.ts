@@ -1,3 +1,4 @@
+import { DASHBOARD_PREFS_KEY } from './state';
 import {
   DASHBOARD_CONSOLE_ATTR,
   DASHBOARD_FIT_ATTR,
@@ -10,7 +11,9 @@ import {
 import type { CblReputationService } from '../cbl/service';
 import { cblHasReputationOrRiskRating, computeCblChipSeverity01 } from '../cbl/severity';
 import { onTapEvent } from '../data/collector';
+import type { BanListOption } from '../admin/requests';
 import {
+  banListsFromBmState,
   findBattlemetricsStore,
   rosterFromBmState,
   rosterInputs,
@@ -26,7 +29,7 @@ import { storageGet, storageSet } from '../platform/storage';
 import { lookupServerIdentity } from '../server-config';
 import type { CblPayload } from '../types';
 import type { UiActions } from '../ui/actions';
-import { openActionWindow } from './action-window';
+import { AdminApi, hasApiToken } from './admin-api';
 import { riskReasons, type CblState } from '../ui/model';
 import { mountDashboard } from '../ui/mount';
 import { UI_ZOOM } from '../ui/styles';
@@ -46,7 +49,7 @@ import { prefsToSave, restorePrefs, UiStore, type DashboardView } from '../ui/st
 const VIEW_KEY = 'dashboardView';
 const SCOREBOARD_FEED_KEY = 'scoreboardFeedWidth';
 /** Feed filters and player-list choices, kept between visits (see `prefsToSave`). */
-const PREFS_KEY = 'dashboardPrefs';
+const PREFS_KEY = DASHBOARD_PREFS_KEY;
 
 /** Save the kept preferences whenever they change (not on every store update). */
 function savePrefsOnChange(store: UiStore): () => void {
@@ -198,6 +201,8 @@ export class NewDashboard {
   private lastInputs: unknown[] = [];
   /** SteamIDs already sent to the archiver for being flagged (this page load). */
   private flaggedSent = new Set<string>();
+  /** Mod Tools (warn / kick / ban) for this server, with the admin's API token. */
+  private admin: AdminApi | null = null;
 
   constructor(
     private readonly cbl: () => CblReputationService | null,
@@ -220,8 +225,10 @@ export class NewDashboard {
       view: this.view(),
       scoreboardFeedWidth: savedFeedWidth(),
       prefs: restorePrefs(storageGet<unknown>(PREFS_KEY, null)),
+      apiTokenSet: hasApiToken(),
     });
     this.store = store;
+    this.admin = new AdminApi(serverId);
     this.live = createLiveAdapter(
       store,
       serverId,
@@ -253,8 +260,8 @@ export class NewDashboard {
         store.set({ evidence: { ...store.get().evidence, [e.steamId64]: e } });
         // Flagged players are archived quietly (the row chip shows it); bans get a toast.
         if (!e.reasons.includes(BANNED_REASON)) return;
-        const who = e.name || 'player';
-        if (e.status === 'done') store.showToast('Steam profile archived for ' + who);
+        const who = e.name || 'Unknown player';
+        if (e.status === 'done') store.showToast('Archived ' + who + "'s Steam profile", 'ok');
         else if (e.status === 'failed') {
           store.showToast("Couldn't archive " + who + "'s Steam profile — see their details");
         }
@@ -299,6 +306,7 @@ export class NewDashboard {
     document.documentElement.removeAttribute(DASHBOARD_VIEW_ATTR);
     this.store = null;
     this.live = null;
+    this.admin = null;
     this.serverId = null;
     this.cblRequested.clear();
     this.lastWsAt = 0;
@@ -385,6 +393,18 @@ export class NewDashboard {
       }, STORE_SYNC_MS);
     });
     this.syncFromBattlemetrics();
+  }
+
+  /** Ban lists from Battlemetrics' page store (read-only), or null. */
+  private pageBanLists(): BanListOption[] | null {
+    const serverId = this.serverId;
+    if (!serverId) return null;
+    this.followBattlemetricsStore();
+    try {
+      return this.bmStore ? banListsFromBmState(this.bmStore.getState(), serverId) : null;
+    } catch {
+      return null;
+    }
   }
 
   private syncFromBattlemetrics(): void {
@@ -499,12 +519,12 @@ export class NewDashboard {
     const steamId64 = ban.steamId64 || p?.steamId64 || null;
     const name = ban.name || p?.name || 'Unknown player';
     if (!steamId64) {
-      store.showToast('Ban seen for ' + name + ' but no SteamID is known — not archived');
+      store.showToast("Couldn't archive " + name + "'s Steam profile — no SteamID64 known", 'err');
       return;
     }
     const reasons = [BANNED_REASON, ...(p ? riskReasons(p) : [])];
     if (this.evidence.archive({ steamId64, bmId: ban.bmId || p?.bmId || null, name, reasons })) {
-      store.showToast('Banned: ' + name + ' — archiving their Steam profile…');
+      store.showToast('Archiving ' + name + "'s Steam profile…");
     }
   }
 
@@ -532,7 +552,7 @@ export class NewDashboard {
     const toast = (t: string): void => this.store?.showToast(t);
     return {
       copy(text, label) {
-        copyTextToClipboard(text, (ok) => toast(ok ? 'Copied ' + label : 'Copy failed'));
+        copyTextToClipboard(text, (ok) => toast(ok ? 'Copied ' + label : "Couldn't copy " + label));
       },
       profileUrl: (bmId) => '/rcon/players/' + encodeURIComponent(bmId),
       cblUrl: (steamId64) => cblSearchUrl(steamId64),
@@ -546,7 +566,37 @@ export class NewDashboard {
         storageSet(SCOREBOARD_FEED_KEY, px);
         this.store?.set({ scoreboardFeedWidth: px });
       },
-      openActions: (bmId) => openActionWindow('/rcon/players/' + encodeURIComponent(bmId)),
+      saveApiToken: async (token) => {
+        if (!this.admin) return { ok: false, message: 'Open a server first.' };
+        const r = await this.admin.saveToken(token);
+        this.store?.set({ apiTokenSet: hasApiToken(), apiTokenProblem: r.ok ? null : r.message });
+        return r;
+      },
+      banLists: async () => {
+        // First what Battlemetrics' own ban form offers (already on the page);
+        // the API is the fallback when the page hasn't loaded them.
+        const fromPage = this.pageBanLists();
+        if (fromPage?.length) return fromPage;
+        if (!this.admin) throw new Error('Open a server first.');
+        return this.admin.banLists();
+      },
+      // The panel doesn't wait on this: the admin carries on, and the result pops up.
+      runAdminAction: async (req) => {
+        const store = this.store;
+        const key = req.target.bmId + ':' + req.kind;
+        store?.set({ adminSending: [...store.get().adminSending, key] });
+        const r = this.admin
+          ? await this.admin.run(req)
+          : { ok: false, message: 'Open a server first.' };
+        if (store) {
+          store.set({ adminSending: store.get().adminSending.filter((k) => k !== key) });
+          store.showToast(
+            r.ok ? r.message : "Couldn't " + req.kind + ' ' + req.target.name + ': ' + r.message,
+            r.ok ? 'ok' : 'err',
+          );
+        }
+        return r;
+      },
     };
   }
 }

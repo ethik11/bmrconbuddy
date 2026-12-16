@@ -70,6 +70,7 @@ export function blankPlayer(bmId: string, name: string): UiPlayer {
     name,
     steamId64: null,
     eosId: null,
+    sessionId: null,
     team: null,
     squad: null,
     squadLeader: false,
@@ -163,6 +164,8 @@ export function applyIdentifiers(p: UiPlayer, identifiers: IdentifierLike[]): Ui
       out.steamId64 = value;
       const bans = (ia.metadata as { bans?: Record<string, unknown> } | null | undefined)?.bans;
       if (bans) {
+        // Steam's full counts, as ban-search tools show them. A Steam profile page can
+        // show fewer: it hides bans older than about five years.
         out.vacBans = num(bans.NumberOfVACBans) ?? (bans.VACBanned === true ? 1 : 0);
         out.gameBans = num(bans.NumberOfGameBans) ?? 0;
       }
@@ -201,6 +204,7 @@ export function rosterFromServerPayload(
     const bmId = relOne(s, 'player');
     if (!bmId) continue;
     let p = blankPlayer(bmId, str(a.name) || 'Unknown');
+    p.sessionId = s.id ? String(s.id) : null;
     p.firstTime = a.firstTime === true;
     const start = str(a.start);
     if (start) sessionStart.set(bmId, start);
@@ -323,8 +327,13 @@ export function createLiveAdapter(
       if (ev.joined && !existing) {
         sessionStart.set(id, ev.at);
         // A rejoining player keeps what we knew (CBL result, ids) from before.
+        // Not the old session id, though: the next roster brings the new one.
         const known = store.get().players.find((p) => p.bmId === id);
-        commit(players.concat(known ?? blankPlayer(id, ev.player.name || 'Unknown')));
+        commit(
+          players.concat(
+            known ? { ...known, sessionId: null } : blankPlayer(id, ev.player.name || 'Unknown'),
+          ),
+        );
       } else if (!ev.joined && existing) {
         sessionStart.delete(id);
         commit(players.filter((p) => p.bmId !== id));
@@ -361,6 +370,8 @@ export function createLiveAdapter(
       } else if (!player) {
         continue; // update for someone we haven't seen yet; the next roster load covers it
       }
+      const session = u.sessionId != null ? String(u.sessionId) : '';
+      if (session) player = { ...player, sessionId: session };
       current.set(id, applySessionMetadata(player, u.metadata, resolveFlag));
       dirty = true;
     }

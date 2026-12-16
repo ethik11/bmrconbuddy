@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
+import { cblChipColors, colorBlindModeFrom } from '../../src/cbl/colors';
 import {
-  cblChipColors,
   displayFlagName,
   formatPlayTime,
   formatRole,
@@ -29,6 +29,7 @@ function player(over: Partial<UiPlayer> = {}): UiPlayer {
     name: 'Kettle',
     steamId64: '76561198000010001',
     eosId: '0002aaaabbbbccccddddeeeeffff0000',
+    sessionId: 's-1',
     team: 1,
     squad: 1,
     squadLeader: false,
@@ -58,7 +59,7 @@ describe('playerAttention', () => {
     expect(
       playerAttention(player({ flags: [{ name: 'Problem Player', color: null }] }))?.level,
     ).toBe('high');
-    expect(playerAttention(player({ vacBans: 1 }))?.reasons).toEqual(['VAC ban']);
+    expect(playerAttention(player({ vacBans: 1 }))?.reasons).toEqual(['1 VAC ban']);
     expect(
       playerAttention(
         player({ cbl: { kind: 'ok', reputationPoints: 14, riskRating: '8/10', severity: 0.8 } }),
@@ -117,7 +118,7 @@ describe('filterPlayers / groupPlayers', () => {
 
   it('groups by squad with unassigned last and the leader first', () => {
     const team1 = groupPlayers(list, 'squad')[0];
-    expect(team1.squads.map((s) => s.label)).toEqual(['Squad 1', 'No Squad']);
+    expect(team1.squads.map((s) => s.label)).toEqual(['Squad 1', 'No squad']);
     expect(team1.squads[0].players[0].name).toBe('Amy');
   });
 });
@@ -150,6 +151,23 @@ describe('display helpers', () => {
     expect(cblChipColors(0).background).toContain('hsl(118,');
     expect(cblChipColors(1).background).toContain('hsl(0,');
     expect(cblChipColors(0.9).color).toBe('#f8fafc');
+    // Each colour-blind type runs between its own "good" and "bad" colours.
+    expect(cblChipColors(0, 'protanopia').background).toContain('rgb(90,168,255)');
+    expect(cblChipColors(1, 'protanopia').background).toContain('rgb(255,160,31)');
+    expect(cblChipColors(0, 'deuteranopia').background).toContain('rgb(71,180,255)');
+    expect(cblChipColors(1, 'deuteranopia').background).toContain('rgb(255,106,42)');
+    expect(cblChipColors(0, 'tritanopia').background).toContain('rgb(63,224,138)');
+    expect(cblChipColors(1, 'tritanopia').background).toContain('rgb(255,61,104)');
+    expect(cblChipColors(1, 'tritanopia').color).toBe('#0f172a');
+  });
+
+  it('reads a saved colour-blind mode, or off', () => {
+    expect(colorBlindModeFrom('tritanopia')).toBe('tritanopia');
+    // The early test build's on/off switch used the red–green colours.
+    expect(colorBlindModeFrom(true)).toBe('deuteranopia');
+    expect(colorBlindModeFrom(false)).toBe('off');
+    expect(colorBlindModeFrom('purple')).toBe('off');
+    expect(colorBlindModeFrom(undefined)).toBe('off');
   });
 
   it('flashes a row for the first 60 seconds after joining, in step with the join', () => {
@@ -189,9 +207,9 @@ describe('display helpers', () => {
     });
     expect(formatVehicle(null)).toBeNull();
     expect(kitLine(player({ role: 'USA_Rifleman_01', vehicle: 'USA_M1126_M2 (Driver)' }))).toBe(
-      'USA - Rifleman - M1126 M2',
+      'USA · Rifleman · M1126 M2',
     );
-    expect(kitLine(player({ role: 'USA_Rifleman_01' }))).toBe('USA - Rifleman');
+    expect(kitLine(player({ role: 'USA_Rifleman_01' }))).toBe('USA · Rifleman');
     expect(kitLine(player({ role: null }))).toBeNull();
   });
 

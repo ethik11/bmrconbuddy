@@ -1,3 +1,4 @@
+import { colorBlindModeFrom, type ColorBlindMode } from '../cbl/colors';
 import type { EvidenceEntry } from '../evidence/model';
 import { useLayoutEffect, useState } from 'preact/hooks';
 import {
@@ -8,6 +9,7 @@ import {
   type UiPlayer,
 } from './model';
 import { filterPlayers, matchesQuery, playerHaystack } from './player-list';
+import { withAdminCalls, type AdminCall } from './admin-calls';
 
 /**
  * Tiny observable store for the dashboard UI. Data adapters push players and feed
@@ -45,6 +47,10 @@ export interface UiPrefs {
   dimTrigger: boolean;
   /** Chat channels shown when Chat is on. */
   chatChannels: Record<ChatChannel, boolean>;
+  /** No flashing or blinking: joins and team kills get a steady tint that fades instead. */
+  noFlash: boolean;
+  /** Colour-blind mode: every dashboard colour (and the CBL scale) switches to that type's palette. */
+  colorBlind: ColorBlindMode;
 }
 
 export interface UiState {
@@ -75,7 +81,26 @@ export interface UiState {
   /** Height of Battlemetrics' console pinned under the feed (0 = none). */
   consoleHeight: number;
   toast: string | null;
+  /** How the toast reads: a plain note, a done action (green) or a failed one (red, stays longer). */
+  toastTone: ToastTone;
+  /** The admin has saved a Battlemetrics API token (Mod Tools work). */
+  apiTokenSet: boolean;
+  /** Why the saved token failed its check when it was saved (stays until it's replaced or removed). */
+  apiTokenProblem: string | null;
+  /** bmId of the player whose Mod Tools panel is open. */
+  adminPanelFor: string | null;
+  /** Mod Tools actions waiting on Battlemetrics, as `bmId:kind` (one at a time each). */
+  adminSending: string[];
+  /** Players' !admin calls, newest first (see `withAdminCalls`). */
+  adminCalls: AdminCall[];
+  /** Calls after this (ISO) are new to the admin; the page's history from before it opened isn't. */
+  callsSeenAt: string;
+  /** Calls the admin marked done, by id. */
+  callsDone: string[];
 }
+
+export type ToastTone = 'info' | 'ok' | 'err' | 'call';
+const TOAST_MS: Record<ToastTone, number> = { info: 1_600, ok: 3_000, err: 7_000, call: 8_000 };
 
 const FEED_LIMIT = 600;
 /** How long a jump stays "in progress" (long enough for the list to redraw and scroll). */
@@ -99,16 +124,25 @@ const DEFAULT_PREFS: UiPrefs = {
   },
   dimTrigger: true,
   chatChannels: { all: true, team: true, squad: true, admin: true },
+  noFlash: false,
+  colorBlind: 'off',
 };
 
 /**
  * The preferences kept between visits: feed filters, the player list's view,
- * sort and team. Searches and the squad filter are left out on purpose (they
+ * sort and team, and the display settings. Searches and the squad filter are left out on purpose (they
  * belong to the moment and the match).
  */
 type SavedPrefs = Pick<
   UiPrefs,
-  'playerView' | 'sortBy' | 'teamFilter' | 'feedShown' | 'chatChannels' | 'dimTrigger'
+  | 'playerView'
+  | 'sortBy'
+  | 'teamFilter'
+  | 'feedShown'
+  | 'chatChannels'
+  | 'dimTrigger'
+  | 'noFlash'
+  | 'colorBlind'
 >;
 
 export function prefsToSave(p: UiPrefs): SavedPrefs {
@@ -119,6 +153,8 @@ export function prefsToSave(p: UiPrefs): SavedPrefs {
     feedShown: p.feedShown,
     chatChannels: p.chatChannels,
     dimTrigger: p.dimTrigger,
+    noFlash: p.noFlash,
+    colorBlind: p.colorBlind,
   };
 }
 
@@ -157,6 +193,8 @@ export function restorePrefs(raw: unknown): UiPrefs {
     feedShown: mergeSwitches(d.feedShown, r.feedShown),
     chatChannels: mergeSwitches(d.chatChannels, r.chatChannels),
     dimTrigger: typeof r.dimTrigger === 'boolean' ? r.dimTrigger : d.dimTrigger,
+    noFlash: typeof r.noFlash === 'boolean' ? r.noFlash : d.noFlash,
+    colorBlind: colorBlindModeFrom(r.colorBlind),
   };
 }
 
@@ -208,6 +246,14 @@ export class UiStore {
       consoleHeight: 0,
       evidence: {},
       toast: null,
+      toastTone: 'info',
+      apiTokenSet: false,
+      apiTokenProblem: null,
+      adminPanelFor: null,
+      adminSending: [],
+      adminCalls: [],
+      callsSeenAt: new Date().toISOString(),
+      callsDone: [],
       ...initial,
     };
   }
@@ -247,10 +293,12 @@ export class UiStore {
         teamkills[killer] = e.at;
       }
     }
+    const inOrder = fresh.slice().sort((x, y) => (x.at < y.at ? -1 : x.at > y.at ? 1 : 0));
     this.set({
       feed: feed.length > FEED_LIMIT ? feed.slice(feed.length - FEED_LIMIT) : feed,
       teamkills,
       squadNames: withSquadNames(this.state.squadNames, fresh),
+      adminCalls: withAdminCalls(this.state.adminCalls, inOrder),
     });
   }
 
@@ -314,10 +362,10 @@ export class UiStore {
     this.focusTimer = setTimeout(() => this.set({ focusedPlayer: null }), FOCUS_MS);
   }
 
-  showToast(text: string): void {
+  showToast(text: string, tone: ToastTone = 'info'): void {
     if (this.toastTimer) clearTimeout(this.toastTimer);
-    this.set({ toast: text });
-    this.toastTimer = setTimeout(() => this.set({ toast: null }), 1600);
+    this.set({ toast: text, toastTone: tone });
+    this.toastTimer = setTimeout(() => this.set({ toast: null }), TOAST_MS[tone]);
   }
 }
 

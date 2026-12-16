@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  applyIdentifiers,
   applySessionMetadata,
   blankPlayer,
   createLiveAdapter,
@@ -104,6 +105,19 @@ const serverPayload = {
   ],
 };
 
+describe('Steam ban counts', () => {
+  it("shows Steam's full VAC count, not the profile page's (which hides old bans)", () => {
+    const p = applyIdentifiers(blankPlayer('x', 'X'), [
+      {
+        type: 'steamID',
+        identifier: '76561198000010001',
+        metadata: { bans: { NumberOfVACBans: 2, NumberOfGameBans: 1, VACBanned: true } },
+      },
+    ]);
+    expect(p).toMatchObject({ vacBans: 2, gameBans: 1 });
+  });
+});
+
 describe('rosterFromServerPayload', () => {
   it('builds players from sessions, metadata and identifiers', () => {
     const r = rosterFromServerPayload(serverPayload, NOW)!;
@@ -111,6 +125,7 @@ describe('rosterFromServerPayload', () => {
     const [a, b] = r.players;
     expect(a).toMatchObject({
       bmId: 'p1',
+      sessionId: 's1',
       name: 'Kettle',
       team: 1,
       squad: 2,
@@ -235,6 +250,8 @@ describe('createLiveAdapter', () => {
       }),
     );
     expect(store.get().players.map((p) => p.bmId)).toEqual(['p5', 'p6']);
+    // Mod Tools' warn / kick need the new session.
+    expect(store.get().players.find((p) => p.bmId === 'p6')?.sessionId).toBe('s6');
 
     live.handle(
       ws('SERVER_UPDATE', {
