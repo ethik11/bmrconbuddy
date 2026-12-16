@@ -3,6 +3,7 @@ import { BAN_RULES, hiddenBanList, isCblList } from '../../admin/ban-reasons';
 import {
   BAN_DURATIONS,
   BAN_UNITS,
+  CBL_NEEDS_EVIDENCE,
   banLengthText,
   banPostText,
   banReason,
@@ -153,6 +154,8 @@ export function AdminPanel({
         ? { kind, target, reason: ban.crime }
         : ban;
   const problem = requestProblem(request);
+  // A CBL list without evidence needs no words: the note is right there.
+  const shownProblem = problem === CBL_NEEDS_EVIDENCE ? null : problem;
   const verb = kind === 'warn' ? 'Warn' : kind === 'kick' ? 'Kick' : 'Ban';
   const busy = sending || sendingHere.includes(p.bmId + ':' + kind);
   const edited = (): void => setConfirming(false);
@@ -273,15 +276,10 @@ export function AdminPanel({
       {kind === 'kick' ? (
         <>
           <label class="admin-field">
-            <span>Rule broken</span>
+            <span>Kick reason</span>
             {ruleSelect}
           </label>
           {rule === OTHER ? textField('Reason', 'What they did (shown to the player)') : null}
-          {ban.crime.trim() ? (
-            <p class="admin-preview">
-              <span>Kick reason, filled in for you</span> {ban.crime.trim()}
-            </p>
-          ) : null}
         </>
       ) : null}
 
@@ -415,7 +413,7 @@ export function AdminPanel({
           </div>
           <div class="admin-field">
             <div class="admin-note-head">
-              <span>Ban note{cbl ? ' (evidence required)' : ''}</span>
+              <span>Ban note</span>
               <button
                 type="button"
                 class="btn btn--sm admin-copy"
@@ -460,7 +458,7 @@ export function AdminPanel({
           <button
             class="btn btn--action"
             disabled={!!problem || busy}
-            title={problem ?? undefined}
+            title={shownProblem ?? undefined}
             onClick={() => {
               setResult(null);
               setPost(null);
@@ -481,8 +479,8 @@ export function AdminPanel({
           >
             {result.message}
           </span>
-        ) : problem && (kind === 'ban' || text || rule) ? (
-          <span class="admin-hint">{problem}</span>
+        ) : shownProblem && (kind === 'ban' || text || rule) ? (
+          <span class="admin-hint">{shownProblem}</span>
         ) : null}
       </div>
 

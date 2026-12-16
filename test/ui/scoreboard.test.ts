@@ -699,12 +699,12 @@ describe('Mod Tools in the player details', () => {
     await tick();
     expect(root.querySelector<HTMLButtonElement>('.admin-go .btn--action')!.disabled).toBe(true);
     const rulePick = root.querySelector<HTMLSelectElement>('.admin-rule')!;
+    expect(root.querySelector('.admin-panel .admin-field > span')!.textContent).toBe('Kick reason');
     rulePick.value = 'Rule 1: Offensive Language / Hate Speech';
     rulePick.dispatchEvent(new Event('change', { bubbles: true }));
     await tick();
-    expect(root.querySelector('.admin-preview')!.textContent).toContain(
-      'Rule 1: Offensive Language / Hate Speech',
-    );
+    // Just the picker: no reason line under it.
+    expect(root.querySelector('.admin-preview')).toBeNull();
     root.querySelector<HTMLButtonElement>('.admin-go .btn--action')!.click();
     await tick();
     root.querySelector<HTMLButtonElement>('.admin-confirm')!.click();
@@ -750,7 +750,10 @@ describe('Mod Tools in the player details', () => {
     listPick.dispatchEvent(new Event('change', { bubbles: true }));
     await tick();
     expect(root.querySelector('.admin-cbl')).not.toBeNull();
+    // Blocked without evidence, without saying so.
     expect(root.querySelector<HTMLButtonElement>('.admin-go .btn--action')!.disabled).toBe(true);
+    expect(root.querySelector('.admin-panel')!.textContent).not.toContain('evidence required');
+    expect(root.querySelector('.admin-panel')!.textContent).not.toContain('CBL bans need evidence');
     // The note is the Copy Player Info block, Crime and Time filled from the picks.
     const note = root.querySelector<HTMLTextAreaElement>('.admin-note')!;
     expect(note.value).toBe(

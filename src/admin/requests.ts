@@ -182,6 +182,9 @@ function oneLineKeepBreaks(text: string): string {
   return text.replace(/\r\n?/g, '\n').replace(/\t/g, ' ').trim();
 }
 
+/** A CBL ban without evidence: blocked, but the panel doesn't spell it out. */
+export const CBL_NEEDS_EVIDENCE = 'CBL bans need evidence';
+
 /** What's missing before a request can be sent, or null when it's ready. */
 export function requestProblem(req: AdminRequest): string | null {
   if (req.kind === 'warn' || req.kind === 'kick') {
@@ -192,7 +195,7 @@ export function requestProblem(req: AdminRequest): string | null {
   if (!req.banListId) return 'Pick a ban list';
   if (!oneLine(req.crime)) return 'Pick the rule they broke';
   if (req.durationMs != null && !(req.durationMs > 0)) return 'Set how long the ban is';
-  if (req.cbl && !banNoteEvidence(req.note)) return 'CBL bans need evidence';
+  if (req.cbl && !banNoteEvidence(req.note)) return CBL_NEEDS_EVIDENCE;
   const have = req.identifiers.some((t) =>
     t === 'steamID' ? !!req.target.steamId64 : !!req.target.eosId,
   );
