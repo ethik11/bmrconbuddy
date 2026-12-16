@@ -1,9 +1,10 @@
 import { createContext } from 'preact';
 import { useContext } from 'preact/hooks';
-import { cblChipColors, displayFlagName, type UiPlayer } from '../model';
+import { cblChipColors, type ColorBlindMode } from '../../cbl/colors';
+import { displayFlagName, type UiPlayer } from '../model';
 
 /** Colour-blind friendly chip colours (the dashboard's display setting). */
-export const ColorBlindContext = createContext(false);
+export const ColorBlindContext = createContext<ColorBlindMode>('off');
 import { Icon } from './icons';
 
 /** CBL score chip, coloured green (low) → red (high) like the original chips. */

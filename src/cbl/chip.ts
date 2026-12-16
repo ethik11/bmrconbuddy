@@ -6,37 +6,25 @@ import {
   cblSearchUrl,
 } from '../constants';
 import { extractSteamId64FromRow } from '../dom/parsing';
+import { getColorBlindMode } from '../app/state';
+import { cblChipColors } from './colors';
 import { cblDetailParts, cblHasReputationOrRiskRating, computeCblChipSeverity01 } from './severity';
 import type { CblPayload, CblRatingData } from '../types';
 import type { CblReputationService } from './service';
 
-/** Gradient CBL chip from RP/risk severity. Compact label on the player list, full on profile. */
+/**
+ * Gradient CBL chip from RP/risk severity (the dashboard's scale, following its
+ * colour-blind mode). Compact label on the player list, full on profile.
+ */
 
 function applyCblChipSeverityStyles(
   chip: HTMLAnchorElement,
   data: Pick<CblRatingData, 'reputationPoints' | 'riskRating'>,
 ): void {
-  const sev = computeCblChipSeverity01(data);
-  const hue = Math.round(118 * (1 - sev));
-  const sat = 60 + Math.round(22 * sev);
-  const lig = 47 - Math.round(12 * sev);
-  const hue2 = Math.max(0, hue - 14);
-  chip.style.background =
-    'linear-gradient(135deg, hsl(' +
-    hue +
-    ',' +
-    sat +
-    '%,' +
-    (lig + 8) +
-    '%), hsl(' +
-    hue2 +
-    ',' +
-    sat +
-    '%,' +
-    lig +
-    '%))';
+  const colors = cblChipColors(computeCblChipSeverity01(data), getColorBlindMode());
+  chip.style.background = colors.background;
   chip.style.borderColor = 'rgba(255,255,255,0.24)';
-  chip.style.color = sev > 0.5 ? '#f8fafc' : '#0f172a';
+  chip.style.color = colors.color;
 }
 
 export function buildCblChipElement(

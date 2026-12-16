@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
 import { BM_TOKEN_PAGE, type AdminResult } from '../../admin/requests';
+import type { ColorBlindMode } from '../../cbl/colors';
 import type { UiActions } from '../actions';
 import { useStore, type DashboardView, type UiStore } from '../store';
 import { ColorBlindContext } from './chips';
@@ -76,6 +77,13 @@ function TokenBox({ store, actions }: { store: UiStore; actions: UiActions }) {
   );
 }
 
+const CB_MODES: { id: ColorBlindMode; label: string }[] = [
+  { id: 'off', label: 'Off' },
+  { id: 'protanopia', label: 'Red-weak (protanopia)' },
+  { id: 'deuteranopia', label: 'Green-weak (deuteranopia)' },
+  { id: 'tritanopia', label: 'Blue-weak (tritanopia)' },
+];
+
 /** Dashboard settings (gear in the top bar): display options and the API token. */
 function SettingsMenu({ store, actions }: { store: UiStore; actions: UiActions }) {
   const prefs = useStore(store, (s) => s.prefs);
@@ -105,14 +113,26 @@ function SettingsMenu({ store, actions }: { store: UiStore; actions: UiActions }
               Turn off flashing
               <span class="more-hint">Joins and team kills get a steady tint instead</span>
             </label>
-            <label class="more-item">
-              <input
-                type="checkbox"
-                checked={prefs.colorBlind}
-                onChange={() => store.setPrefs({ colorBlind: !prefs.colorBlind })}
-              />
-              Colour-blind friendly colours
-              <span class="more-hint">Blue instead of green; CBL scores go blue → orange</span>
+            <label class="more-item cb-pick">
+              Colour-blind mode
+              <select
+                class="select"
+                value={prefs.colorBlind}
+                onChange={(e) =>
+                  store.setPrefs({
+                    colorBlind: (e.target as HTMLSelectElement).value as ColorBlindMode,
+                  })
+                }
+              >
+                {CB_MODES.map((m) => (
+                  <option key={m.id} value={m.id} selected={m.id === prefs.colorBlind}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+              <span class="more-hint">
+                Recolours the whole dashboard and the CBL scores for that type of colour vision
+              </span>
             </label>
             <div class="more-title">Battlemetrics API token</div>
             <TokenBox store={store} actions={actions} />
@@ -197,13 +217,10 @@ export function App({ store, actions }: { store: UiStore; actions: UiActions }) 
   const colorBlind = useStore(store, (s) => s.prefs.colorBlind);
   return (
     <ColorBlindContext.Provider value={colorBlind}>
-      <div class="app-wrap">
+      <div class={'app-wrap' + (colorBlind !== 'off' ? ' cb--' + colorBlind : '')}>
         <div
           class={
-            'app' +
-            (view === 'classic' ? ' app--bar-only' : '') +
-            (noFlash ? ' app--calm' : '') +
-            (colorBlind ? ' app--cb' : '')
+            'app' + (view === 'classic' ? ' app--bar-only' : '') + (noFlash ? ' app--calm' : '')
           }
           style={{ '--server-accent': accent }}
         >

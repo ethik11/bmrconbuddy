@@ -188,22 +188,31 @@ describe('Scoreboard view', () => {
     return host.shadowRoot!;
   }
 
-  it('the settings menu turns off flashing and switches to colour-blind colours', async () => {
+  it('the settings menu turns off flashing and picks a colour-blind mode', async () => {
     const store = new UiStore({ view: 'scoreboard' });
     store.upsertPlayers([p('a', 'Alder', { joinedAt: new Date().toISOString() })]);
     const root = mount(store);
     const app = root.querySelector('.app')!;
+    const wrap = root.querySelector('.app-wrap')!;
     expect(app.classList.contains('app--calm')).toBe(false);
     root.querySelector<HTMLButtonElement>('.settings-btn')!.click();
     await new Promise((r) => setTimeout(r, 0));
-    const [flash, cb] = [...root.querySelectorAll<HTMLInputElement>('.settings-menu input')];
-    flash.click();
-    cb.click();
+    root.querySelector<HTMLInputElement>('.settings-menu input[type=checkbox]')!.click();
+    const pick = root.querySelector<HTMLSelectElement>('.settings-menu .cb-pick select')!;
+    expect([...pick.options].map((o) => o.value)).toEqual([
+      'off',
+      'protanopia',
+      'deuteranopia',
+      'tritanopia',
+    ]);
+    pick.value = 'tritanopia';
+    pick.dispatchEvent(new Event('change', { bubbles: true }));
     await new Promise((r) => setTimeout(r, 0));
     expect(store.get().prefs.noFlash).toBe(true);
-    expect(store.get().prefs.colorBlind).toBe(true);
+    expect(store.get().prefs.colorBlind).toBe('tritanopia');
     expect(app.classList.contains('app--calm')).toBe(true);
-    expect(app.classList.contains('app--cb')).toBe(true);
+    // The palette sits on the outer wrapper, so the toast is recoloured too.
+    expect(wrap.classList.contains('cb--tritanopia')).toBe(true);
   });
 
   it("the flagged pill shows only that team's flagged players; click again for everyone", async () => {

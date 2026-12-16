@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
+import { cblChipColors, colorBlindModeFrom } from '../../src/cbl/colors';
 import {
-  cblChipColors,
   displayFlagName,
   formatPlayTime,
   formatRole,
@@ -150,9 +150,23 @@ describe('display helpers', () => {
     expect(cblChipColors(0).background).toContain('hsl(118,');
     expect(cblChipColors(1).background).toContain('hsl(0,');
     expect(cblChipColors(0.9).color).toBe('#f8fafc');
-    // Colour-blind scale: sky blue (low) → orange (high), never green.
-    expect(cblChipColors(0, true).background).toContain('rgb(86,180,233)');
-    expect(cblChipColors(1, true).background).toContain('rgb(230,120,20)');
+    // Each colour-blind type runs between its own "good" and "bad" colours.
+    expect(cblChipColors(0, 'protanopia').background).toContain('rgb(90,168,255)');
+    expect(cblChipColors(1, 'protanopia').background).toContain('rgb(255,160,31)');
+    expect(cblChipColors(0, 'deuteranopia').background).toContain('rgb(71,180,255)');
+    expect(cblChipColors(1, 'deuteranopia').background).toContain('rgb(255,106,42)');
+    expect(cblChipColors(0, 'tritanopia').background).toContain('rgb(63,224,138)');
+    expect(cblChipColors(1, 'tritanopia').background).toContain('rgb(255,61,104)');
+    expect(cblChipColors(1, 'tritanopia').color).toBe('#0f172a');
+  });
+
+  it('reads a saved colour-blind mode, or off', () => {
+    expect(colorBlindModeFrom('tritanopia')).toBe('tritanopia');
+    // The early test build's on/off switch used the red–green colours.
+    expect(colorBlindModeFrom(true)).toBe('deuteranopia');
+    expect(colorBlindModeFrom(false)).toBe('off');
+    expect(colorBlindModeFrom('purple')).toBe('off');
+    expect(colorBlindModeFrom(undefined)).toBe('off');
   });
 
   it('flashes a row for the first 60 seconds after joining, in step with the join', () => {

@@ -1,3 +1,4 @@
+import { colorBlindModeFrom, type ColorBlindMode } from '../cbl/colors';
 import type { EvidenceEntry } from '../evidence/model';
 import { useLayoutEffect, useState } from 'preact/hooks';
 import {
@@ -47,8 +48,8 @@ export interface UiPrefs {
   chatChannels: Record<ChatChannel, boolean>;
   /** No flashing or blinking: joins and team kills get a steady tint that fades instead. */
   noFlash: boolean;
-  /** Colour-blind friendly colours: blue instead of green, a blue → orange CBL scale. */
-  colorBlind: boolean;
+  /** Colour-blind mode: every dashboard colour (and the CBL scale) switches to that type's palette. */
+  colorBlind: ColorBlindMode;
 }
 
 export interface UiState {
@@ -108,7 +109,7 @@ const DEFAULT_PREFS: UiPrefs = {
   dimTrigger: true,
   chatChannels: { all: true, team: true, squad: true, admin: true },
   noFlash: false,
-  colorBlind: false,
+  colorBlind: 'off',
 };
 
 /**
@@ -177,7 +178,7 @@ export function restorePrefs(raw: unknown): UiPrefs {
     chatChannels: mergeSwitches(d.chatChannels, r.chatChannels),
     dimTrigger: typeof r.dimTrigger === 'boolean' ? r.dimTrigger : d.dimTrigger,
     noFlash: typeof r.noFlash === 'boolean' ? r.noFlash : d.noFlash,
-    colorBlind: typeof r.colorBlind === 'boolean' ? r.colorBlind : d.colorBlind,
+    colorBlind: colorBlindModeFrom(r.colorBlind),
   };
 }
 

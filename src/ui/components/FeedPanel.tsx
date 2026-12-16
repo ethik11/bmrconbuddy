@@ -35,7 +35,7 @@ const FEED_CATEGORIES: {
     title: 'Admin actions: warns, kicks, bans, admin camera',
   },
   { id: 'chat', label: 'Chat', icon: 'chat', color: 'var(--blue)', title: 'Player chat' },
-  { id: 'squad', label: 'Squads', icon: 'users', color: '#c084fc', title: 'Squads created' },
+  { id: 'squad', label: 'Squads', icon: 'users', color: 'var(--purple)', title: 'Squads created' },
   {
     id: 'joinleave',
     label: 'Joins & leaves',

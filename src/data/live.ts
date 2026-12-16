@@ -146,21 +146,6 @@ export function applySessionMetadata(
   return out;
 }
 
-/**
- * VAC bans as the player's Steam profile shows them. Steam's `NumberOfVACBans`
- * can include game bans too (a profile reading "1 VAC ban, 1 game ban" comes
- * back as 2 VAC bans and 1 game ban), so take the game bans off. `VACBanned`
- * decides whether there is any VAC ban at all.
- */
-export function vacBanCount(bans: Record<string, unknown>, gameBans: number): number {
-  const reported = num(bans.NumberOfVACBans);
-  if (bans.VACBanned === false) return 0;
-  if (reported == null) return bans.VACBanned === true ? 1 : 0;
-  const vac = reported - gameBans;
-  if (vac > 0) return vac;
-  return bans.VACBanned === true || reported > 0 ? 1 : 0;
-}
-
 interface IdentifierLike {
   type?: unknown;
   identifier?: unknown;
@@ -178,8 +163,10 @@ export function applyIdentifiers(p: UiPlayer, identifiers: IdentifierLike[]): Ui
       out.steamId64 = value;
       const bans = (ia.metadata as { bans?: Record<string, unknown> } | null | undefined)?.bans;
       if (bans) {
+        // Steam's full counts, as ban-search tools show them. A Steam profile page can
+        // show fewer: it hides bans older than about five years.
+        out.vacBans = num(bans.NumberOfVACBans) ?? (bans.VACBanned === true ? 1 : 0);
         out.gameBans = num(bans.NumberOfGameBans) ?? 0;
-        out.vacBans = vacBanCount(bans, out.gameBans);
       }
     } else if (t === 'eosid' && value) {
       out.eosId = value;

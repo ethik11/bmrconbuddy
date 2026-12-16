@@ -26,12 +26,12 @@ export const UI_CSS = `
   --accent: var(--server-accent, #2dd4bf);
   --admin: #22d3ee;
   --red: #f87171;
-  --red-bg: rgba(248, 113, 113, 0.12);
   --orange: #fb923c;
-  --orange-bg: rgba(251, 146, 60, 0.12);
   --yellow: #facc15;
   --green: #4ade80;
   --blue: #60a5fa;
+  --purple: #c084fc;
+  --tk: #ef4444;
   --team1: #60a5fa;
   --team2: #f59e0b;
   --radius: 6px;
@@ -135,11 +135,11 @@ svg.i { width: 15px; height: 15px; flex: none; }
 .seg button[aria-pressed='true'] { background: var(--row-hover); color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
 .seg .count { color: var(--muted); margin-left: 4px; }
 /* Colour-coded views: All = accent, Attention = red, Admins = cyan. */
-.seg button.seg--attention { color: #fca5a5; }
-.seg button.seg--admins { color: #67e8f9; }
+.seg button.seg--attention { color: color-mix(in srgb, var(--red) 60%, #fff); }
+.seg button.seg--admins { color: color-mix(in srgb, var(--admin) 75%, #fff); }
 .seg button.seg--all[aria-pressed='true'] { box-shadow: inset 0 -2px 0 var(--accent); }
-.seg button.seg--attention[aria-pressed='true'] { background: var(--red-bg); color: #fecaca; box-shadow: inset 0 -2px 0 var(--red); }
-.seg button.seg--admins[aria-pressed='true'] { background: rgba(34,211,238,.12); color: #a5f3fc; box-shadow: inset 0 -2px 0 var(--admin); }
+.seg button.seg--attention[aria-pressed='true'] { background: var(--red-bg); color: color-mix(in srgb, var(--red) 40%, #fff); box-shadow: inset 0 -2px 0 var(--red); }
+.seg button.seg--admins[aria-pressed='true'] { background: color-mix(in srgb, var(--admin) 12%, transparent); color: color-mix(in srgb, var(--admin) 45%, #fff); box-shadow: inset 0 -2px 0 var(--admin); }
 .seg button.seg--attention .count { color: var(--red); }
 .seg button.seg--admins .count { color: var(--admin); }
 .seg button.seg--disconnected { color: var(--muted); }
@@ -147,7 +147,7 @@ svg.i { width: 15px; height: 15px; flex: none; }
 .toolbar--sub { padding-top: 6px; padding-bottom: 6px; gap: 10px; background: var(--panel-2); }
 .ctl { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; font-weight: 600; }
 .ctl .select { height: 26px; }
-.ctl--sort .select { color: #c4b5fd; border-color: rgba(167,139,250,.45); background: rgba(167,139,250,.08); }
+.ctl--sort .select { color: color-mix(in srgb, var(--purple) 60%, #fff); border-color: color-mix(in srgb, var(--purple) 45%, transparent); background: color-mix(in srgb, var(--purple) 8%, transparent); }
 .head--click { cursor: pointer; }
 .head--click:hover { filter: brightness(1.25); }
 .ctl--filter .select { color: var(--text-2); }
@@ -161,8 +161,8 @@ svg.i { width: 15px; height: 15px; flex: none; }
 .match > * + *::before { content: ''; display: inline-block; width: 1px; height: 12px; margin-right: 10px; background: var(--border); vertical-align: -1px; }
 .header-search { flex: 0 1 260px; }
 .view-switch button { padding: 0 12px; height: 28px; font-weight: 600; }
-.btn--action { color: #fde68a; border-color: rgba(250,204,21,.4); }
-.btn--action:hover { color: #fef3c7; border-color: rgba(250,204,21,.7); }
+.btn--action { color: color-mix(in srgb, var(--yellow) 50%, #fff); border-color: color-mix(in srgb, var(--yellow) 40%, transparent); }
+.btn--action:hover { color: color-mix(in srgb, var(--yellow) 25%, #fff); border-color: color-mix(in srgb, var(--yellow) 70%, transparent); }
 .icon-btn--action:hover { color: var(--yellow); }
 .muted { color: var(--muted); }
 .select {
@@ -174,8 +174,8 @@ svg.i { width: 15px; height: 15px; flex: none; }
 
 /* ---------- players ---------- */
 .group { --tc: var(--muted); --tc-bg: transparent; }
-.group--team1 { --tc: var(--team1); --tc-bg: rgba(96,165,250,.16); }
-.group--team2 { --tc: var(--team2); --tc-bg: rgba(245,158,11,.16); }
+.group--team1 { --tc: var(--team1); --tc-bg: color-mix(in srgb, var(--team1) 16%, transparent); }
+.group--team2 { --tc: var(--team2); --tc-bg: color-mix(in srgb, var(--team2) 16%, transparent); }
 .group-head {
   position: sticky; top: 0; z-index: 3;
   display: flex; align-items: center; gap: 8px;
@@ -228,14 +228,14 @@ svg.i { width: 15px; height: 15px; flex: none; }
 /* Join flash: a green gradient sweeps across the row 48 times over 60 s. */
 .player--flash::after {
   content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0;
-  background: linear-gradient(100deg, transparent 15%, rgba(74,222,128,.42) 45%, rgba(45,212,191,.3) 55%, transparent 85%);
+  background: linear-gradient(100deg, transparent 15%, color-mix(in srgb, var(--green) 42%, transparent) 45%, color-mix(in srgb, var(--green) 30%, transparent) 55%, transparent 85%);
   background-size: 250% 100%;
   animation: bss-join-flash 1.25s ease-in-out 48;
   animation-delay: var(--flash-delay, 0ms);
 }
 /* Same flash in red when the player joins with CBL 3+ or a ban. */
 .player--flash-red::after {
-  background: linear-gradient(100deg, transparent 15%, rgba(248,113,113,.5) 45%, rgba(239,68,68,.35) 55%, transparent 85%);
+  background: linear-gradient(100deg, transparent 15%, color-mix(in srgb, var(--red) 50%, transparent) 45%, color-mix(in srgb, var(--tk) 35%, transparent) 55%, transparent 85%);
   background-size: 250% 100%;
 }
 @keyframes bss-join-flash {
@@ -245,32 +245,21 @@ svg.i { width: 15px; height: 15px; flex: none; }
 }
 /* "Turn off flashing" (and reduced motion): a steady tint that fades over the same 60 s. */
 @media (prefers-reduced-motion: reduce) {
-  .player--flash::after { background: rgba(74,222,128,.18); animation: bss-join-fade 60s linear 1; animation-delay: var(--flash-delay, 0ms); }
-  .player--flash-red::after { background: rgba(248,113,113,.22); }
+  .player--flash::after { background: color-mix(in srgb, var(--green) 18%, transparent); animation: bss-join-fade 60s linear 1; animation-delay: var(--flash-delay, 0ms); }
+  .player--flash-red::after { background: color-mix(in srgb, var(--red) 22%, transparent); }
 }
-.app--calm .player--flash::after { background: rgba(74,222,128,.18); animation: bss-join-fade 60s linear 1; animation-delay: var(--flash-delay, 0ms); }
-.app--calm .player--flash-red::after { background: rgba(248,113,113,.22); }
+.app--calm .player--flash::after { background: color-mix(in srgb, var(--green) 18%, transparent); animation: bss-join-fade 60s linear 1; animation-delay: var(--flash-delay, 0ms); }
+.app--calm .player--flash-red::after { background: color-mix(in srgb, var(--red) 22%, transparent); }
 @keyframes bss-join-fade { from { opacity: 1; } to { opacity: 0; } }
 /* Team kill: the killer's row blinks red twice a second for 15 s (both views). Only the
    middle keyframe is set, so the row's own background shows between blinks. */
 .row--tk-blink { animation: bss-tk-blink .5s ease-in-out 30; animation-delay: var(--tk-delay, 0ms); }
-@keyframes bss-tk-blink { 50% { background-color: rgba(239,68,68,.55); } }
+@keyframes bss-tk-blink { 50% { background-color: color-mix(in srgb, var(--tk) 55%, transparent); } }
 @media (prefers-reduced-motion: reduce) {
   .row--tk-blink { animation: bss-tk-fade 15s linear 1; animation-delay: var(--tk-delay, 0ms); }
 }
 .app--calm .row--tk-blink { animation: bss-tk-fade 15s linear 1; animation-delay: var(--tk-delay, 0ms); }
-/* Colour-blind friendly: "good" green becomes sky blue (Okabe–Ito), so it never pairs with red. */
-.app--cb { --green: #56b4e9; }
-.app--cb .player--flash:not(.player--flash-red)::after {
-  background: linear-gradient(100deg, transparent 15%, rgba(86,180,233,.45) 45%, rgba(86,180,233,.3) 55%, transparent 85%);
-  background-size: 250% 100%;
-}
-.app--cb.app--calm .player--flash:not(.player--flash-red)::after { background: rgba(86,180,233,.2); }
-.app--cb .tag--team { color: #cfe8f7; background: rgba(86,180,233,.15); }
-@media (prefers-reduced-motion: reduce) {
-  .app--cb .player--flash:not(.player--flash-red)::after { background: rgba(86,180,233,.2); }
-}
-@keyframes bss-tk-fade { from { background-color: rgba(239,68,68,.4); } }
+@keyframes bss-tk-fade { from { background-color: color-mix(in srgb, var(--tk) 40%, transparent); } }
 .player--left { opacity: .5; }
 .player--left:hover { opacity: .8; }
 .player--open { background-image: linear-gradient(rgba(255,255,255,.035), rgba(255,255,255,.035)); }
@@ -296,17 +285,17 @@ svg.i { width: 15px; height: 15px; flex: none; }
   background: var(--panel-2);
   white-space: nowrap;
 }
-.chip--red { color: #fecaca; background: var(--red-bg); border-color: rgba(248,113,113,.45); }
-.chip--orange { color: #fed7aa; background: var(--orange-bg); border-color: rgba(251,146,60,.45); }
-.chip--admin { color: var(--admin); background: rgba(34,211,238,.1); border-color: rgba(34,211,238,.4); }
+.chip--red { color: color-mix(in srgb, var(--red) 40%, #fff); background: var(--red-bg); border-color: color-mix(in srgb, var(--red) 45%, transparent); }
+.chip--orange { color: color-mix(in srgb, var(--orange) 40%, #fff); background: var(--orange-bg); border-color: color-mix(in srgb, var(--orange) 45%, transparent); }
+.chip--admin { color: var(--admin); background: color-mix(in srgb, var(--admin) 10%, transparent); border-color: color-mix(in srgb, var(--admin) 40%, transparent); }
 .chip--muted { color: var(--muted); }
 .chip--cbl { border-color: rgba(255,255,255,.24); }
-.chip--evidence { color: #bfdbfe; border-color: rgba(96,165,250,.45); background: rgba(96,165,250,.1); }
+.chip--evidence { color: color-mix(in srgb, var(--blue) 40%, #fff); border-color: color-mix(in srgb, var(--blue) 45%, transparent); background: color-mix(in srgb, var(--blue) 10%, transparent); }
 .chip--team1 { color: var(--team1); border-color: color-mix(in srgb, var(--team1) 45%, transparent); }
 .chip--team2 { color: var(--team2); border-color: color-mix(in srgb, var(--team2) 45%, transparent); }
-.chip--sl { color: var(--yellow); border-color: rgba(250,204,21,.4); background: rgba(250,204,21,.08); }
+.chip--sl { color: var(--yellow); border-color: color-mix(in srgb, var(--yellow) 40%, transparent); background: color-mix(in srgb, var(--yellow) 8%, transparent); }
 .flag-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
-.chip--first { color: #fde68a; border-color: rgba(250,204,21,.35); }
+.chip--first { color: color-mix(in srgb, var(--yellow) 50%, #fff); border-color: color-mix(in srgb, var(--yellow) 35%, transparent); }
 .chip--first svg.i, .chip svg.i { width: 11px; height: 11px; }
 
 .p-detail {
@@ -366,8 +355,8 @@ svg.i { width: 15px; height: 15px; flex: none; }
   text-decoration: line-through;
 }
 .chan[aria-pressed='true'] {
-  text-decoration: none; color: #bfdbfe;
-  background: rgba(96,165,250,.13); border-color: rgba(96,165,250,.45);
+  text-decoration: none; color: color-mix(in srgb, var(--blue) 40%, #fff);
+  background: color-mix(in srgb, var(--blue) 13%, transparent); border-color: color-mix(in srgb, var(--blue) 45%, transparent);
 }
 .link-btn { border: 0; background: none; color: var(--accent); font-size: 12px; cursor: pointer; padding: 0 2px; }
 .link-btn:hover { text-decoration: underline; }
@@ -441,27 +430,27 @@ svg.i { width: 15px; height: 15px; flex: none; }
 
 .ev--teamkill { background: var(--red-bg); }
 .ev--teamkill .bar { background: var(--red); }
-.ev--teamkill .msg { color: #fecaca; }
+.ev--teamkill .msg { color: color-mix(in srgb, var(--red) 40%, #fff); }
 .ev--admin .bar { background: var(--yellow); }
-.ev--admin .msg { color: #fef3c7; }
+.ev--admin .msg { color: color-mix(in srgb, var(--yellow) 25%, #fff); }
 .ev--chat .msg { color: var(--text); }
 .ev--chat .bar { background: var(--blue); }
-.ev--squad .bar { background: #c084fc; }
+.ev--squad .bar { background: var(--purple); }
 .ev--joinleave .msg { color: var(--muted); }
 .ev--joinleave .bar { background: #334155; }
 .ev--trigger .bar { background: #3a4352; }
 .ev--trigger.dim .msg, .ev--trigger.dim .who { color: #5c6676; }
 .ev--system .msg { color: #5c6676; font-size: 12px; }
 /* Admin messages (admin channel or an admin speaking): blue band, names keep team colour. */
-.ev--adminmsg { background: rgba(56, 132, 255, .14); }
-.ev--adminmsg .bar { background: #3b82f6; }
-.ev--adminmsg:hover { background: rgba(56, 132, 255, .2); }
+.ev--adminmsg { background: color-mix(in srgb, var(--blue) 14%, transparent); }
+.ev--adminmsg .bar { background: var(--blue); }
+.ev--adminmsg:hover { background: color-mix(in srgb, var(--blue) 20%, transparent); }
 
-.tag--all { color: #bfdbfe; background: rgba(96,165,250,.15); }
-.tag--team { color: #bbf7d0; background: rgba(74,222,128,.13); }
-.tag--squad { color: #e9d5ff; background: rgba(192,132,252,.15); }
-.tag--admin { color: #fde68a; background: rgba(250,204,21,.15); }
-.tag--tk { color: #fecaca; background: rgba(248,113,113,.2); }
+.tag--all { color: color-mix(in srgb, var(--blue) 40%, #fff); background: color-mix(in srgb, var(--blue) 15%, transparent); }
+.tag--team { color: color-mix(in srgb, var(--green) 40%, #fff); background: color-mix(in srgb, var(--green) 13%, transparent); }
+.tag--squad { color: color-mix(in srgb, var(--purple) 40%, #fff); background: color-mix(in srgb, var(--purple) 15%, transparent); }
+.tag--admin { color: color-mix(in srgb, var(--yellow) 50%, #fff); background: color-mix(in srgb, var(--yellow) 15%, transparent); }
+.tag--tk { color: color-mix(in srgb, var(--red) 40%, #fff); background: color-mix(in srgb, var(--red) 20%, transparent); }
 
 .new-pill {
   position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%);
@@ -481,6 +470,25 @@ svg.i { width: 15px; height: 15px; flex: none; }
   font-size: 12px;
 }
 .app-wrap { position: relative; height: 100%; }
+/* Tints follow the palette, so they're declared where a colour-blind mode sets it. */
+.app-wrap {
+  --red-bg: color-mix(in srgb, var(--red) 12%, transparent);
+  --orange-bg: color-mix(in srgb, var(--orange) 12%, transparent);
+}
+/* Colour-blind modes (Settings): each type's palette, checked with simulated vision
+   (Machado 2009) so good/bad, the two teams and the feed's colours stay apart. */
+.cb--protanopia {
+  --green: #5aa8ff; --red: #ffa01f; --tk: #ffa01f; --orange: #ffe866; --yellow: #ddd6cc;
+  --blue: #6b6bff; --admin: #a8f6ff; --team1: #5aa8ff; --team2: #f5c518; --purple: #dca8ff;
+}
+.cb--deuteranopia {
+  --green: #47b4ff; --red: #ff6a2a; --tk: #ff6a2a; --orange: #ffe066; --yellow: #e2d4cf;
+  --blue: #5f68ff; --admin: #9cf5f0; --team1: #47b4ff; --team2: #f0a020; --purple: #d99cff;
+}
+.cb--tritanopia {
+  --green: #3fe08a; --red: #ff3d68; --tk: #ff3d68; --orange: #ffab91; --yellow: #ffe0ea;
+  --blue: #5b8cff; --admin: #dedede; --team1: #2ec8e6; --team2: #ff5e5e; --purple: #d77bff;
+}
 
 @media (max-width: 1100px) {
   .body { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
@@ -502,10 +510,10 @@ svg.i { width: 15px; height: 15px; flex: none; }
 .sb-team-head { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 2px solid var(--tc); background: linear-gradient(180deg, color-mix(in srgb, var(--tc) 9%, transparent), transparent); }
 .sb-faction { font-weight: 900; font-size: 14px; color: var(--tc); letter-spacing: .3px; }
 .sb-meta { color: var(--muted); font-size: 12px; }
-.sb-flagged { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; color: #fca5a5; font-weight: 700; font-size: 11.5px; background: var(--red-bg); border: 1px solid rgba(248,113,113,.3); cursor: default; }
+.sb-flagged { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; color: color-mix(in srgb, var(--red) 60%, #fff); font-weight: 700; font-size: 11.5px; background: var(--red-bg); border: 1px solid color-mix(in srgb, var(--red) 30%, transparent); cursor: default; }
 .sb-flagged svg.i { width: 12px; height: 12px; }
 button.sb-flagged { cursor: pointer; font-family: inherit; }
-button.sb-flagged:hover { border-color: rgba(248,113,113,.7); }
+button.sb-flagged:hover { border-color: color-mix(in srgb, var(--red) 70%, transparent); }
 button.sb-flagged[aria-pressed="true"] { background: var(--red); color: #0b0e12; border-color: var(--red); }
 .sb-count { margin-left: auto; font-weight: 800; font-size: 14px; font-variant-numeric: tabular-nums; }
 .sb-scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #3a4352 transparent; }

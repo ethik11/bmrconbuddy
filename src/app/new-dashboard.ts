@@ -1,3 +1,4 @@
+import { DASHBOARD_PREFS_KEY } from './state';
 import {
   DASHBOARD_CONSOLE_ATTR,
   DASHBOARD_FIT_ATTR,
@@ -46,7 +47,7 @@ import { prefsToSave, restorePrefs, UiStore, type DashboardView } from '../ui/st
 const VIEW_KEY = 'dashboardView';
 const SCOREBOARD_FEED_KEY = 'scoreboardFeedWidth';
 /** Feed filters and player-list choices, kept between visits (see `prefsToSave`). */
-const PREFS_KEY = 'dashboardPrefs';
+const PREFS_KEY = DASHBOARD_PREFS_KEY;
 
 /** Save the kept preferences whenever they change (not on every store update). */
 function savePrefsOnChange(store: UiStore): () => void {

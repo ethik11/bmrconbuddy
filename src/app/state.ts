@@ -1,3 +1,4 @@
+import { colorBlindModeFrom, type ColorBlindMode } from '../cbl/colors';
 import { DEFAULT_RULES } from '../constants';
 import { storageGet, storageSet } from '../platform/storage';
 import {
@@ -19,6 +20,17 @@ import type { SteamBanLookup } from '../steam/ban-lookup';
 let themeChangeHandler: (() => void) | null = null;
 
 // --- Settings providers (read live from storage on each call) ---------------
+
+/** The dashboard's saved choices (Settings, filters), written whole by app/new-dashboard. */
+export const DASHBOARD_PREFS_KEY = 'dashboardPrefs';
+
+/** The dashboard's colour-blind mode, so the Classic view's CBL chips follow it too. */
+export function getColorBlindMode(): ColorBlindMode {
+  const prefs = storageGet<unknown>(DASHBOARD_PREFS_KEY, null);
+  return colorBlindModeFrom(
+    prefs && typeof prefs === 'object' ? (prefs as { colorBlind?: unknown }).colorBlind : undefined,
+  );
+}
 
 export function getHighlightRules(): HighlightRule[] {
   const r = storageGet<HighlightRule[]>('highlightRules', DEFAULT_RULES);
