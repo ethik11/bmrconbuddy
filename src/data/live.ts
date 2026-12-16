@@ -327,8 +327,13 @@ export function createLiveAdapter(
       if (ev.joined && !existing) {
         sessionStart.set(id, ev.at);
         // A rejoining player keeps what we knew (CBL result, ids) from before.
+        // Not the old session id, though: the next roster brings the new one.
         const known = store.get().players.find((p) => p.bmId === id);
-        commit(players.concat(known ?? blankPlayer(id, ev.player.name || 'Unknown')));
+        commit(
+          players.concat(
+            known ? { ...known, sessionId: null } : blankPlayer(id, ev.player.name || 'Unknown'),
+          ),
+        );
       } else if (!ev.joined && existing) {
         sessionStart.delete(id);
         commit(players.filter((p) => p.bmId !== id));

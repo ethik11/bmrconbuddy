@@ -649,6 +649,32 @@ describe('Mod Tools in the player details', () => {
     expect(root.querySelector('.admin-result--ok')!.textContent).toBe('Done it');
   });
 
+  it('kicks with a rule from the same list as bans', async () => {
+    const { root, sent } = setup(true);
+    await tick();
+    root.querySelector<HTMLButtonElement>('.p-detail .btn--action')!.click();
+    await tick();
+    root.querySelectorAll<HTMLButtonElement>('.admin-kinds button')[1].click();
+    await tick();
+    expect(root.querySelector<HTMLButtonElement>('.admin-go .btn--action')!.disabled).toBe(true);
+    const rulePick = root.querySelector<HTMLSelectElement>('.admin-rule')!;
+    rulePick.value = 'Rule 1: Offensive Language / Hate Speech';
+    rulePick.dispatchEvent(new Event('change', { bubbles: true }));
+    await tick();
+    expect(root.querySelector('.admin-preview')!.textContent).toContain(
+      'Rule 1: Offensive Language / Hate Speech',
+    );
+    root.querySelector<HTMLButtonElement>('.admin-go .btn--action')!.click();
+    await tick();
+    root.querySelector<HTMLButtonElement>('.admin-confirm')!.click();
+    await tick();
+    await tick();
+    expect(sent[0]).toMatchObject({
+      kind: 'kick',
+      reason: 'Rule 1: Offensive Language / Hate Speech',
+    });
+  });
+
   it('bans in the ban format and leaves the Discord post ready to copy', async () => {
     const { root, sent, copied } = setup(true);
     await tick();

@@ -170,7 +170,7 @@ export function requestProblem(req: AdminRequest): string | null {
   if (req.kind === 'warn' || req.kind === 'kick') {
     if (!req.target.sessionId) return "They're not on the server right now";
     if (req.kind === 'warn') return oneLine(req.message) ? null : 'Write the warning first';
-    return oneLine(req.reason) ? null : 'Give a reason';
+    return oneLine(req.reason) ? null : 'Pick the rule they broke';
   }
   if (!req.banListId) return 'Pick a ban list';
   if (!oneLine(req.crime)) return 'Pick the rule they broke';

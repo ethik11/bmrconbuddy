@@ -11,7 +11,9 @@ import {
 import type { CblReputationService } from '../cbl/service';
 import { cblHasReputationOrRiskRating, computeCblChipSeverity01 } from '../cbl/severity';
 import { onTapEvent } from '../data/collector';
+import type { BanListOption } from '../admin/requests';
 import {
+  banListsFromBmState,
   findBattlemetricsStore,
   rosterFromBmState,
   rosterInputs,
@@ -393,6 +395,18 @@ export class NewDashboard {
     this.syncFromBattlemetrics();
   }
 
+  /** Ban lists from Battlemetrics' page store (read-only), or null. */
+  private pageBanLists(): BanListOption[] | null {
+    const serverId = this.serverId;
+    if (!serverId) return null;
+    this.followBattlemetricsStore();
+    try {
+      return this.bmStore ? banListsFromBmState(this.bmStore.getState(), serverId) : null;
+    } catch {
+      return null;
+    }
+  }
+
   private syncFromBattlemetrics(): void {
     const bm = this.bmStore;
     const serverId = this.serverId;
@@ -558,8 +572,14 @@ export class NewDashboard {
         this.store?.set({ apiTokenSet: hasApiToken(), apiTokenProblem: r.ok ? null : r.message });
         return r;
       },
-      banLists: () =>
-        this.admin ? this.admin.banLists() : Promise.reject(new Error('Open a server first')),
+      banLists: async () => {
+        // First what Battlemetrics' own ban form offers (already on the page);
+        // the API is the fallback when the page hasn't loaded them.
+        const fromPage = this.pageBanLists();
+        if (fromPage?.length) return fromPage;
+        if (!this.admin) throw new Error('Open a server first');
+        return this.admin.banLists();
+      },
       runAdminAction: async (req) =>
         this.admin ? this.admin.run(req) : { ok: false, message: 'Open a server first' },
     };

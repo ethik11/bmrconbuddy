@@ -127,7 +127,7 @@ export function AdminPanel({
     kind === 'warn'
       ? { kind, target, message: text }
       : kind === 'kick'
-        ? { kind, target, reason: text }
+        ? { kind, target, reason: ban.crime }
         : ban;
   const problem = requestProblem(request);
   const verb = kind === 'warn' ? 'Warn' : kind === 'kick' ? 'Kick' : 'Ban';
@@ -135,7 +135,11 @@ export function AdminPanel({
 
   function pickKind(k: AdminActionKind): void {
     setKind(k);
-    setText('');
+    // The rule carries over between Kick and Ban; a typed warning doesn't.
+    if (k === 'warn' || kind === 'warn') {
+      setText('');
+      setRule('');
+    }
     setConfirming(false);
     setResult(null);
   }
@@ -187,6 +191,29 @@ export function AdminPanel({
     </label>
   );
 
+  // One rule list for kicks and bans; the pick becomes the reason.
+  const ruleSelect = (
+    <select
+      class="admin-input admin-rule"
+      onChange={(e) => {
+        setRule((e.target as HTMLSelectElement).value);
+        edited();
+      }}
+    >
+      <option value="" selected={!rule}>
+        Pick the rule…
+      </option>
+      {BAN_RULES.map((r) => (
+        <option key={r} value={r} selected={r === rule}>
+          {r}
+        </option>
+      ))}
+      <option value={OTHER} selected={rule === OTHER}>
+        Other (type it)
+      </option>
+    </select>
+  );
+
   return (
     <div class="admin-panel" onClick={stop}>
       <div class="seg admin-kinds" role="group" aria-label="Action">
@@ -204,7 +231,20 @@ export function AdminPanel({
       </div>
 
       {kind === 'warn' ? textField('Message', 'The warning they see on screen') : null}
-      {kind === 'kick' ? textField('Reason', 'Shown to the player') : null}
+      {kind === 'kick' ? (
+        <>
+          <label class="admin-field">
+            <span>Rule broken</span>
+            {ruleSelect}
+          </label>
+          {rule === OTHER ? textField('Reason', 'What they did (shown to the player)') : null}
+          {ban.crime.trim() ? (
+            <p class="admin-preview">
+              <span>Kick reason, filled in for you</span> {ban.crime.trim()}
+            </p>
+          ) : null}
+        </>
+      ) : null}
 
       {kind === 'ban' ? (
         <>
@@ -237,25 +277,7 @@ export function AdminPanel({
           <div class="admin-row">
             <label class="admin-field">
               <span>Rule broken</span>
-              <select
-                class="admin-input admin-rule"
-                onChange={(e) => {
-                  setRule((e.target as HTMLSelectElement).value);
-                  edited();
-                }}
-              >
-                <option value="" selected={!rule}>
-                  Pick the rule…
-                </option>
-                {BAN_RULES.map((r) => (
-                  <option key={r} value={r} selected={r === rule}>
-                    {r}
-                  </option>
-                ))}
-                <option value={OTHER} selected={rule === OTHER}>
-                  Other (type it)
-                </option>
-              </select>
+              {ruleSelect}
             </label>
             <label class="admin-field">
               <span>Length</span>
@@ -282,7 +304,7 @@ export function AdminPanel({
           {rule === OTHER ? textField('Reason', 'What they did (shown to the player)') : null}
           {ban.crime.trim() ? (
             <p class="admin-preview">
-              <span>Reason</span> {banReason(ban)}
+              <span>Ban reason, filled in for you</span> {banReason(ban)}
             </p>
           ) : null}
           <div class="admin-checks">
@@ -314,12 +336,12 @@ export function AdminPanel({
             </label>
           </div>
           <label class="admin-field">
-            <span>Evidence / note{cbl ? ' (required)' : ''}</span>
+            <span>Evidence / note{cbl ? ' (required)' : ' (optional)'}</span>
             <textarea
               class="admin-input admin-note"
               rows={2}
               value={note}
-              placeholder="Clip links, chat lines… Kept with the ban on Battlemetrics and in the Discord post"
+              placeholder="Clip links, chat lines… Saved as the ban's note on Battlemetrics and goes in the Discord post. Not part of the reason."
               onInput={(e) => {
                 setNote((e.target as HTMLTextAreaElement).value);
                 edited();
