@@ -80,13 +80,20 @@ export interface UiState {
   /** Height of Battlemetrics' console pinned under the feed (0 = none). */
   consoleHeight: number;
   toast: string | null;
+  /** How the toast reads: a plain note, a done action (green) or a failed one (red, stays longer). */
+  toastTone: ToastTone;
   /** The admin has saved a Battlemetrics API token (Mod Tools work). */
   apiTokenSet: boolean;
   /** Why the saved token failed its check when it was saved (stays until it's replaced or removed). */
   apiTokenProblem: string | null;
   /** bmId of the player whose Mod Tools panel is open. */
   adminPanelFor: string | null;
+  /** Mod Tools actions waiting on Battlemetrics, as `bmId:kind` (one at a time each). */
+  adminSending: string[];
 }
+
+export type ToastTone = 'info' | 'ok' | 'err';
+const TOAST_MS: Record<ToastTone, number> = { info: 1_600, ok: 3_000, err: 7_000 };
 
 const FEED_LIMIT = 600;
 /** How long a jump stays "in progress" (long enough for the list to redraw and scroll). */
@@ -232,9 +239,11 @@ export class UiStore {
       consoleHeight: 0,
       evidence: {},
       toast: null,
+      toastTone: 'info',
       apiTokenSet: false,
       apiTokenProblem: null,
       adminPanelFor: null,
+      adminSending: [],
       ...initial,
     };
   }
@@ -341,10 +350,10 @@ export class UiStore {
     this.focusTimer = setTimeout(() => this.set({ focusedPlayer: null }), FOCUS_MS);
   }
 
-  showToast(text: string): void {
+  showToast(text: string, tone: ToastTone = 'info'): void {
     if (this.toastTimer) clearTimeout(this.toastTimer);
-    this.set({ toast: text });
-    this.toastTimer = setTimeout(() => this.set({ toast: null }), 1600);
+    this.set({ toast: text, toastTone: tone });
+    this.toastTimer = setTimeout(() => this.set({ toast: null }), TOAST_MS[tone]);
   }
 }
 

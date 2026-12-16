@@ -229,9 +229,15 @@ const actions: UiActions = {
       { id: 'bl-3', name: 'Sample Org GC', defaultIdentifiers: ['steamID'], defaultAutoAdd: false },
     ];
   },
+  // Like the real one: a few seconds for Battlemetrics, the result as a toast.
   async runAdminAction(req) {
-    await new Promise((r) => setTimeout(r, 500));
-    return { ok: true, message: '(Playground, nothing sent) ' + doneMessage(req) };
+    const key = req.target.bmId + ':' + req.kind;
+    store.set({ adminSending: [...store.get().adminSending, key] });
+    await new Promise((r) => setTimeout(r, 2500));
+    store.set({ adminSending: store.get().adminSending.filter((k) => k !== key) });
+    const r = { ok: true, message: '(Playground, nothing sent) ' + doneMessage(req) };
+    store.showToast(r.message, 'ok');
+    return r;
   },
 };
 

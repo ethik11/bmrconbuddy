@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { prefsToSave, restorePrefs, UiStore } from '../../src/ui/store';
 
 describe('saved preferences', () => {
@@ -57,5 +57,26 @@ describe('saved preferences', () => {
     expect(back.feedShown.squad).toBe(false);
     expect(back.feedShown).not.toHaveProperty('bogus');
     expect(back.chatChannels).toEqual(defaults.chatChannels);
+  });
+});
+
+describe('toasts', () => {
+  it('a failed Mod Tools action stays up longer than a note, in its own colour', () => {
+    vi.useFakeTimers();
+    try {
+      const store = new UiStore();
+      store.showToast('Copied');
+      expect(store.get()).toMatchObject({ toast: 'Copied', toastTone: 'info' });
+      vi.advanceTimersByTime(1_700);
+      expect(store.get().toast).toBeNull();
+      store.showToast("Couldn't kick Alder: not allowed", 'err');
+      vi.advanceTimersByTime(5_000);
+      expect(store.get()).toMatchObject({ toastTone: 'err' });
+      expect(store.get().toast).not.toBeNull();
+      vi.advanceTimersByTime(2_100);
+      expect(store.get().toast).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

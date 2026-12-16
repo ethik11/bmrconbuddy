@@ -15,8 +15,14 @@ import { banReasonText, banTimeText } from './ban-reasons';
 import { formatCopyPlayerInfoBlock } from '../profile/copy-info';
 
 export const BM_API = 'https://api.battlemetrics.com';
-/** Where an admin makes a personal access token. */
-export const BM_TOKEN_PAGE = 'https://www.battlemetrics.com/developers';
+/**
+ * Battlemetrics' New Access Token page with exactly Mod Tools' permissions ticked
+ * (its `?scopes=` list): Add new bans, View ban lists, View RCON information,
+ * Execute RCON commands. Nothing else is asked for.
+ */
+export const BM_TOKEN_SETUP =
+  'https://www.battlemetrics.com/developers/token?scopes=' +
+  encodeURIComponent('ban:create ban-list:read rcon:read rcon:command');
 
 export type AdminActionKind = 'warn' | 'kick' | 'ban';
 export type BanIdentifierType = 'steamID' | 'eosID';

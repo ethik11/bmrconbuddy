@@ -57,7 +57,6 @@ export function PlayerDetail({
   evidence: EvidenceEntry | undefined;
 }) {
   const panelOpen = useStore(store, (s) => s.adminPanelFor === p.bmId);
-  const att = p.leftAt ? null : playerAttention(p);
   const role = formatRole(p.role);
   const vehicle = formatVehicle(p.vehicle);
   const stop = (e: Event): void => e.stopPropagation();
@@ -118,12 +117,6 @@ export function PlayerDetail({
       <dt>Flags</dt>
       {/* The same coloured chips as the row, so nothing changes look when opened. */}
       <dd class="p-chips">{hasChips(p) ? <PlayerChips p={p} /> : 'None'}</dd>
-      {att ? (
-        <>
-          <dt>Why flagged</dt>
-          <dd class="reasons">{att.reasons.join(' · ')}</dd>
-        </>
-      ) : null}
       {evidence ? (
         <>
           <dt>Profile archive</dt>

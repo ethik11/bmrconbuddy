@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { BAN_RULES, hiddenBanList, isCblList } from '../../admin/ban-reasons';
 import {
   BAN_DURATIONS,
@@ -18,12 +18,16 @@ import {
 import type { UiActions } from '../actions';
 import type { UiPlayer } from '../model';
 import { useStore, type UiStore } from '../store';
+import { TokenBox } from './TokenBox';
 
 const KINDS: { id: AdminActionKind; label: string }[] = [
   { id: 'warn', label: 'Warn' },
   { id: 'kick', label: 'Kick' },
   { id: 'ban', label: 'Ban' },
 ];
+
+/** What a Community Ban List ban has to meet. */
+const CBL_GUIDELINES = 'https://communitybanlist.com/faq';
 
 /** The rule picker's "type your own reason" choice. */
 const OTHER = 'other';
@@ -60,6 +64,7 @@ export function AdminPanel({
   actions: UiActions;
 }) {
   const tokenSet = useStore(store, (s) => s.apiTokenSet);
+  const sendingHere = useStore(store, (s) => s.adminSending);
   const gone = !!p.leftAt;
   const [kind, setKind] = useState<AdminActionKind>(gone ? 'ban' : 'warn');
   const [text, setText] = useState('');
@@ -149,6 +154,7 @@ export function AdminPanel({
         : ban;
   const problem = requestProblem(request);
   const verb = kind === 'warn' ? 'Warn' : kind === 'kick' ? 'Kick' : 'Ban';
+  const busy = sending || sendingHere.includes(p.bmId + ':' + kind);
   const edited = (): void => setConfirming(false);
 
   function pickKind(k: AdminActionKind): void {
@@ -162,18 +168,32 @@ export function AdminPanel({
     setResult(null);
   }
 
-  async function send(): Promise<void> {
+  // Sending never holds the panel: Confirm frees it at once, the admin can close it
+  // or move on, and the result shows here (if still open) and as a toast. The same
+  // action on the same player can't go twice while the first is on its way.
+  const mounted = useRef(true);
+  useEffect(
+    () => () => {
+      mounted.current = false;
+    },
+    [],
+  );
+  function send(): void {
     const sent = request;
-    setSending(true);
-    const r = await actions.runAdminAction(sent);
-    setSending(false);
     setConfirming(false);
-    setResult(r);
-    if (!r.ok) return;
-    setPost(sent.kind === 'ban' ? banPostText(sent) : null);
-    setText('');
-    setRule('');
-    setNote('');
+    setResult(null);
+    setPost(null);
+    setSending(true);
+    void actions.runAdminAction(sent).then((r) => {
+      if (!mounted.current) return;
+      setSending(false);
+      setResult(r);
+      if (!r.ok) return; // what they filled in stays, to try again
+      setPost(sent.kind === 'ban' ? banPostText(sent) : null);
+      setText('');
+      setRule('');
+      setNote('');
+    });
   }
 
   const stop = (e: Event): void => e.stopPropagation();
@@ -181,11 +201,12 @@ export function AdminPanel({
     return (
       <div class="admin-panel" onClick={stop}>
         <p class="admin-empty">
-          To use Mod Tools, add your Battlemetrics API token in Settings (the gear, top right).{' '}
+          Mod Tools needs your own Battlemetrics token. It takes a minute, once.{' '}
           <a href={actions.profileUrl(p.bmId)} target="_blank" rel="noopener noreferrer">
             Open on Battlemetrics instead
           </a>
         </p>
+        <TokenBox store={store} actions={actions} />
       </div>
     );
   }
@@ -288,8 +309,11 @@ export function AdminPanel({
           {listError ? <p class="admin-result admin-result--err">{listError}</p> : null}
           {cbl ? (
             <p class="admin-cbl">
-              CBL ban: it goes on the Community Ban List, so it has to meet the CBL requirements.
-              Evidence is required.
+              CBL bans must follow the{' '}
+              <a href={CBL_GUIDELINES} target="_blank" rel="noopener noreferrer">
+                CBL guidelines
+              </a>
+              .
             </p>
           ) : null}
           <div class="admin-row">
@@ -410,10 +434,10 @@ export function AdminPanel({
                 edited();
               }}
             />
-            <span class="admin-note-hint">
-              Crime and Time fill in from your picks. Add the evidence after
-              &ldquo;Evidence/Note:&rdquo;. Saved as the ban&rsquo;s note on Battlemetrics.
-            </span>
+            <p class="admin-note-hint">
+              Add any extra details after &ldquo;Evidence/Note:&rdquo;. Saved on their Battlemetrics
+              profile.
+            </p>
           </div>
         </>
       ) : null}
@@ -423,19 +447,19 @@ export function AdminPanel({
           <>
             <button
               class={'btn admin-confirm' + (kind === 'warn' ? '' : ' admin-confirm--danger')}
-              disabled={sending}
-              onClick={() => void send()}
+              disabled={busy}
+              onClick={send}
             >
-              {sending ? 'Sending…' : 'Confirm: ' + verb.toLowerCase() + ' ' + p.name}
+              {'Confirm: ' + verb.toLowerCase() + ' ' + p.name}
             </button>
-            <button class="btn" disabled={sending} onClick={() => setConfirming(false)}>
+            <button class="btn" onClick={() => setConfirming(false)}>
               Cancel
             </button>
           </>
         ) : (
           <button
             class="btn btn--action"
-            disabled={!!problem}
+            disabled={!!problem || busy}
             title={problem ?? undefined}
             onClick={() => {
               setResult(null);
@@ -446,7 +470,11 @@ export function AdminPanel({
             {verb} {p.name}…
           </button>
         )}
-        {result ? (
+        {busy ? (
+          <span class="admin-hint" role="status">
+            Sending… carry on, the result pops up when Battlemetrics answers.
+          </span>
+        ) : result ? (
           <span
             class={'admin-result ' + (result.ok ? 'admin-result--ok' : 'admin-result--err')}
             role="status"

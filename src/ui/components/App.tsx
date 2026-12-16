@@ -1,5 +1,4 @@
 import { useState } from 'preact/hooks';
-import { BM_TOKEN_PAGE, type AdminResult } from '../../admin/requests';
 import type { ColorBlindMode } from '../../cbl/colors';
 import type { UiActions } from '../actions';
 import { useStore, type DashboardView, type UiStore } from '../store';
@@ -8,79 +7,13 @@ import { FeedPanel } from './FeedPanel';
 import { Icon } from './icons';
 import { PlayerPanel } from './PlayerPanel';
 import { ScoreboardView } from './ScoreboardView';
+import { TokenBox } from './TokenBox';
 
 const VIEWS: { id: DashboardView; label: string; title: string }[] = [
   { id: 'classic', label: 'Classic', title: "Battlemetrics' original dashboard" },
   { id: 'new', label: 'Remastered', title: 'RCON Buddy player list and feed' },
   { id: 'scoreboard', label: 'Scoreboard', title: 'Both teams side by side, squad by squad' },
 ];
-
-/**
- * The admin's Battlemetrics API token, for Mod Tools (warn / kick / ban). It's never shown
- * again once saved; a new one can replace it, or it can be removed.
- */
-function TokenBox({ store, actions }: { store: UiStore; actions: UiActions }) {
-  const tokenSet = useStore(store, (s) => s.apiTokenSet);
-  const problem = useStore(store, (s) => s.apiTokenProblem);
-  const [draft, setDraft] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState<AdminResult | null>(null);
-  const save = async (token: string | null): Promise<void> => {
-    setBusy(true);
-    const r = await actions.saveApiToken(token);
-    setBusy(false);
-    setStatus(r);
-    if (r.ok) setDraft('');
-  };
-  return (
-    <div class="token-box">
-      <p class={'token-state' + (tokenSet && problem ? ' token-state--bad' : '')}>
-        {!tokenSet
-          ? 'Not set yet.'
-          : problem
-            ? 'Saved, but Battlemetrics didn’t accept it: ' + problem
-            : 'Saved: Mod Tools work from a player’s details.'}
-        {tokenSet ? (
-          <button class="link-btn" disabled={busy} onClick={() => void save(null)}>
-            Remove
-          </button>
-        ) : null}
-      </p>
-      <div class="token-row">
-        <input
-          class="search token-input"
-          type="password"
-          autoComplete="off"
-          spellcheck={false}
-          placeholder={tokenSet ? 'Paste a new token to replace it' : 'Paste your token'}
-          aria-label="Battlemetrics API token"
-          value={draft}
-          onInput={(e) => setDraft((e.target as HTMLInputElement).value)}
-        />
-        <button
-          class="btn btn--sm"
-          disabled={!draft.trim() || busy}
-          onClick={() => void save(draft)}
-        >
-          {busy ? 'Checking…' : 'Save'}
-        </button>
-      </div>
-      {status ? (
-        <p class={'admin-result ' + (status.ok ? 'admin-result--ok' : 'admin-result--err')}>
-          {status.message}
-        </p>
-      ) : null}
-      <p class="more-hint">
-        Make one on{' '}
-        <a href={BM_TOKEN_PAGE} target="_blank" rel="noopener noreferrer">
-          Battlemetrics’ Developers page
-        </a>{' '}
-        (it needs bans, ban lists and RCON commands). It stays in this browser only, and actions are
-        logged under your name.
-      </p>
-    </div>
-  );
-}
 
 const CB_MODES: { id: ColorBlindMode; label: string }[] = [
   { id: 'off', label: 'Off' },
@@ -208,8 +141,9 @@ function Header({ store, actions }: { store: UiStore; actions: UiActions }) {
 
 function Toast({ store }: { store: UiStore }) {
   const toast = useStore(store, (s) => s.toast);
+  const tone = useStore(store, (s) => s.toastTone);
   return toast ? (
-    <div class="toast" role="status">
+    <div class={'toast toast--' + tone} role="status">
       {toast}
     </div>
   ) : null;

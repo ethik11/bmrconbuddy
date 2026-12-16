@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { blankPlayer } from '../../src/data/live';
-import type { AdminRequest } from '../../src/admin/requests';
+import type { AdminRequest, AdminResult } from '../../src/admin/requests';
 import type { UiActions } from '../../src/ui/actions';
 import { scoreboardTemplate } from '../../src/ui/components/ScoreboardView';
 import {
@@ -547,7 +547,7 @@ describe('Mod Tools in the player details', () => {
     unmount = null;
   });
 
-  function setup(tokenSet: boolean) {
+  function setup(tokenSet: boolean, answer?: () => Promise<AdminResult>) {
     const sent: AdminRequest[] = [];
     const copied: string[] = [];
     const actions: UiActions = {
@@ -573,7 +573,7 @@ describe('Mod Tools in the player details', () => {
         ]),
       runAdminAction: (req) => {
         sent.push(req);
-        return Promise.resolve({ ok: true, message: 'Done it' });
+        return answer ? answer() : Promise.resolve({ ok: true, message: 'Done it' });
       },
     };
     const store = new UiStore({ view: 'scoreboard', apiTokenSet: tokenSet });
@@ -610,14 +610,18 @@ describe('Mod Tools in the player details', () => {
     expect(root.querySelector('.token-state')!.textContent).toContain('Saved: Mod Tools');
   });
 
-  it('without a token, points to Settings and Battlemetrics', async () => {
+  it('without a token, sets one up right there, permissions pre-ticked', async () => {
     const { root } = setup(false);
     await tick();
     root.querySelector<HTMLButtonElement>('.p-detail .btn--action')!.click();
     await tick();
     expect(root.querySelector('.admin-empty')!.textContent).toContain('Mod Tools');
-    expect(root.querySelector('.admin-empty')!.textContent).toContain('Settings');
     expect(root.querySelector('.admin-empty a')!.getAttribute('href')).toBe('/rcon/players/a');
+    const link = root.querySelector<HTMLAnchorElement>('.admin-panel a.token-setup')!;
+    expect(decodeURIComponent(link.href)).toBe(
+      'https://www.battlemetrics.com/developers/token?scopes=ban:create ban-list:read rcon:read rcon:command',
+    );
+    expect(root.querySelector('.admin-panel .token-input')).not.toBeNull();
   });
 
   it('warns only after Confirm', async () => {
@@ -647,6 +651,43 @@ describe('Mod Tools in the player details', () => {
       },
     ]);
     expect(root.querySelector('.admin-result--ok')!.textContent).toBe('Done it');
+  });
+
+  it("never holds the panel while Battlemetrics answers, and can't send twice", async () => {
+    let answer: (r: AdminResult) => void = () => undefined;
+    const { root, sent, store } = setup(
+      true,
+      () => new Promise<AdminResult>((resolve) => (answer = resolve)),
+    );
+    await tick();
+    root.querySelector<HTMLButtonElement>('.p-detail .btn--action')!.click();
+    await tick();
+    type(root.querySelector<HTMLInputElement>('.admin-panel input.admin-input')!, 'Follow your SL');
+    await tick();
+    root.querySelector<HTMLButtonElement>('.admin-go .btn--action')!.click();
+    await tick();
+    root.querySelector<HTMLButtonElement>('.admin-confirm')!.click();
+    await tick();
+    // Freed at once: no Confirm left, a note that it's on its way, no second send.
+    expect(root.querySelector('.admin-confirm')).toBeNull();
+    expect(root.querySelector('.admin-go')!.textContent).toContain('Sending…');
+    expect(root.querySelector<HTMLButtonElement>('.admin-go .btn--action')!.disabled).toBe(true);
+    // Other tools stay usable meanwhile.
+    root.querySelectorAll<HTMLButtonElement>('.admin-kinds button')[1].click();
+    await tick();
+    expect(root.querySelector('.admin-rule')).not.toBeNull();
+    root.querySelectorAll<HTMLButtonElement>('.admin-kinds button')[0].click();
+    await tick();
+    // Still blocked after closing and reopening, while the app says it's on its way.
+    store.set({ adminSending: ['a:warn'] });
+    answer({ ok: true, message: 'Warned Alder' });
+    await tick();
+    await tick();
+    expect(root.querySelector<HTMLButtonElement>('.admin-go .btn--action')!.disabled).toBe(true);
+    store.set({ adminSending: [] });
+    await tick();
+    expect(root.querySelector('.admin-result--ok')!.textContent).toBe('Warned Alder');
+    expect(sent).toHaveLength(1);
   });
 
   it('kicks with a rule from the same list as bans', async () => {

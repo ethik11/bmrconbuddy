@@ -580,8 +580,23 @@ export class NewDashboard {
         if (!this.admin) throw new Error('Open a server first');
         return this.admin.banLists();
       },
-      runAdminAction: async (req) =>
-        this.admin ? this.admin.run(req) : { ok: false, message: 'Open a server first' },
+      // The panel doesn't wait on this: the admin carries on, and the result pops up.
+      runAdminAction: async (req) => {
+        const store = this.store;
+        const key = req.target.bmId + ':' + req.kind;
+        store?.set({ adminSending: [...store.get().adminSending, key] });
+        const r = this.admin
+          ? await this.admin.run(req)
+          : { ok: false, message: 'Open a server first' };
+        if (store) {
+          store.set({ adminSending: store.get().adminSending.filter((k) => k !== key) });
+          store.showToast(
+            r.ok ? r.message : "Couldn't " + req.kind + ' ' + req.target.name + ': ' + r.message,
+            r.ok ? 'ok' : 'err',
+          );
+        }
+        return r;
+      },
     };
   }
 }

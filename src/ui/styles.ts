@@ -388,6 +388,9 @@ svg.i { width: 15px; height: 15px; flex: none; }
 .token-row { display: flex; gap: 6px; }
 .token-input { flex: 1; min-width: 0; height: 28px; }
 .token-box .more-hint { padding-left: 0; }
+.token-steps { margin: 0; padding-left: 18px; display: grid; gap: 2px; color: var(--text-2); font-size: var(--fs-small); }
+.token-box a.token-setup { color: var(--accent); font-weight: 700; }
+.admin-panel .token-box { padding: 0; }
 .token-box a { color: var(--text-2); }
 /* Mod Tools (warn / kick / ban), inside a player's details. */
 .admin-panel { grid-column: 1 / -1; margin-top: 8px; padding: 10px; display: grid; gap: 8px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); }
@@ -403,7 +406,8 @@ svg.i { width: 15px; height: 15px; flex: none; }
 .admin-note { height: auto; padding: 6px 8px; resize: vertical; font-family: ui-monospace, Consolas, monospace; font-size: var(--fs-small); line-height: 1.45; }
 .admin-note-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .admin-note-head > span { color: var(--muted); font-size: var(--fs-label); font-weight: 700; text-transform: uppercase; letter-spacing: .4px; }
-.admin-note-hint { color: var(--muted); font-size: var(--fs-label); }
+.admin-note-hint { margin: 0; color: var(--muted); font-size: var(--fs-small); }
+.admin-cbl a { color: inherit; font-weight: 700; text-decoration: underline; }
 .admin-custom { display: grid; grid-template-columns: 110px minmax(0, 160px); gap: 8px; }
 .admin-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 8px; }
 .admin-checks { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--text-2); font-size: var(--fs-small); }
@@ -487,6 +491,8 @@ svg.i { width: 15px; height: 15px; flex: none; }
   box-shadow: 0 6px 20px rgba(0,0,0,.45);
   font-size: var(--fs-small);
 }
+.toast--ok { border-color: color-mix(in srgb, var(--green) 55%, transparent); color: color-mix(in srgb, var(--green) 35%, #fff); }
+.toast--err { border-color: color-mix(in srgb, var(--red) 60%, transparent); color: color-mix(in srgb, var(--red) 35%, #fff); }
 .app-wrap { position: relative; height: 100%; }
 /* Tints follow the palette, so they're declared where a colour-blind mode sets it. */
 .app-wrap {
