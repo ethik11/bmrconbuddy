@@ -619,10 +619,10 @@ describe('Mod Tools in the player details', () => {
     expect(btns.indexOf(swap)).toBe(
       btns.indexOf(root.querySelector('.p-detail .btn--action')!) - 1,
     );
-    expect(swap.textContent).toBe('Team swap');
+    expect(swap.querySelector('.swap-label > :not(.is-hidden)')!.textContent).toBe('Team swap');
     swap.click();
     await tick();
-    expect(swap.textContent).toMatch(/^Swap (to Team \d|team)\?$/);
+    expect(swap.querySelector('.swap-label > :not(.is-hidden)')!.textContent).toBe('Confirm');
     expect(sent).toEqual([]);
     swap.click();
     await tick();
@@ -722,6 +722,32 @@ describe('Mod Tools in the player details', () => {
     await tick();
     expect(root.querySelector('.admin-panel .status--ok')!.textContent).toBe('Warned Alder');
     expect(sent).toHaveLength(1);
+  });
+
+  it('an answer that lands after the player moved still shows, and clears the form', async () => {
+    let answer: (r: AdminResult) => void = () => undefined;
+    const { root, store } = setup(
+      true,
+      () => new Promise<AdminResult>((resolve) => (answer = resolve)),
+    );
+    await tick();
+    root.querySelector<HTMLButtonElement>('.p-detail .btn--action')!.click();
+    await tick();
+    type(root.querySelector<HTMLInputElement>('.admin-panel input.admin-input')!, 'Follow your SL');
+    await tick();
+    root.querySelector<HTMLButtonElement>('.admin-go .btn--action')!.click();
+    await tick();
+    root.querySelector<HTMLButtonElement>('.admin-confirm')!.click();
+    await tick();
+    const before = root.querySelector('.admin-panel');
+    // They change team and squad meanwhile: their row (and the panel) is drawn anew.
+    store.upsertPlayers([{ ...store.get().players[0], team: 2, squad: 5 }]);
+    await tick();
+    expect(root.querySelector('.admin-panel')).not.toBe(before);
+    answer({ ok: true, message: 'Warned Alder' });
+    for (let i = 0; i < 4; i++) await tick();
+    expect(root.querySelector('.admin-panel .status--ok')!.textContent).toBe('Warned Alder');
+    expect(root.querySelector<HTMLInputElement>('.admin-panel input.admin-input')!.value).toBe('');
   });
 
   it('kicks with a rule from the same list as bans', async () => {

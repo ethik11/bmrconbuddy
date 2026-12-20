@@ -116,10 +116,28 @@ describe('AdminApi', () => {
     expect(await pending).toEqual({
       ok: false,
       message:
-        "BattleMetrics didn't respond within 20 seconds. Check in game whether it went through before trying again.",
+        "BattleMetrics didn't answer. Check in game whether it went through before trying again.",
     });
   });
   afterEach(() => vi.useRealTimers());
+
+  it('a send that times out or fails reads as "check in game", and status 0 is no success', async () => {
+    const api = fakeApi({ '/servers/42': { status: 200, text: SERVER } });
+    let mode: 'fail' | 'zero' = 'fail';
+    const admin = new AdminApi('42', (req) =>
+      req.url.endsWith('/command')
+        ? mode === 'fail'
+          ? Promise.reject(new Error('Timed out'))
+          : Promise.resolve<HttpResult>({ status: 0, text: '' } as HttpResult)
+        : api.send(req),
+    );
+    await admin.saveToken('abc');
+    expect((await admin.run({ kind: 'kick', target: kettle, reason: 'AFK' })).message).toBe(
+      "BattleMetrics didn't answer. Check in game whether it went through before trying again.",
+    );
+    mode = 'zero';
+    expect((await admin.run({ kind: 'kick', target: kettle, reason: 'AFK' })).ok).toBe(false);
+  });
 
   it('passes Battlemetrics errors on and never sends without a token', async () => {
     const api = fakeApi({

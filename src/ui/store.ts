@@ -275,7 +275,14 @@ export class UiStore {
 
   set(patch: Partial<UiState>): void {
     this.state = { ...this.state, ...patch };
-    this.listeners.forEach((fn) => fn());
+    // One failing listener must not stop the others (the feed and roster would freeze).
+    this.listeners.forEach((fn) => {
+      try {
+        fn();
+      } catch (err) {
+        console.error('[BM RCON Buddy] update failed', err);
+      }
+    });
   }
 
   setPrefs(patch: Partial<UiPrefs>): void {

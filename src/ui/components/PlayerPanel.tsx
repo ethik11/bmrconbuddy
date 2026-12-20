@@ -173,8 +173,14 @@ export function PlayerDetail({
   );
 }
 
+const LABELS = [
+  ['idle', 'Team swap'],
+  ['armed', 'Confirm'],
+  ['sending', 'Swapping…'],
+] as const;
+
 /**
- * Move the player to the other team. The first click arms it ("Swap to Team 2?"),
+ * Move the player to the other team. The first click arms it ("Confirm"),
  * the second sends; it disarms by itself after a few seconds. Without an API
  * token it opens Mod Tools, which shows the one-minute setup.
  */
@@ -197,6 +203,7 @@ function TeamSwapButton({
   }, [armed]);
   const away = !!p.leftAt || !p.sessionId;
   const other = p.team === 1 ? 2 : p.team === 2 ? 1 : null;
+  const state = sending ? 'sending' : armed ? 'armed' : 'idle';
   const click = (): void => {
     if (!tokenSet) {
       store.set({ adminPanelFor: p.bmId });
@@ -226,20 +233,19 @@ function TeamSwapButton({
         away
           ? "They're not on the server right now"
           : armed
-            ? 'Click again to move them'
+            ? 'Click again to move them to ' + (other ? 'Team ' + other : 'the other team')
             : 'Move them to the other team'
       }
       onClick={click}
     >
       {sending ? <span class="spinner" aria-hidden="true" /> : <Icon name="swap" />}
-      <span>
-        {sending
-          ? 'Swapping…'
-          : armed
-            ? other
-              ? 'Swap to Team ' + other + '?'
-              : 'Swap team?'
-            : 'Team swap'}
+      {/* All three labels share one cell, so the button never changes width. */}
+      <span class="swap-label">
+        {LABELS.map(([k, text]) => (
+          <span key={k} class={k === state ? '' : 'is-hidden'}>
+            {text}
+          </span>
+        ))}
       </span>
     </button>
   );

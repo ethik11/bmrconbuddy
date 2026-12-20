@@ -26,7 +26,10 @@ const TIMEOUT_MS = 15_000;
 const HARD_STOP_MS = 20_000;
 /** It may still have gone through: say so, so nobody gets warned or kicked twice. */
 const NO_ANSWER =
-  "BattleMetrics didn't respond within 20 seconds. Check in game whether it went through before trying again.";
+  "BattleMetrics didn't answer. Check in game whether it went through before trying again.";
+
+/** A 2xx. Some userscript managers report a blocked request as status 0, which isn't a yes. */
+const sentOk = (status: number): boolean => status >= 200 && status < 300;
 
 export function hasApiToken(): boolean {
   return !!storageGet<string>(TOKEN_KEY, '');
@@ -65,10 +68,20 @@ export class AdminApi {
       },
       body: body ? JSON.stringify(body) : undefined,
       timeoutMs: TIMEOUT_MS,
+    }).catch((e: unknown) => {
+      // A warn, kick or ban that timed out or lost its connection may still have
+      // gone through: never let it read as a plain failure to retry.
+      throw method === 'POST' ? new Error(NO_ANSWER) : e;
     });
     let timer: ReturnType<typeof setTimeout> | undefined;
     const stop = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new Error(NO_ANSWER)), HARD_STOP_MS);
+      timer = setTimeout(
+        () =>
+          reject(
+            new Error(method === 'POST' ? NO_ANSWER : "BattleMetrics didn't answer. Try again."),
+          ),
+        HARD_STOP_MS,
+      );
     });
     return Promise.race([sent, stop]).finally(() => clearTimeout(timer));
   }
@@ -134,7 +147,7 @@ export class AdminApi {
         const text =
           req.kind === 'warn' ? req.message : req.kind === 'kick' ? req.reason : undefined;
         const r = await this.command(req.kind, req.target.sessionId ?? '', text);
-        if (r.status >= 300) return { ok: false, message: apiErrorMessage(r.status, r.text) };
+        if (!sentOk(r.status)) return { ok: false, message: apiErrorMessage(r.status, r.text) };
         return { ok: true, message: doneMessage(req) };
       }
       const orgId = await this.organization();
@@ -145,7 +158,7 @@ export class AdminApi {
         uid: newBanUid(),
       });
       const r = await this.call('POST', '/bans', body);
-      if (r.status >= 300) return { ok: false, message: apiErrorMessage(r.status, r.text) };
+      if (!sentOk(r.status)) return { ok: false, message: apiErrorMessage(r.status, r.text) };
       // Battlemetrics kicks a banned player itself, with the ban's reason.
       return { ok: true, message: doneMessage(req) };
     } catch (e) {

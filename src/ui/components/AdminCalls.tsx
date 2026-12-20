@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { REQUEST_STALE_MS, type AdminCall } from '../admin-calls';
 import type { UiActions } from '../actions';
 import type { UiPlayer } from '../model';
@@ -20,7 +20,11 @@ function findPlayer(players: UiPlayer[], c: AdminCall): UiPlayer | undefined {
  * itself when an admin acts on the player (warn, kick…), when they leave, or
  * once it's old; otherwise when the admin dismisses it.
  */
-function settled(s: UiState, c: AdminCall, now: number): string | null {
+function settled(
+  s: Pick<UiState, 'players' | 'callsDone'>,
+  c: AdminCall,
+  now: number,
+): string | null {
   if (c.answer) return 'Handled: ' + c.answer;
   if (s.callsDone.includes(c.id)) return 'Dismissed';
   const p = findPlayer(s.players, c);
@@ -46,12 +50,19 @@ function useMinute(): number {
  */
 export function AdminCallsMenu({ store, actions }: { store: UiStore; actions: UiActions }) {
   const now = useMinute();
-  // Ids of the requests still waiting, as one string so the bar redraws only when they change.
-  const waitingKey = useStore(store, (s) =>
-    s.adminCalls
-      .filter((c) => !settled(s, c, now))
-      .map((c) => c.id + '@' + c.at)
-      .join(','),
+  // Worked out at render, not in a store selector: a selector keeps the `now` of
+  // the first render, so requests would never age out.
+  const adminCalls = useStore(store, (s) => s.adminCalls);
+  const players = useStore(store, (s) => s.players);
+  const callsDone = useStore(store, (s) => s.callsDone);
+  // Ids of the requests still waiting, as one string so effects run only when they change.
+  const waitingKey = useMemo(
+    () =>
+      adminCalls
+        .filter((c) => !settled({ players, callsDone }, c, now))
+        .map((c) => c.id + '@' + c.at)
+        .join(','),
+    [adminCalls, players, callsDone, now],
   );
   const seenAt = useStore(store, (s) => s.callsSeenAt);
   const quiet = useStore(store, (s) => s.prefs.quietCalls);

@@ -238,6 +238,18 @@ describe('createLiveAdapter', () => {
     // A real rejoin comes on a new session.
     live.applyRoster(snap(['a'], () => 'new'));
     expect(left()).toEqual(['b', 'c', 'd']);
+    // d was only missing from one snapshot (never seen leaving): the next one brings them back.
+    live.applyRoster(snap(['a', 'd'], (id) => (id === 'a' ? 'new' : 's-' + id)));
+    expect(left()).toEqual(['b', 'c']);
+  });
+
+  it('a server load without its sessions does not empty the roster', () => {
+    expect(
+      rosterFromServerPayload({
+        data: { type: 'server', id: SERVER, attributes: { name: 'S', players: 80 } },
+        included: [],
+      }),
+    ).toBeNull();
   });
 
   it('adds live feed lines for this server only', () => {

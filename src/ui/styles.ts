@@ -68,7 +68,9 @@ a { color: inherit; text-decoration: none; }
   border-radius: var(--radius);
   overflow: hidden;
 }
-.app--bar-only { height: auto; }
+.boundary { padding: 16px; gap: 10px; align-items: flex-start; color: var(--text-2); }
+.boundary p { margin: 0; }
+.app--bar-only { height: auto; overflow: visible; } /* menus drop below the bar in Classic */
 .app--bar-only .header { border-bottom: 0; }
 .header {
   display: flex;
@@ -187,8 +189,11 @@ svg.i { width: 15px; height: 15px; flex: none; }
 .btn--action { color: color-mix(in srgb, var(--yellow) 50%, #fff); border-color: color-mix(in srgb, var(--yellow) 40%, transparent); }
 .btn--action:hover:not(:disabled) { color: color-mix(in srgb, var(--yellow) 25%, #fff); border-color: color-mix(in srgb, var(--yellow) 70%, transparent); }
 .icon-btn--action:hover { color: var(--yellow); }
-.btn--swap { min-width: 11.4em; justify-content: center; color: color-mix(in srgb, var(--purple) 50%, #fff); border-color: color-mix(in srgb, var(--purple) 40%, transparent); }
+.btn--swap { color: color-mix(in srgb, var(--purple) 50%, #fff); border-color: color-mix(in srgb, var(--purple) 40%, transparent); }
 .btn--swap:hover:not(:disabled) { color: color-mix(in srgb, var(--purple) 25%, #fff); border-color: color-mix(in srgb, var(--purple) 70%, transparent); }
+.swap-label { display: inline-grid; }
+.swap-label > span { grid-area: 1 / 1; text-align: center; }
+.swap-label > .is-hidden { visibility: hidden; }
 .btn--swap.btn--armed { color: var(--text); border-color: var(--purple); background: color-mix(in srgb, var(--purple) 18%, var(--panel-2)); }
 .muted { color: var(--muted); }
 .select {

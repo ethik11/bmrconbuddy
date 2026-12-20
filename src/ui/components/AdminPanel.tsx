@@ -48,6 +48,11 @@ interface AdminDraft {
   custom: boolean;
   customN: string;
   customUnit: string;
+  /** Ban list and options; '' / null until the admin picks (then the list's defaults apply). */
+  listId: string;
+  ids: BanIdentifierType[] | null;
+  orgWide: boolean;
+  autoAdd: boolean | null;
 }
 
 /**
@@ -55,6 +60,21 @@ interface AdminDraft {
  * change, a disconnect), so what was typed lives here, not in the panel.
  */
 const drafts = new Map<string, AdminDraft>();
+
+/**
+ * The last answer per player. A ban or kick moves the player (to Disconnected),
+ * which redraws the panel, so the answer can't live in the panel that sent it:
+ * whichever copy is open shows it, and a success clears the form there, so a
+ * filled-in form can't be sent twice by mistake.
+ */
+interface Outcome {
+  n: number;
+  result: AdminResult;
+  post: string | null;
+}
+const outcomes = new Map<string, Outcome>();
+const outcomeListeners = new Set<() => void>();
+let outcomeCount = 0;
 
 function blankDraft(kind: AdminActionKind): AdminDraft {
   // Permanent first, like Battlemetrics' ban page (an empty "Banned until").
@@ -67,6 +87,10 @@ function blankDraft(kind: AdminActionKind): AdminDraft {
     custom: false,
     customN: '',
     customUnit: 'day',
+    listId: '',
+    ids: null,
+    orgWide: true,
+    autoAdd: null,
   };
 }
 
@@ -113,19 +137,70 @@ export function AdminPanel({
   const [custom, setCustom] = useState(start.custom);
   const [customN, setCustomN] = useState(start.customN);
   const [customUnit, setCustomUnit] = useState(start.customUnit);
-  useEffect(() => {
-    drafts.set(p.bmId, { kind, text, rule, note, duration, custom, customN, customUnit });
-  }, [p.bmId, kind, text, rule, note, duration, custom, customN, customUnit]);
   const [lists, setLists] = useState<BanListOption[] | null>(null);
   const [listError, setListError] = useState<string | null>(null);
-  const [listId, setListId] = useState('');
-  const [ids, setIds] = useState<BanIdentifierType[]>(['steamID', 'eosID']);
-  const [orgWide, setOrgWide] = useState(true);
-  const [autoAdd, setAutoAdd] = useState(false);
+  const [listId, setListId] = useState(start.listId);
+  const [ids, setIds] = useState<BanIdentifierType[]>(start.ids ?? ['steamID', 'eosID']);
+  const [orgWide, setOrgWide] = useState(start.orgWide);
+  const [autoAdd, setAutoAdd] = useState(start.autoAdd ?? false);
+  // Whether the options are still the list's defaults (a redrawn panel keeps the admin's picks).
+  const picked = useRef(start.ids != null);
+  useEffect(() => {
+    drafts.set(p.bmId, {
+      kind,
+      text,
+      rule,
+      note,
+      duration,
+      custom,
+      customN,
+      customUnit,
+      listId,
+      ids: picked.current ? ids : null,
+      orgWide,
+      autoAdd: picked.current ? autoAdd : null,
+    });
+  }, [
+    p.bmId,
+    kind,
+    text,
+    rule,
+    note,
+    duration,
+    custom,
+    customN,
+    customUnit,
+    listId,
+    ids,
+    orgWide,
+    autoAdd,
+  ]);
   const [confirming, setConfirming] = useState(false);
   const [sending, setSending] = useState(false);
-  const [result, setResult] = useState<AdminResult | null>(null);
-  const [post, setPost] = useState<string | null>(null);
+  const [result, setResult] = useState<AdminResult | null>(
+    () => outcomes.get(p.bmId)?.result ?? null,
+  );
+  const [post, setPost] = useState<string | null>(() => outcomes.get(p.bmId)?.post ?? null);
+  const applied = useRef(outcomes.get(p.bmId)?.n ?? 0);
+  useEffect(() => {
+    const take = (): void => {
+      const o = outcomes.get(p.bmId);
+      if (!o || o.n <= applied.current) return;
+      applied.current = o.n;
+      setSending(false);
+      setResult(o.result);
+      setPost(o.post);
+      if (!o.result.ok) return; // what they filled in stays, to try again
+      setText('');
+      setRule('');
+      setNote('');
+    };
+    outcomeListeners.add(take);
+    take();
+    return () => {
+      outcomeListeners.delete(take);
+    };
+  }, [p.bmId]);
 
   // Ban lists are loaded the first time Ban is picked.
   useEffect(() => {
@@ -136,8 +211,13 @@ export function AdminPanel({
         if (!live) return;
         const got = all.filter((l) => !hiddenBanList(l.name));
         setLists(got);
-        const pick = firstList(got);
-        if (pick) chooseList(pick);
+        // A redrawn panel keeps the list (and any options) the admin already picked.
+        const kept = start.listId ? got.find((l) => l.id === start.listId) : undefined;
+        if (kept && picked.current) setListId(kept.id);
+        else {
+          const pick = kept ?? firstList(got);
+          if (pick) chooseList(pick);
+        }
         if (!got.length) setListError('Your token has no ban lists to add to.');
       },
       (e: unknown) => live && setListError((e as Error).message || "Couldn't load ban lists."),
@@ -148,6 +228,7 @@ export function AdminPanel({
   }, [tokenSet, kind, lists, listError]);
 
   function chooseList(l: BanListOption): void {
+    picked.current = false;
     setListId(l.id);
     lastBanListId = l.id;
     setIds(ownIds(l.defaultIdentifiers));
@@ -212,31 +293,24 @@ export function AdminPanel({
   }
 
   // Sending never holds the panel: Confirm frees it at once, the admin can close it
-  // or move on, and the result shows here (if still open) and as a toast. The same
-  // action on the same player can't go twice while the first is on its way.
-  const mounted = useRef(true);
-  useEffect(
-    () => () => {
-      mounted.current = false;
-    },
-    [],
-  );
+  // or move on, and the result shows in whichever copy of the panel is open (see
+  // `outcomes`) and as a toast. The same action on the same player can't go twice
+  // while the first is on its way.
   function send(): void {
     const sent = request;
     setConfirming(false);
     setResult(null);
     setPost(null);
     setSending(true);
+    outcomes.delete(sent.target.bmId);
     void actions.runAdminAction(sent).then((r) => {
-      if (!mounted.current) return;
-      setSending(false);
-      setResult(r);
-      if (!r.ok) return; // what they filled in stays, to try again
-      setPost(sent.kind === 'ban' ? banPostText(sent) : null);
-      setText('');
-      setRule('');
-      setNote('');
-      drafts.delete(sent.target.bmId);
+      if (r.ok) drafts.delete(sent.target.bmId);
+      outcomes.set(sent.target.bmId, {
+        n: ++outcomeCount,
+        result: r,
+        post: r.ok && sent.kind === 'ban' ? banPostText(sent) : null,
+      });
+      outcomeListeners.forEach((fn) => fn());
     });
   }
 
@@ -256,8 +330,10 @@ export function AdminPanel({
     );
   }
 
-  const toggleId = (t: BanIdentifierType): void =>
+  const toggleId = (t: BanIdentifierType): void => {
+    picked.current = true;
     setIds(ids.includes(t) ? ids.filter((x) => x !== t) : [...ids, t]);
+  };
   // A field: its label line (which may carry a short note on the right), then the control.
   const field = (label: string, control: ComponentChildren, note?: ComponentChildren) => (
     <div class="admin-field">
@@ -495,7 +571,14 @@ export function AdminPanel({
               Whole organization
             </label>
             <label title="BattleMetrics adds any new IDs this player uses to the ban">
-              <input type="checkbox" checked={autoAdd} onChange={() => setAutoAdd(!autoAdd)} />
+              <input
+                type="checkbox"
+                checked={autoAdd}
+                onChange={() => {
+                  picked.current = true;
+                  setAutoAdd(!autoAdd);
+                }}
+              />
               Auto-add new IDs
             </label>
           </div>

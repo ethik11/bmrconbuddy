@@ -4,6 +4,7 @@ import type { UiActions } from '../actions';
 import { useStore, type DashboardView, type UiStore } from '../store';
 import { AdminCallsMenu } from './AdminCalls';
 import { ColorBlindContext } from './chips';
+import { ErrorBoundary } from './ErrorBoundary';
 import { FeedPanel } from './FeedPanel';
 import { Icon } from './icons';
 import { PlayerPanel } from './PlayerPanel';
@@ -181,14 +182,22 @@ export function App({ store, actions }: { store: UiStore; actions: UiActions }) 
           }
           style={{ '--server-accent': accent }}
         >
-          <Header store={store} actions={actions} />
+          <ErrorBoundary label="The top bar">
+            <Header store={store} actions={actions} />
+          </ErrorBoundary>
           {view === 'new' ? (
             <div class="body">
-              <PlayerPanel store={store} actions={actions} />
-              <FeedPanel store={store} actions={actions} />
+              <ErrorBoundary label="The player list">
+                <PlayerPanel store={store} actions={actions} />
+              </ErrorBoundary>
+              <ErrorBoundary label="The live feed">
+                <FeedPanel store={store} actions={actions} />
+              </ErrorBoundary>
             </div>
           ) : view === 'scoreboard' ? (
-            <ScoreboardView store={store} actions={actions} />
+            <ErrorBoundary label="The Scoreboard">
+              <ScoreboardView store={store} actions={actions} />
+            </ErrorBoundary>
           ) : null}
         </div>
         <Toast store={store} />
