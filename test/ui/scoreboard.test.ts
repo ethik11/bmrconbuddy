@@ -611,6 +611,38 @@ describe('Mod Tools in the player details', () => {
     expect(root.querySelector('.token-box .token-remove')).not.toBeNull();
   });
 
+  it('team swap sits left of Mod Tools and asks once before it sends', async () => {
+    const { root, sent } = setup(true);
+    await tick();
+    const btns = [...root.querySelectorAll<HTMLButtonElement>('.p-detail .btn')];
+    const swap = root.querySelector<HTMLButtonElement>('.p-detail .btn--swap')!;
+    expect(btns.indexOf(swap)).toBe(
+      btns.indexOf(root.querySelector('.p-detail .btn--action')!) - 1,
+    );
+    expect(swap.textContent).toBe('Team swap');
+    swap.click();
+    await tick();
+    expect(swap.textContent).toMatch(/^Swap (to Team \d|team)\?$/);
+    expect(sent).toEqual([]);
+    swap.click();
+    await tick();
+    expect(sent).toEqual([
+      {
+        kind: 'teamswap',
+        target: expect.objectContaining({ bmId: 'a', sessionId: 'sess-a' }),
+      },
+    ]);
+  });
+
+  it('team swap without a token opens Mod Tools to set one up', async () => {
+    const { root, sent } = setup(false);
+    await tick();
+    root.querySelector<HTMLButtonElement>('.p-detail .btn--swap')!.click();
+    await tick();
+    expect(root.querySelector('.admin-panel .token-input')).not.toBeNull();
+    expect(sent).toEqual([]);
+  });
+
   it('without a token, sets one up right there, permissions pre-ticked', async () => {
     const { root } = setup(false);
     await tick();

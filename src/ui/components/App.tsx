@@ -52,6 +52,17 @@ function SettingsMenu({ store, actions }: { store: UiStore; actions: UiActions }
               Turn off flashing
               <span class="more-hint">Joins and team kills get a steady tint instead.</span>
             </label>
+            <label class="more-item">
+              <input
+                type="checkbox"
+                checked={prefs.quietCalls}
+                onChange={() => store.setPrefs({ quietCalls: !prefs.quietCalls })}
+              />
+              Turn off !admin alerts
+              <span class="more-hint">
+                No popup, pulse or count in the tab title. The !admin button still keeps count.
+              </span>
+            </label>
             <label class="more-item cb-pick">
               Color-blind mode
               <select

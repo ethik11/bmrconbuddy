@@ -204,6 +204,42 @@ describe('createLiveAdapter', () => {
     expect(map).toBe('Narva');
   });
 
+  it('a late roster snapshot does not bring back players who left', () => {
+    const store = new UiStore();
+    const live = createLiveAdapter(store, SERVER);
+    const snap = (ids: string[], session = (id: string) => 's-' + id) => ({
+      players: ids.map((id) => ({ ...blankPlayer(id, id), sessionId: session(id) })),
+      sessionStart: new Map<string, string>(),
+      serverName: null,
+      maxPlayers: null,
+      match: null,
+    });
+    live.applyRoster(snap(['a', 'b', 'c', 'd']));
+    const remove = (id: string) =>
+      live.handle(
+        ws('SERVER_UPDATE', {
+          id: SERVER,
+          players: [{ action: 'remove', id, sessionId: 's-' + id }],
+        }),
+      );
+    remove('a');
+    remove('b');
+    // The page's store still lists a and b on their old sessions.
+    live.applyRoster(snap(['a', 'b', 'c']));
+    remove('c');
+    const left = () =>
+      store
+        .get()
+        .players.filter((p) => p.leftAt)
+        .map((p) => p.bmId)
+        .sort();
+    expect(left()).toEqual(['a', 'b', 'c', 'd']);
+    expect(store.get().playerCount).toBe(0);
+    // A real rejoin comes on a new session.
+    live.applyRoster(snap(['a'], () => 'new'));
+    expect(left()).toEqual(['b', 'c', 'd']);
+  });
+
   it('adds live feed lines for this server only', () => {
     const store = new UiStore();
     const live = createLiveAdapter(store, SERVER);

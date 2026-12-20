@@ -3,8 +3,8 @@
  * authorised by the admin's own personal access token. This module only builds
  * request bodies and reads replies: no network, no storage, so it is unit-tested.
  *
- * - Warn and kick are Battlemetrics' own Squad commands (`squad:warn` / `squad:kick`,
- *   as its Warn / Kick buttons send them) on the player's current session:
+ * - Warn, kick and team swap are Battlemetrics' own Squad commands (`squad:warn` /
+ *   `squad:kick` / `squad:forceTeamChange`, as its buttons send them) on the player's current session:
  *   `POST /servers/:id/command`. Each has its own role permission, unlike raw
  *   console commands, which most admin roles can't run.
  * - A ban is a Battlemetrics ban (`POST /bans`) on one of the organization's ban
@@ -69,7 +69,20 @@ export interface BanRequest {
   cbl: boolean;
 }
 
-export type AdminRequest = WarnRequest | KickRequest | BanRequest;
+/** Move them to the other team (Battlemetrics' Force Team Change). */
+interface TeamSwapRequest {
+  kind: 'teamswap';
+  target: AdminTarget;
+}
+
+export type AdminRequest = WarnRequest | KickRequest | BanRequest | TeamSwapRequest;
+export type PlayerCommandKind = 'warn' | 'kick' | 'teamswap';
+
+const COMMANDS: Record<PlayerCommandKind, string> = {
+  warn: 'squad:warn',
+  kick: 'squad:kick',
+  teamswap: 'squad:forceTeamChange',
+};
 
 export interface AdminResult {
   ok: boolean;
@@ -117,16 +130,17 @@ function oneLine(text: string): string {
 }
 
 /**
- * Body for `POST /servers/:id/command`: Battlemetrics' own Warn / Kick, exactly as
- * its buttons send them (the reason on the player's current session).
+ * Body for `POST /servers/:id/command`: Battlemetrics' own Warn / Kick / Force Team
+ * Change, exactly as its buttons send them, on the player's current session. Warn
+ * and kick carry the reason; a team swap has none.
  */
-export function playerCommandBody(kind: 'warn' | 'kick', sessionId: string, text: string): unknown {
+export function playerCommandBody(kind: PlayerCommandKind, sessionId: string, text = ''): unknown {
   return {
     data: {
       type: 'rconCommand',
       attributes: {
-        command: kind === 'warn' ? 'squad:warn' : 'squad:kick',
-        options: { reason: oneLine(text) },
+        command: COMMANDS[kind],
+        options: kind === 'teamswap' ? {} : { reason: oneLine(text) },
       },
       relationships: { session: { data: { type: 'session', id: sessionId } } },
     },
@@ -187,8 +201,9 @@ export const CBL_NEEDS_EVIDENCE = 'CBL bans need evidence';
 
 /** What's missing before a request can be sent, or null when it's ready. */
 export function requestProblem(req: AdminRequest): string | null {
+  if (req.kind === 'teamswap') return req.target.sessionId ? null : NOT_ON_SERVER;
   if (req.kind === 'warn' || req.kind === 'kick') {
-    if (!req.target.sessionId) return "They're not on the server right now";
+    if (!req.target.sessionId) return NOT_ON_SERVER;
     if (req.kind === 'warn') return oneLine(req.message) ? null : 'Write the warning first';
     return oneLine(req.reason) ? null : 'Pick the rule they broke';
   }
@@ -201,6 +216,8 @@ export function requestProblem(req: AdminRequest): string | null {
   );
   return have ? null : 'Pick at least one ID to ban';
 }
+
+const NOT_ON_SERVER = "They're not on the server right now";
 
 function json(text: string): unknown {
   try {
@@ -333,6 +350,7 @@ export function banPostText(req: BanRequest): string {
 export function doneMessage(req: AdminRequest): string {
   if (req.kind === 'warn') return 'Warned ' + req.target.name;
   if (req.kind === 'kick') return 'Kicked ' + req.target.name;
+  if (req.kind === 'teamswap') return 'Moved ' + req.target.name + ' to the other team';
   const len = durationLabel(req.durationMs);
   return (
     'Banned ' +

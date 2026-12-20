@@ -378,6 +378,21 @@ export function createLiveAdapter(
     if (dirty) commit([...current.values()]);
   };
 
+  /**
+   * A roster snapshot (the page's own store, or a `/_api/servers` load) can lag
+   * behind the live leave events and still list someone who already left. Taking
+   * it at its word brought every earlier leaver back as connected, so the
+   * Disconnected list only ever held whoever left since the last snapshot. A
+   * player we saw leave stays gone until they show up on a new session.
+   */
+  const leftThisSession = (old: UiPlayer | undefined, p: UiPlayer): boolean => {
+    if (!old?.leftAt) return false;
+    if (old.sessionId && p.sessionId) return old.sessionId === p.sessionId;
+    const start = p.joinedAt ? Date.parse(p.joinedAt) : NaN;
+    // No session ids to compare: a session that started before they left is the old one.
+    return Number.isFinite(start) && start < Date.parse(old.leftAt) - 60_000;
+  };
+
   /** History that arrived before the first roster still needs its teams. */
   let feedStamped = false;
 
@@ -387,10 +402,12 @@ export function createLiveAdapter(
     // Keep enrichment the store already has for known players (CBL lookups, notes).
     const prev = new Map(store.get().players.map((x) => [x.bmId, x]));
     commit(
-      r.players.map((p) => {
-        const old = prev.get(p.bmId);
-        return old ? { ...p, cbl: old.cbl, hasNote: old.hasNote } : p;
-      }),
+      r.players
+        .filter((p) => !leftThisSession(prev.get(p.bmId), p))
+        .map((p) => {
+          const old = prev.get(p.bmId);
+          return old ? { ...p, cbl: old.cbl, hasNote: old.hasNote } : p;
+        }),
     );
     const patch: Partial<ReturnType<UiStore['get']>> = {};
     if (r.maxPlayers != null) patch.maxPlayers = r.maxPlayers;

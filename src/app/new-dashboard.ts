@@ -591,7 +591,14 @@ export class NewDashboard {
         if (store) {
           store.set({ adminSending: store.get().adminSending.filter((k) => k !== key) });
           store.showToast(
-            r.ok ? r.message : "Couldn't " + req.kind + ' ' + req.target.name + ': ' + r.message,
+            r.ok
+              ? r.message
+              : "Couldn't " +
+                  (req.kind === 'teamswap' ? 'team swap' : req.kind) +
+                  ' ' +
+                  req.target.name +
+                  ': ' +
+                  r.message,
             r.ok ? 'ok' : 'err',
           );
         }

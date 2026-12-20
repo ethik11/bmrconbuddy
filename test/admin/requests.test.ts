@@ -55,6 +55,16 @@ describe('warn and kick', () => {
       (playerCommandBody('kick', 'sess-9', 'AFK') as { data: { attributes: { command: string } } })
         .data.attributes.command,
     ).toBe('squad:kick');
+    expect(playerCommandBody('teamswap', 'sess-9')).toEqual({
+      data: {
+        type: 'rconCommand',
+        attributes: { command: 'squad:forceTeamChange', options: {} },
+        relationships: { session: { data: { type: 'session', id: 'sess-9' } } },
+      },
+    });
+    expect(doneMessage({ kind: 'teamswap', target: kettle })).toBe(
+      'Moved ' + kettle.name + ' to the other team',
+    );
   });
 
   it('need them on the server', () => {
@@ -63,6 +73,9 @@ describe('warn and kick', () => {
       "They're not on the server right now",
     );
     expect(requestProblem({ kind: 'kick', target: away, reason: 'AFK' })).toBe(
+      "They're not on the server right now",
+    );
+    expect(requestProblem({ kind: 'teamswap', target: away })).toBe(
       "They're not on the server right now",
     );
   });

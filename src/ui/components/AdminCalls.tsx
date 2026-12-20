@@ -54,11 +54,12 @@ export function AdminCallsMenu({ store, actions }: { store: UiStore; actions: Ui
       .join(','),
   );
   const seenAt = useStore(store, (s) => s.callsSeenAt);
+  const quiet = useStore(store, (s) => s.prefs.quietCalls);
   const [open, setOpen] = useState(false);
   // What was new when the menu opened stays marked while it's open.
   const [openedAt, setOpenedAt] = useState(seenAt);
   const waiting = waitingKey ? waitingKey.split(',').map((k) => k.slice(k.indexOf('@') + 1)) : [];
-  const unread = open ? 0 : waiting.filter((at) => at > seenAt).length;
+  const unread = open || quiet ? 0 : waiting.filter((at) => at > seenAt).length;
 
   // One notification per new request (or repeat), whatever the admin is looking at.
   const alerted = useRef(seenAt);
@@ -67,6 +68,7 @@ export function AdminCallsMenu({ store, actions }: { store: UiStore; actions: Ui
     const fresh = s.adminCalls.filter((c) => c.at > alerted.current && !settled(s, c, now));
     if (!fresh.length) return;
     alerted.current = fresh[0].at;
+    if (store.get().prefs.quietCalls) return;
     const c = fresh[0];
     store.showToast(
       '!admin from ' + (c.player.name || 'Unknown player') + (c.message ? ': ' + c.message : ''),
@@ -74,7 +76,7 @@ export function AdminCallsMenu({ store, actions }: { store: UiStore; actions: Ui
     );
   }, [waitingKey]);
 
-  useLayoutEffect(() => setTabBadge(waiting.length), [waiting.length]);
+  useLayoutEffect(() => setTabBadge(quiet ? 0 : waiting.length), [quiet, waiting.length]);
   useEffect(() => () => setTabBadge(0), []);
 
   const toggle = (): void => {
@@ -90,7 +92,7 @@ export function AdminCallsMenu({ store, actions }: { store: UiStore; actions: Ui
       <button
         class={
           'btn calls-btn' +
-          (waiting.length ? ' calls-btn--waiting' : '') +
+          (waiting.length && !quiet ? ' calls-btn--waiting' : '') +
           (unread ? ' calls-btn--new' : '')
         }
         aria-expanded={open}

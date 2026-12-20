@@ -187,6 +187,9 @@ svg.i { width: 15px; height: 15px; flex: none; }
 .btn--action { color: color-mix(in srgb, var(--yellow) 50%, #fff); border-color: color-mix(in srgb, var(--yellow) 40%, transparent); }
 .btn--action:hover:not(:disabled) { color: color-mix(in srgb, var(--yellow) 25%, #fff); border-color: color-mix(in srgb, var(--yellow) 70%, transparent); }
 .icon-btn--action:hover { color: var(--yellow); }
+.btn--swap { min-width: 11.4em; justify-content: center; color: color-mix(in srgb, var(--purple) 50%, #fff); border-color: color-mix(in srgb, var(--purple) 40%, transparent); }
+.btn--swap:hover:not(:disabled) { color: color-mix(in srgb, var(--purple) 25%, #fff); border-color: color-mix(in srgb, var(--purple) 70%, transparent); }
+.btn--swap.btn--armed { color: var(--text); border-color: var(--purple); background: color-mix(in srgb, var(--purple) 18%, var(--panel-2)); }
 .muted { color: var(--muted); }
 .select {
   height: 28px; padding: 0 6px;

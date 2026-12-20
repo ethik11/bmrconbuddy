@@ -138,4 +138,37 @@ describe('the !admin menu', () => {
     expect(views).toEqual(['new']);
     expect(store.get().focusedPlayer).toBe('p9');
   });
+
+  it('with alerts off, only counts: no popup, pulse or tab title', async () => {
+    const actions = {
+      copy: () => undefined,
+      profileUrl: (bmId: string) => '/rcon/players/' + bmId,
+      cblUrl: (id: string) => 'cbl:' + id,
+      steamUrl: (id: string) => 'steam:' + id,
+      banSearchUrl: (id: string) => 'bansearch:' + id,
+      watchManualArchive: () => undefined,
+      setView: () => undefined,
+      saveScoreboardFeedWidth: () => undefined,
+      saveApiToken: () => Promise.resolve({ ok: true, message: '' }),
+      banLists: () => Promise.resolve([]),
+      runAdminAction: () => Promise.resolve({ ok: true, message: '' }),
+    } satisfies UiActions;
+    const recent = (min: number): string => new Date(Date.now() - min * 60_000).toISOString();
+    const store = new UiStore({ view: 'classic', callsSeenAt: recent(10) });
+    store.setPrefs({ quietCalls: true });
+    store.upsertPlayers([{ ...blankPlayer('p1', 'Kettle'), team: 1 }]);
+    document.title = 'Server';
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    unmount = mountDashboard(host, store, actions);
+    const root = host.shadowRoot!;
+    store.addFeed([chat('1', recent(1), 'p1', 'Kettle', '!admin help')]);
+    await new Promise((r) => setTimeout(r, 0));
+    const btn = root.querySelector<HTMLButtonElement>('.calls-btn')!;
+    expect(btn.querySelector('.calls-n')!.textContent).toBe('1');
+    expect(btn.classList.contains('calls-btn--new')).toBe(false);
+    expect(btn.classList.contains('calls-btn--waiting')).toBe(false);
+    expect(store.get().toastTone).not.toBe('call');
+    expect(document.title).toBe('Server');
+  });
 });

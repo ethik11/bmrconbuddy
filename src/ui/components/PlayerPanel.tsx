@@ -159,6 +159,7 @@ export function PlayerDetail({
         >
           <Icon name="external" /> Steam
         </a>
+        <TeamSwapButton p={p} store={store} actions={actions} />
         <button
           class="btn btn--action"
           aria-expanded={panelOpen}
@@ -169,6 +170,78 @@ export function PlayerDetail({
       </div>
       {panelOpen ? <AdminPanel p={p} store={store} actions={actions} /> : null}
     </dl>
+  );
+}
+
+/**
+ * Move the player to the other team. The first click arms it ("Swap to Team 2?"),
+ * the second sends; it disarms by itself after a few seconds. Without an API
+ * token it opens Mod Tools, which shows the one-minute setup.
+ */
+function TeamSwapButton({
+  p,
+  store,
+  actions,
+}: {
+  p: UiPlayer;
+  store: UiStore;
+  actions: UiActions;
+}) {
+  const tokenSet = useStore(store, (s) => s.apiTokenSet);
+  const sending = useStore(store, (s) => s.adminSending.includes(p.bmId + ':teamswap'));
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    if (!armed) return;
+    const t = setTimeout(() => setArmed(false), 4000);
+    return () => clearTimeout(t);
+  }, [armed]);
+  const away = !!p.leftAt || !p.sessionId;
+  const other = p.team === 1 ? 2 : p.team === 2 ? 1 : null;
+  const click = (): void => {
+    if (!tokenSet) {
+      store.set({ adminPanelFor: p.bmId });
+      return;
+    }
+    if (!armed) {
+      setArmed(true);
+      return;
+    }
+    setArmed(false);
+    void actions.runAdminAction({
+      kind: 'teamswap',
+      target: {
+        bmId: p.bmId,
+        name: p.name,
+        steamId64: p.steamId64,
+        eosId: p.eosId,
+        sessionId: p.sessionId,
+      },
+    });
+  };
+  return (
+    <button
+      class={'btn btn--swap' + (armed ? ' btn--armed' : '')}
+      disabled={away || sending}
+      title={
+        away
+          ? "They're not on the server right now"
+          : armed
+            ? 'Click again to move them'
+            : 'Move them to the other team'
+      }
+      onClick={click}
+    >
+      {sending ? <span class="spinner" aria-hidden="true" /> : <Icon name="swap" />}
+      <span>
+        {sending
+          ? 'Swapping…'
+          : armed
+            ? other
+              ? 'Swap to Team ' + other + '?'
+              : 'Swap team?'
+            : 'Team swap'}
+      </span>
+    </button>
   );
 }
 

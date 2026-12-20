@@ -51,6 +51,8 @@ export interface UiPrefs {
   noFlash: boolean;
   /** Colour-blind mode: every dashboard colour (and the CBL scale) switches to that type's palette. */
   colorBlind: ColorBlindMode;
+  /** No popup, pulse or tab-title count for !admin requests; the button still counts. */
+  quietCalls: boolean;
 }
 
 export interface UiState {
@@ -126,6 +128,7 @@ const DEFAULT_PREFS: UiPrefs = {
   chatChannels: { all: true, team: true, squad: true, admin: true },
   noFlash: false,
   colorBlind: 'off',
+  quietCalls: false,
 };
 
 /**
@@ -143,6 +146,7 @@ type SavedPrefs = Pick<
   | 'dimTrigger'
   | 'noFlash'
   | 'colorBlind'
+  | 'quietCalls'
 >;
 
 export function prefsToSave(p: UiPrefs): SavedPrefs {
@@ -155,6 +159,7 @@ export function prefsToSave(p: UiPrefs): SavedPrefs {
     dimTrigger: p.dimTrigger,
     noFlash: p.noFlash,
     colorBlind: p.colorBlind,
+    quietCalls: p.quietCalls,
   };
 }
 
@@ -195,6 +200,7 @@ export function restorePrefs(raw: unknown): UiPrefs {
     dimTrigger: typeof r.dimTrigger === 'boolean' ? r.dimTrigger : d.dimTrigger,
     noFlash: typeof r.noFlash === 'boolean' ? r.noFlash : d.noFlash,
     colorBlind: colorBlindModeFrom(r.colorBlind),
+    quietCalls: typeof r.quietCalls === 'boolean' ? r.quietCalls : d.quietCalls,
   };
 }
 

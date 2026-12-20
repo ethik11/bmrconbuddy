@@ -11,6 +11,7 @@ import {
   type AdminRequest,
   type AdminResult,
   type BanListOption,
+  type PlayerCommandKind,
 } from '../admin/requests';
 import { httpSend, type HttpResult } from '../platform/http';
 import { storageGet, storageSet } from '../platform/storage';
@@ -115,7 +116,7 @@ export class AdminApi {
     return this.lists;
   }
 
-  private command(kind: 'warn' | 'kick', sessionId: string, text: string): Promise<HttpResult> {
+  private command(kind: PlayerCommandKind, sessionId: string, text?: string): Promise<HttpResult> {
     return this.call(
       'POST',
       '/servers/' + encodeURIComponent(this.serverId) + '/command',
@@ -129,8 +130,9 @@ export class AdminApi {
     if (!this.token())
       return { ok: false, message: 'Add your BattleMetrics API token in Settings.' };
     try {
-      if (req.kind === 'warn' || req.kind === 'kick') {
-        const text = req.kind === 'warn' ? req.message : req.reason;
+      if (req.kind === 'warn' || req.kind === 'kick' || req.kind === 'teamswap') {
+        const text =
+          req.kind === 'warn' ? req.message : req.kind === 'kick' ? req.reason : undefined;
         const r = await this.command(req.kind, req.target.sessionId ?? '', text);
         if (r.status >= 300) return { ok: false, message: apiErrorMessage(r.status, r.text) };
         return { ok: true, message: doneMessage(req) };
