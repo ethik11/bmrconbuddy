@@ -22,18 +22,37 @@ export function findProfilePageH1(): HTMLHeadingElement | null {
   );
 }
 
-/** Identifiers table row by Type column label (Overview + Identifiers tab). */
-function profileIdentifierCellByType(typeRe: RegExp): HTMLTableCellElement | null {
+/** When an identifiers row was last seen (ms), or -Infinity when it doesn't say. */
+function lastSeenMs(row: Element): number {
+  const time = row.querySelector('td[data-title="Last Seen"] time[datetime]');
+  const ms = Date.parse(time?.getAttribute('datetime') || '');
+  return Number.isFinite(ms) ? ms : -Infinity;
+}
+
+/**
+ * The most recently seen identifier of a type (Overview + Identifiers tab).
+ * The table lists every name seen in the last 7 days, in whatever order the admin
+ * last sorted it (Battlemetrics remembers that per account), so the first row can
+ * be an old one. `current` settles a tie, or rows that carry no time.
+ */
+function latestIdentifierCell(typeRe: RegExp, current = ''): HTMLTableCellElement | null {
+  let best: HTMLTableCellElement | null = null;
+  let bestAt = -Infinity;
   const typeCells = document.querySelectorAll('td[data-title="Type"]');
   for (let i = 0; i < typeCells.length; i++) {
     const typeText = normalizeWs(typeCells[i].textContent || '');
     if (!typeRe.test(typeText)) continue;
     const row = typeCells[i].closest('tr');
-    if (!row) continue;
-    const idCell = row.querySelector<HTMLTableCellElement>('td[data-title="Identifier"]');
-    if (idCell) return idCell;
+    const idCell = row?.querySelector<HTMLTableCellElement>('td[data-title="Identifier"]');
+    if (!row || !idCell) continue;
+    const at = lastSeenMs(row);
+    const tieWon = at === bestAt && !!current && identifierTextFromCell(idCell) === current;
+    if (!best || at > bestAt || tieWon) {
+      best = idCell;
+      bestAt = at;
+    }
   }
-  return null;
+  return best;
 }
 
 function identifierTextFromCell(cell: Element | null): string {
@@ -48,7 +67,7 @@ function identifierTextFromCell(cell: Element | null): string {
 
 /** Identifiers pane uses table cells or `span.css-q39y9k` with SteamID64 in `title`. */
 export function extractSteamId64FromProfileIdentifiers(): string | null {
-  const fromTable = identifierTextFromCell(profileIdentifierCellByType(/steam/i));
+  const fromTable = identifierTextFromCell(latestIdentifierCell(/steam/i));
   const tableMatch = fromTable.match(STEAM_ID64_RE);
   if (tableMatch) return tableMatch[0];
 
@@ -67,7 +86,7 @@ export function extractSteamId64FromProfileIdentifiers(): string | null {
 }
 
 export function extractEosIdFromProfile(): string {
-  const fromTable = identifierTextFromCell(profileIdentifierCellByType(/eos/i));
+  const fromTable = identifierTextFromCell(latestIdentifierCell(/eos/i));
   const tableMatch = fromTable.match(EOS_ID_RE);
   if (tableMatch) return tableMatch[0];
 
@@ -82,12 +101,12 @@ export function extractEosIdFromProfile(): string {
   return '';
 }
 
+/** The name they were last seen with, whatever the identifiers table is sorted by. */
 export function extractProfilePlayerName(): string {
-  const fromTable = identifierTextFromCell(profileIdentifierCellByType(/^name$/i));
-  if (fromTable) return fromTable;
   const h1 = findProfilePageH1();
-  if (h1) return normalizeWs(h1.textContent || '');
-  return '';
+  // The title attribute is the bare name; the text can include our CBL chip.
+  const title = h1 ? normalizeWs(h1.getAttribute('title') || h1.textContent || '') : '';
+  return identifierTextFromCell(latestIdentifierCell(/^name$/i, title)) || title;
 }
 
 const BAN_EXPIRES_TITLES = ['Expires', 'Expiry', 'Expiration'];
