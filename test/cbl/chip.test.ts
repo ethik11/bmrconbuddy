@@ -1,4 +1,7 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect } from 'vitest';
+import { __resetGmStore } from '../mocks/gm';
+import { DASHBOARD_PREFS_KEY } from '../../src/app/state';
+import { storageSet } from '../../src/platform/storage';
 import { buildCblChipElement } from '../../src/cbl/chip';
 import type { CblRatingData } from '../../src/types';
 
@@ -41,5 +44,21 @@ describe('buildCblChipElement', () => {
   it('falls back to an em dash when neither is present', () => {
     const chip = buildCblChipElement(STEAM, data(), undefined, 'compact');
     expect(chip.textContent).toBe("CBL: '—'");
+  });
+});
+
+describe('Classic chips follow the dashboard colour-blind mode', () => {
+  afterEach(() => __resetGmStore());
+
+  it('uses the normal green → red scale until a mode is picked', () => {
+    const chip = buildCblChipElement(STEAM, data({ reputationPoints: 0 }), undefined, 'compact');
+    // hsl(118, 60%, 55%): green (jsdom reports it as rgb).
+    expect(chip.style.background).toContain('rgb(76, 209, ');
+  });
+
+  it("switches to that type's scale", () => {
+    storageSet(DASHBOARD_PREFS_KEY, { colorBlind: 'tritanopia' });
+    const chip = buildCblChipElement(STEAM, data({ riskRating: '0/10' }), undefined, 'compact');
+    expect(chip.style.background).toContain('rgb(63, 224, 138)');
   });
 });

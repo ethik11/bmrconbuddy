@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  applyIdentifiers,
   applySessionMetadata,
   blankPlayer,
   createLiveAdapter,
@@ -104,6 +105,19 @@ const serverPayload = {
   ],
 };
 
+describe('Steam ban counts', () => {
+  it("shows Steam's full VAC count, not the profile page's (which hides old bans)", () => {
+    const p = applyIdentifiers(blankPlayer('x', 'X'), [
+      {
+        type: 'steamID',
+        identifier: '76561198000010001',
+        metadata: { bans: { NumberOfVACBans: 2, NumberOfGameBans: 1, VACBanned: true } },
+      },
+    ]);
+    expect(p).toMatchObject({ vacBans: 2, gameBans: 1 });
+  });
+});
+
 describe('rosterFromServerPayload', () => {
   it('builds players from sessions, metadata and identifiers', () => {
     const r = rosterFromServerPayload(serverPayload, NOW)!;
@@ -111,6 +125,7 @@ describe('rosterFromServerPayload', () => {
     const [a, b] = r.players;
     expect(a).toMatchObject({
       bmId: 'p1',
+      sessionId: 's1',
       name: 'Kettle',
       team: 1,
       squad: 2,
@@ -189,6 +204,54 @@ describe('createLiveAdapter', () => {
     expect(map).toBe('Narva');
   });
 
+  it('a late roster snapshot does not bring back players who left', () => {
+    const store = new UiStore();
+    const live = createLiveAdapter(store, SERVER);
+    const snap = (ids: string[], session = (id: string) => 's-' + id) => ({
+      players: ids.map((id) => ({ ...blankPlayer(id, id), sessionId: session(id) })),
+      sessionStart: new Map<string, string>(),
+      serverName: null,
+      maxPlayers: null,
+      match: null,
+    });
+    live.applyRoster(snap(['a', 'b', 'c', 'd']));
+    const remove = (id: string) =>
+      live.handle(
+        ws('SERVER_UPDATE', {
+          id: SERVER,
+          players: [{ action: 'remove', id, sessionId: 's-' + id }],
+        }),
+      );
+    remove('a');
+    remove('b');
+    // The page's store still lists a and b on their old sessions.
+    live.applyRoster(snap(['a', 'b', 'c']));
+    remove('c');
+    const left = () =>
+      store
+        .get()
+        .players.filter((p) => p.leftAt)
+        .map((p) => p.bmId)
+        .sort();
+    expect(left()).toEqual(['a', 'b', 'c', 'd']);
+    expect(store.get().playerCount).toBe(0);
+    // A real rejoin comes on a new session.
+    live.applyRoster(snap(['a'], () => 'new'));
+    expect(left()).toEqual(['b', 'c', 'd']);
+    // d was only missing from one snapshot (never seen leaving): the next one brings them back.
+    live.applyRoster(snap(['a', 'd'], (id) => (id === 'a' ? 'new' : 's-' + id)));
+    expect(left()).toEqual(['b', 'c']);
+  });
+
+  it('a server load without its sessions does not empty the roster', () => {
+    expect(
+      rosterFromServerPayload({
+        data: { type: 'server', id: SERVER, attributes: { name: 'S', players: 80 } },
+        included: [],
+      }),
+    ).toBeNull();
+  });
+
   it('adds live feed lines for this server only', () => {
     const store = new UiStore();
     const live = createLiveAdapter(store, SERVER);
@@ -235,6 +298,8 @@ describe('createLiveAdapter', () => {
       }),
     );
     expect(store.get().players.map((p) => p.bmId)).toEqual(['p5', 'p6']);
+    // Mod Tools' warn / kick need the new session.
+    expect(store.get().players.find((p) => p.bmId === 'p6')?.sessionId).toBe('s6');
 
     live.handle(
       ws('SERVER_UPDATE', {

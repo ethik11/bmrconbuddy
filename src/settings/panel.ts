@@ -120,7 +120,7 @@ function buildGear(): HTMLButtonElement {
   gear.type = 'button';
   gear.setAttribute(SETTINGS_GEAR_ATTR, '1');
   gear.className = 'bss-toolkit-settings-gear';
-  gear.setAttribute('aria-label', 'BM RCON Buddy settings');
+  gear.setAttribute('aria-label', 'RCON Buddy settings');
   gear.setAttribute('aria-haspopup', 'dialog');
   gear.setAttribute('aria-expanded', 'false');
   gear.setAttribute('title', 'RCON Buddy settings');

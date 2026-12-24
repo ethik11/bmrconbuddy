@@ -70,6 +70,7 @@ export function blankPlayer(bmId: string, name: string): UiPlayer {
     name,
     steamId64: null,
     eosId: null,
+    sessionId: null,
     team: null,
     squad: null,
     squadLeader: false,
@@ -163,6 +164,8 @@ export function applyIdentifiers(p: UiPlayer, identifiers: IdentifierLike[]): Ui
       out.steamId64 = value;
       const bans = (ia.metadata as { bans?: Record<string, unknown> } | null | undefined)?.bans;
       if (bans) {
+        // Steam's full counts, as ban-search tools show them. A Steam profile page can
+        // show fewer: it hides bans older than about five years.
         out.vacBans = num(bans.NumberOfVACBans) ?? (bans.VACBanned === true ? 1 : 0);
         out.gameBans = num(bans.NumberOfGameBans) ?? 0;
       }
@@ -201,6 +204,7 @@ export function rosterFromServerPayload(
     const bmId = relOne(s, 'player');
     if (!bmId) continue;
     let p = blankPlayer(bmId, str(a.name) || 'Unknown');
+    p.sessionId = s.id ? String(s.id) : null;
     p.firstTime = a.firstTime === true;
     const start = str(a.start);
     if (start) sessionStart.set(bmId, start);
@@ -214,6 +218,9 @@ export function rosterFromServerPayload(
     );
     players.push(p);
   }
+  // A load that didn't include the sessions says nothing about who is online:
+  // taken as "nobody", it would mark everyone as left.
+  if (!players.length && Number(b.data.attributes?.players) > 0) return null;
   const serverName = str(b.data.attributes?.name);
   return { players, sessionStart, serverName };
 }
@@ -269,6 +276,14 @@ export function createLiveAdapter(
   onBan?: (ban: DetectedBan) => void,
 ): LiveAdapter {
   const sessionStart = new Map<string, string>();
+  /**
+   * Leaves we saw happen (a live `remove` or a "left" feed line): the session they
+   * left from and when. Roster snapshots can lag behind these (see applyRoster).
+   */
+  const seenLeaving = new Map<string, { sessionId: string | null; at: number }>();
+  const sawLeave = (p: UiPlayer): void => {
+    seenLeaving.set(p.bmId, { sessionId: p.sessionId, at: Date.now() });
+  };
   /** Player flags by id, from any `/_api/player-flags` payload the page loads. */
   const flagById = new Map<string, PlayerFlag>();
   const resolveFlag: FlagResolver = (f) =>
@@ -321,11 +336,18 @@ export function createLiveAdapter(
       const players = connectedPlayers();
       const existing = players.find((p) => p.bmId === id);
       if (ev.joined && !existing) {
+        seenLeaving.delete(id);
         sessionStart.set(id, ev.at);
         // A rejoining player keeps what we knew (CBL result, ids) from before.
+        // Not the old session id, though: the next roster brings the new one.
         const known = store.get().players.find((p) => p.bmId === id);
-        commit(players.concat(known ?? blankPlayer(id, ev.player.name || 'Unknown')));
+        commit(
+          players.concat(
+            known ? { ...known, sessionId: null } : blankPlayer(id, ev.player.name || 'Unknown'),
+          ),
+        );
       } else if (!ev.joined && existing) {
+        sawLeave(existing);
         sessionStart.delete(id);
         commit(players.filter((p) => p.bmId !== id));
       }
@@ -344,12 +366,15 @@ export function createLiveAdapter(
       if (!id) continue;
       const action = String(u.action || '');
       if (action === 'remove') {
+        const gone = current.get(id);
+        if (gone) sawLeave(gone);
         if (current.delete(id)) dirty = true;
         sessionStart.delete(id);
         continue;
       }
       let player = current.get(id);
       if (action === 'add') {
+        seenLeaving.delete(id);
         const base =
           player ?? store.get().players.find((x) => x.bmId === id) ?? blankPlayer(id, 'Unknown');
         player = { ...base, name: str(u.name) || base.name, firstTime: u.firstTime === true };
@@ -361,10 +386,30 @@ export function createLiveAdapter(
       } else if (!player) {
         continue; // update for someone we haven't seen yet; the next roster load covers it
       }
+      const session = u.sessionId != null ? String(u.sessionId) : '';
+      if (session) player = { ...player, sessionId: session };
       current.set(id, applySessionMetadata(player, u.metadata, resolveFlag));
       dirty = true;
     }
     if (dirty) commit([...current.values()]);
+  };
+
+  /**
+   * A roster snapshot (the page's own store, or a `/_api/servers` load) can lag
+   * behind the live leave events and still list someone who already left. Taking
+   * it at its word brought every earlier leaver back as connected, so the
+   * Disconnected list only ever held whoever left since the last snapshot. So a
+   * player we SAW leave stays gone until they show up on a new session. Only a
+   * seen leave counts: a snapshot that merely left someone out is no proof, and
+   * the next one puts them back.
+   */
+  const leftThisSession = (p: UiPlayer): boolean => {
+    const left = seenLeaving.get(p.bmId);
+    if (!left) return false;
+    if (left.sessionId && p.sessionId) return left.sessionId === p.sessionId;
+    const start = p.joinedAt ? Date.parse(p.joinedAt) : NaN;
+    // No session ids to compare: a session that started before they left is the old one.
+    return Number.isFinite(start) && start < left.at - 60_000;
   };
 
   /** History that arrived before the first roster still needs its teams. */
@@ -376,10 +421,12 @@ export function createLiveAdapter(
     // Keep enrichment the store already has for known players (CBL lookups, notes).
     const prev = new Map(store.get().players.map((x) => [x.bmId, x]));
     commit(
-      r.players.map((p) => {
-        const old = prev.get(p.bmId);
-        return old ? { ...p, cbl: old.cbl, hasNote: old.hasNote } : p;
-      }),
+      r.players
+        .filter((p) => !leftThisSession(p))
+        .map((p) => {
+          const old = prev.get(p.bmId);
+          return old ? { ...p, cbl: old.cbl, hasNote: old.hasNote } : p;
+        }),
     );
     const patch: Partial<ReturnType<UiStore['get']>> = {};
     if (r.maxPlayers != null) patch.maxPlayers = r.maxPlayers;
@@ -435,6 +482,9 @@ export function createLiveAdapter(
     },
 
     tick(now = Date.now()): void {
+      for (const [id, left] of seenLeaving) {
+        if (now - left.at > DISCONNECTED_KEEP_MS) seenLeaving.delete(id);
+      }
       const all = store.get().players;
       const players = all.filter(
         (p) => !p.leftAt || now - Date.parse(p.leftAt) < DISCONNECTED_KEEP_MS,

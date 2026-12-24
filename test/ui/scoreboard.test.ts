@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { blankPlayer } from '../../src/data/live';
+import type { AdminRequest, AdminResult } from '../../src/admin/requests';
 import type { UiActions } from '../../src/ui/actions';
 import { scoreboardTemplate } from '../../src/ui/components/ScoreboardView';
 import {
@@ -175,7 +176,9 @@ describe('Scoreboard view', () => {
     watchManualArchive: () => undefined,
     setView: () => undefined,
     saveScoreboardFeedWidth: (px) => saved.push(px),
-    openActions: () => undefined,
+    saveApiToken: () => Promise.resolve({ ok: true, message: '' }),
+    banLists: () => Promise.resolve([]),
+    runAdminAction: () => Promise.resolve({ ok: true, message: '' }),
   };
 
   function mount(store: UiStore): ShadowRoot {
@@ -184,6 +187,33 @@ describe('Scoreboard view', () => {
     unmount = mountDashboard(host, store, actions);
     return host.shadowRoot!;
   }
+
+  it('the settings menu turns off flashing and picks a colour-blind mode', async () => {
+    const store = new UiStore({ view: 'scoreboard' });
+    store.upsertPlayers([p('a', 'Alder', { joinedAt: new Date().toISOString() })]);
+    const root = mount(store);
+    const app = root.querySelector('.app')!;
+    const wrap = root.querySelector('.app-wrap')!;
+    expect(app.classList.contains('app--calm')).toBe(false);
+    root.querySelector<HTMLButtonElement>('.settings-btn')!.click();
+    await new Promise((r) => setTimeout(r, 0));
+    root.querySelector<HTMLInputElement>('.settings-menu input[type=checkbox]')!.click();
+    const pick = root.querySelector<HTMLSelectElement>('.settings-menu .cb-pick select')!;
+    expect([...pick.options].map((o) => o.value)).toEqual([
+      'off',
+      'protanopia',
+      'deuteranopia',
+      'tritanopia',
+    ]);
+    pick.value = 'tritanopia';
+    pick.dispatchEvent(new Event('change', { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(store.get().prefs.noFlash).toBe(true);
+    expect(store.get().prefs.colorBlind).toBe('tritanopia');
+    expect(app.classList.contains('app--calm')).toBe(true);
+    // The palette sits on the outer wrapper, so the toast is recoloured too.
+    expect(wrap.classList.contains('cb--tritanopia')).toBe(true);
+  });
 
   it("the flagged pill shows only that team's flagged players; click again for everyone", async () => {
     const store = new UiStore({ view: 'scoreboard' });
@@ -220,10 +250,10 @@ describe('Scoreboard view', () => {
     const root = mount(store);
 
     expect(root.querySelector('.match')!.textContent).toContain('Narva RAAS v1');
-    expect(root.querySelector('.match')!.textContent).toContain('queue 3');
+    expect(root.querySelector('.match')!.textContent).toContain('3 in queue');
     const team1 = root.querySelector('.sb-team--1')!;
     expect(team1.querySelector('.sb-faction')!.textContent).toBe('USA');
-    expect(team1.querySelector('.sb-flagged')!.textContent).toContain('1 flagged');
+    expect(team1.querySelector('.sb-flagged')!.textContent).toContain('Attention 1');
     expect(team1.querySelector('.sb-squad')!.textContent).toContain('Squad 1');
     const rows = [...team1.querySelectorAll('.sb-row')];
     expect(rows.map((r) => r.querySelector('.sb-name')!.textContent)).toEqual(['Alder', 'Moss']);
@@ -398,7 +428,9 @@ describe('team-kill blink', () => {
         watchManualArchive: () => undefined,
         setView: () => undefined,
         saveScoreboardFeedWidth: () => undefined,
-        openActions: () => undefined,
+        saveApiToken: () => Promise.resolve({ ok: true, message: '' }),
+        banLists: () => Promise.resolve([]),
+        runAdminAction: () => Promise.resolve({ ok: true, message: '' }),
       });
       store.addFeed([tk('1', 'a', new Date(Date.now() - 2_000).toISOString())]);
       await new Promise((r) => setTimeout(r, 0));
@@ -494,7 +526,9 @@ describe('squad names', () => {
       watchManualArchive: () => undefined,
       setView: () => undefined,
       saveScoreboardFeedWidth: () => undefined,
-      openActions: () => undefined,
+      saveApiToken: () => Promise.resolve({ ok: true, message: '' }),
+      banLists: () => Promise.resolve([]),
+      runAdminAction: () => Promise.resolve({ ok: true, message: '' }),
     });
     await new Promise((r) => setTimeout(r, 0));
     expect(host.shadowRoot!.querySelector('.sb-squad .sb-sqlabel')!.textContent).toBe('MECH INF');
@@ -503,5 +537,348 @@ describe('squad names', () => {
     );
     unmount();
     host.remove();
+  });
+});
+
+describe('Mod Tools in the player details', () => {
+  let unmount: (() => void) | null = null;
+  afterEach(() => {
+    unmount?.();
+    unmount = null;
+  });
+
+  function setup(tokenSet: boolean, answer?: () => Promise<AdminResult>) {
+    const sent: AdminRequest[] = [];
+    const copied: string[] = [];
+    const actions: UiActions = {
+      copy: (text) => copied.push(text),
+      profileUrl: (bmId) => '/rcon/players/' + bmId,
+      cblUrl: (id) => 'cbl:' + id,
+      steamUrl: (id) => 'steam:' + id,
+      banSearchUrl: (id) => 'bansearch:' + id,
+      watchManualArchive: () => undefined,
+      setView: () => undefined,
+      saveScoreboardFeedWidth: () => undefined,
+      saveApiToken: () => Promise.resolve({ ok: true, message: '' }),
+      banLists: () =>
+        Promise.resolve([
+          { id: 'cbl', name: 'Org - CBL', defaultIdentifiers: ['steamID'], defaultAutoAdd: true },
+          {
+            id: 'non',
+            name: 'Org - Non CBL',
+            defaultIdentifiers: ['steamID'],
+            defaultAutoAdd: true,
+          },
+          { id: 'gc', name: 'Org GC', defaultIdentifiers: null, defaultAutoAdd: null },
+        ]),
+      runAdminAction: (req) => {
+        sent.push(req);
+        return answer ? answer() : Promise.resolve({ ok: true, message: 'Done it' });
+      },
+    };
+    const store = new UiStore({ view: 'scoreboard', apiTokenSet: tokenSet });
+    store.upsertPlayers([
+      p('a', 'Alder', {
+        steamId64: '76561198000000001',
+        eosId: '0002' + 'a'.repeat(28),
+        sessionId: 'sess-a',
+      }),
+    ]);
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    unmount = mountDashboard(host, store, actions);
+    const root = host.shadowRoot!;
+    (root.querySelector('.sb-row') as HTMLElement).click();
+    return { root, sent, store, copied };
+  }
+  const tick = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
+  const type = (el: HTMLInputElement, v: string): void => {
+    el.value = v;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+
+  it('a token that failed its check stays flagged in Settings', async () => {
+    const { root, store } = setup(true);
+    store.set({ apiTokenProblem: 'You are not allowed to do that.' });
+    root.querySelector<HTMLButtonElement>('.settings-btn')!.click();
+    await tick();
+    const state = root.querySelector('.token-box .status')!;
+    expect(state.classList.contains('status--err')).toBe(true);
+    expect(state.textContent).toContain("This token doesn't work: You are not allowed to do that.");
+    store.set({ apiTokenProblem: null });
+    await tick();
+    expect(root.querySelector('.token-box .status')!.textContent).toContain('Token saved.');
+    expect(root.querySelector('.token-box .token-remove')).not.toBeNull();
+  });
+
+  it('team swap sits left of Mod Tools and asks once before it sends', async () => {
+    const { root, sent } = setup(true);
+    await tick();
+    const btns = [...root.querySelectorAll<HTMLButtonElement>('.p-detail .btn')];
+    const swap = root.querySelector<HTMLButtonElement>('.p-detail .btn--swap')!;
+    expect(btns.indexOf(swap)).toBe(
+      btns.indexOf(root.querySelector('.p-detail .btn--action')!) - 1,
+    );
+    expect(swap.querySelector('.swap-label > :not(.is-hidden)')!.textContent).toBe('Team swap');
+    swap.click();
+    await tick();
+    expect(swap.querySelector('.swap-label > :not(.is-hidden)')!.textContent).toBe('Confirm');
+    expect(sent).toEqual([]);
+    swap.click();
+    await tick();
+    expect(sent).toEqual([
+      {
+        kind: 'teamswap',
+        target: expect.objectContaining({ bmId: 'a', sessionId: 'sess-a' }),
+      },
+    ]);
+  });
+
+  it('team swap without a token opens Mod Tools to set one up', async () => {
+    const { root, sent } = setup(false);
+    await tick();
+    root.querySelector<HTMLButtonElement>('.p-detail .btn--swap')!.click();
+    await tick();
+    expect(root.querySelector('.admin-panel .token-input')).not.toBeNull();
+    expect(sent).toEqual([]);
+  });
+
+  it('without a token, sets one up right there, permissions pre-ticked', async () => {
+    const { root } = setup(false);
+    await tick();
+    root.querySelector<HTMLButtonElement>('.p-detail .btn--action')!.click();
+    await tick();
+    expect(root.querySelector('.admin-empty')!.textContent).toContain('Mod Tools');
+    expect(root.querySelector('.admin-empty a')!.getAttribute('href')).toBe('/rcon/players/a');
+    const link = root.querySelector<HTMLAnchorElement>('.admin-panel a.token-setup')!;
+    expect(decodeURIComponent(link.href)).toBe(
+      'https://www.battlemetrics.com/developers/token?scopes=ban:create ban-list:read rcon:read rcon:command',
+    );
+    expect(root.querySelector('.admin-panel .token-input')).not.toBeNull();
+  });
+
+  it('warns only after Confirm', async () => {
+    const { root, sent } = setup(true);
+    await tick();
+    root.querySelector<HTMLButtonElement>('.p-detail .btn--action')!.click();
+    await tick();
+    type(root.querySelector<HTMLInputElement>('.admin-panel input.admin-input')!, 'Follow your SL');
+    await tick();
+    root.querySelector<HTMLButtonElement>('.admin-go .btn--action')!.click();
+    await tick();
+    expect(sent).toHaveLength(0);
+    root.querySelector<HTMLButtonElement>('.admin-confirm')!.click();
+    await tick();
+    await tick();
+    expect(sent).toEqual([
+      {
+        kind: 'warn',
+        target: {
+          bmId: 'a',
+          name: 'Alder',
+          steamId64: '76561198000000001',
+          eosId: '0002' + 'a'.repeat(28),
+          sessionId: 'sess-a',
+        },
+        message: 'Follow your SL',
+      },
+    ]);
+    expect(root.querySelector('.admin-panel .status--ok')!.textContent).toBe('Done it');
+  });
+
+  it("never holds the panel while Battlemetrics answers, and can't send twice", async () => {
+    let answer: (r: AdminResult) => void = () => undefined;
+    const { root, sent, store } = setup(
+      true,
+      () => new Promise<AdminResult>((resolve) => (answer = resolve)),
+    );
+    await tick();
+    root.querySelector<HTMLButtonElement>('.p-detail .btn--action')!.click();
+    await tick();
+    type(root.querySelector<HTMLInputElement>('.admin-panel input.admin-input')!, 'Follow your SL');
+    await tick();
+    root.querySelector<HTMLButtonElement>('.admin-go .btn--action')!.click();
+    await tick();
+    root.querySelector<HTMLButtonElement>('.admin-confirm')!.click();
+    await tick();
+    // Freed at once: Confirm put away, a note that it's on its way, no second send.
+    expect(root.querySelector('.admin-confirm')!.classList.contains('is-hidden')).toBe(true);
+    expect(root.querySelector<HTMLButtonElement>('.admin-confirm')!.disabled).toBe(true);
+    expect(root.querySelector('.admin-panel .status')!.textContent).toContain('Sending…');
+    expect(root.querySelector<HTMLButtonElement>('.admin-go .btn--action')!.disabled).toBe(true);
+    // Other tools stay usable meanwhile.
+    root.querySelectorAll<HTMLButtonElement>('.admin-kinds button')[1].click();
+    await tick();
+    expect(root.querySelector('.admin-rule')).not.toBeNull();
+    root.querySelectorAll<HTMLButtonElement>('.admin-kinds button')[0].click();
+    await tick();
+    // Still blocked after closing and reopening, while the app says it's on its way.
+    store.set({ adminSending: ['a:warn'] });
+    answer({ ok: true, message: 'Warned Alder' });
+    await tick();
+    await tick();
+    expect(root.querySelector<HTMLButtonElement>('.admin-go .btn--action')!.disabled).toBe(true);
+    store.set({ adminSending: [] });
+    await tick();
+    expect(root.querySelector('.admin-panel .status--ok')!.textContent).toBe('Warned Alder');
+    expect(sent).toHaveLength(1);
+  });
+
+  it('an answer that lands after the player moved still shows, and clears the form', async () => {
+    let answer: (r: AdminResult) => void = () => undefined;
+    const { root, store } = setup(
+      true,
+      () => new Promise<AdminResult>((resolve) => (answer = resolve)),
+    );
+    await tick();
+    root.querySelector<HTMLButtonElement>('.p-detail .btn--action')!.click();
+    await tick();
+    type(root.querySelector<HTMLInputElement>('.admin-panel input.admin-input')!, 'Follow your SL');
+    await tick();
+    root.querySelector<HTMLButtonElement>('.admin-go .btn--action')!.click();
+    await tick();
+    root.querySelector<HTMLButtonElement>('.admin-confirm')!.click();
+    await tick();
+    const before = root.querySelector('.admin-panel');
+    // They change team and squad meanwhile: their row (and the panel) is drawn anew.
+    store.upsertPlayers([{ ...store.get().players[0], team: 2, squad: 5 }]);
+    await tick();
+    expect(root.querySelector('.admin-panel')).not.toBe(before);
+    answer({ ok: true, message: 'Warned Alder' });
+    for (let i = 0; i < 4; i++) await tick();
+    expect(root.querySelector('.admin-panel .status--ok')!.textContent).toBe('Warned Alder');
+    expect(root.querySelector<HTMLInputElement>('.admin-panel input.admin-input')!.value).toBe('');
+  });
+
+  it('kicks with a rule from the same list as bans', async () => {
+    const { root, sent } = setup(true);
+    await tick();
+    root.querySelector<HTMLButtonElement>('.p-detail .btn--action')!.click();
+    await tick();
+    root.querySelectorAll<HTMLButtonElement>('.admin-kinds button')[1].click();
+    await tick();
+    expect(root.querySelector<HTMLButtonElement>('.admin-go .btn--action')!.disabled).toBe(true);
+    const rulePick = root.querySelector<HTMLSelectElement>('.admin-rule')!;
+    expect(root.querySelector('.admin-panel .admin-field .admin-label')!.textContent).toBe(
+      'Kick reason',
+    );
+    rulePick.value = 'Rule 1: Offensive Language / Hate Speech';
+    rulePick.dispatchEvent(new Event('change', { bubbles: true }));
+    await tick();
+    // Just the picker: no reason line under it.
+    expect(root.querySelector('.admin-preview')).toBeNull();
+    root.querySelector<HTMLButtonElement>('.admin-go .btn--action')!.click();
+    await tick();
+    root.querySelector<HTMLButtonElement>('.admin-confirm')!.click();
+    await tick();
+    await tick();
+    expect(sent[0]).toMatchObject({
+      kind: 'kick',
+      reason: 'Rule 1: Offensive Language / Hate Speech',
+    });
+  });
+
+  it('bans in the ban format and leaves the Discord post ready to copy', async () => {
+    const { root, sent, copied } = setup(true);
+    await tick();
+    const toggle = root.querySelector<HTMLButtonElement>('.p-detail .btn--action')!;
+    expect(toggle.textContent).toContain('Mod Tools');
+    toggle.click();
+    await tick();
+    root.querySelectorAll<HTMLButtonElement>('.admin-kinds button')[2].click();
+    // Ban lists load in an effect (after paint): wait for them to arrive.
+    for (let i = 0; i < 50 && !root.querySelector('.admin-panel option[value="non"]'); i++) {
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    const listPick = root.querySelector<HTMLSelectElement>('.admin-list')!;
+    // The old GC list is left out, and a non-CBL list comes first.
+    expect([...listPick.options].map((o) => o.value)).toEqual(['cbl', 'non']);
+    expect(listPick.value).toBe('non');
+    expect(root.textContent).not.toContain('Kick now');
+    const checks = [...root.querySelectorAll<HTMLInputElement>('.admin-checks input')];
+    // The list bans by SteamID only and auto-adds new IDs.
+    expect(checks.map((c) => c.checked)).toEqual([true, false, true, true]);
+
+    const rulePick = root.querySelector<HTMLSelectElement>('.admin-rule')!;
+    rulePick.value = 'Rule 1: Offensive Language / Hate Speech';
+    rulePick.dispatchEvent(new Event('change', { bubbles: true }));
+    await tick();
+    expect(root.querySelector('.admin-preview')!.textContent).toContain(
+      'Rule 1: Offensive Language / Hate Speech | Expires: Perm | Appeal at discord.gg/northernlightsgaming',
+    );
+
+    // A CBL ban can't go without evidence.
+    listPick.value = 'cbl';
+    listPick.dispatchEvent(new Event('change', { bubbles: true }));
+    await tick();
+    expect(root.querySelector('.admin-cbl')).not.toBeNull();
+    // Blocked without evidence, without saying so.
+    expect(root.querySelector<HTMLButtonElement>('.admin-go .btn--action')!.disabled).toBe(true);
+    expect(root.querySelector('.admin-panel')!.textContent).not.toContain('evidence required');
+    expect(root.querySelector('.admin-panel')!.textContent).not.toContain('CBL bans need evidence');
+    // The note is the Copy Player Info block, Crime and Time filled from the picks.
+    const note = root.querySelector<HTMLTextAreaElement>('.admin-note')!;
+    expect(note.value).toBe(
+      [
+        'Name: Alder',
+        'Steam64: 76561198000000001',
+        'EOS: 0002' + 'a'.repeat(28),
+        'Crime: Rule 1: Offensive Language / Hate Speech',
+        'Time: Perm',
+        'Evidence/Note: ',
+      ].join('\n'),
+    );
+    note.value += 'clip in evidence';
+    note.dispatchEvent(new Event('input', { bubbles: true }));
+    await tick();
+
+    // A custom length goes into the reason and the note's Time line.
+    const length = root.querySelector<HTMLSelectElement>('.admin-length')!;
+    length.value = 'custom';
+    length.dispatchEvent(new Event('change', { bubbles: true }));
+    await tick();
+    expect(root.querySelector<HTMLButtonElement>('.admin-go .btn--action')!.disabled).toBe(true);
+    type(root.querySelector<HTMLInputElement>('.admin-custom-n')!, '5');
+    await tick();
+    await tick();
+    expect(root.querySelector('.admin-preview')!.textContent).toContain('Expires: 5 days');
+    expect(root.querySelector<HTMLTextAreaElement>('.admin-note')!.value).toContain(
+      'Time: 5 days\nEvidence/Note: clip in evidence',
+    );
+    root.querySelector<HTMLButtonElement>('.admin-copy')!.click();
+    expect(copied[0]).toContain('Crime: Rule 1: Offensive Language / Hate Speech\nTime: 5 days');
+    copied.length = 0;
+
+    root.querySelector<HTMLButtonElement>('.admin-go .btn--action')!.click();
+    await tick();
+    root.querySelector<HTMLButtonElement>('.admin-confirm')!.click();
+    await tick();
+    await tick();
+    expect(sent[0]).toMatchObject({
+      kind: 'ban',
+      crime: 'Rule 1: Offensive Language / Hate Speech',
+      banListId: 'cbl',
+      cbl: true,
+      identifiers: ['steamID'],
+      durationMs: 5 * 86_400_000,
+      orgWide: true,
+      autoAddEnabled: true,
+    });
+    // The Discord post is one click away in the status line, not dropped into the panel.
+    const postBtn = root.querySelector<HTMLButtonElement>('.admin-panel .status .admin-post')!;
+    const post = postBtn.title;
+    expect(post).toBe(
+      [
+        'Name: Alder',
+        'Steam64: 76561198000000001',
+        'EOS: 0002' + 'a'.repeat(28),
+        'Crime: Rule 1: Offensive Language / Hate Speech',
+        'Time: 5 days',
+        'Evidence/Note: clip in evidence',
+      ].join('\n'),
+    );
+    expect((sent[0] as { note: string }).note).toBe(post);
+    postBtn.click();
+    expect(copied).toEqual([post]);
   });
 });

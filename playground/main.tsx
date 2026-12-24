@@ -1,3 +1,4 @@
+import { doneMessage } from '../src/admin/requests';
 import { classifyActivityPage } from '../src/data/activity';
 import type { BmActivityMessage } from '../src/data/activity';
 import type { UiActions } from '../src/ui/actions';
@@ -194,9 +195,49 @@ const actions: UiActions = {
   saveScoreboardFeedWidth(px) {
     store.set({ scoreboardFeedWidth: px });
   },
-  openActions(bmId) {
-    // Stand-in for Battlemetrics' player page in the warn / kick / ban popup.
-    window.open('/player-frame.html#' + bmId, 'bss-actions', 'popup,width=900,height=600');
+  // Stand-ins for Battlemetrics' API: nothing is sent anywhere.
+  async saveApiToken(token) {
+    await new Promise((r) => setTimeout(r, 300));
+    // Type "bad" to see a token Battlemetrics refuses.
+    const refused = token?.trim() === 'bad';
+    store.set({
+      apiTokenSet: !!token?.trim(),
+      apiTokenProblem: refused ? 'Battlemetrics refused your API token. Make a new one.' : null,
+    });
+    if (refused)
+      return { ok: false, message: 'Battlemetrics refused your API token. Make a new one.' };
+    return token?.trim()
+      ? { ok: true, message: 'Token saved. It works for this server.' }
+      : { ok: true, message: 'Token removed' };
+  },
+  async banLists() {
+    await new Promise((r) => setTimeout(r, 300));
+    return [
+      {
+        id: 'bl-1',
+        name: 'Sample Org - CBL',
+        defaultIdentifiers: ['steamID', 'eosID'],
+        defaultAutoAdd: false,
+      },
+      {
+        id: 'bl-2',
+        name: 'Sample Org - Non CBL',
+        defaultIdentifiers: ['steamID', 'eosID'],
+        defaultAutoAdd: false,
+      },
+      // Mod Tools hides the old GC list.
+      { id: 'bl-3', name: 'Sample Org GC', defaultIdentifiers: ['steamID'], defaultAutoAdd: false },
+    ];
+  },
+  // Like the real one: a few seconds for Battlemetrics, the result as a toast.
+  async runAdminAction(req) {
+    const key = req.target.bmId + ':' + req.kind;
+    store.set({ adminSending: [...store.get().adminSending, key] });
+    await new Promise((r) => setTimeout(r, 2500));
+    store.set({ adminSending: store.get().adminSending.filter((k) => k !== key) });
+    const r = { ok: true, message: '(Playground, nothing sent) ' + doneMessage(req) };
+    store.showToast(r.message, 'ok');
+    return r;
   },
 };
 
@@ -273,4 +314,46 @@ if (location.hash === '#filters') {
     r.querySelectorAll<HTMLButtonElement>('.cat-icon')[5]?.click();
     r.querySelector<HTMLButtonElement>('.filters-btn')?.click();
   }, 800);
+}
+
+// Screenshot scenes for the install site's "What's new" (made-up data only):
+// ?scene=requests (the !admin menu open), ?scene=ban (Mod Tools filling in a ban),
+// ?scene=colorblind (a color-blind palette).
+const scene = params.get('scene');
+if (scene) {
+  const r = (): ShadowRoot => document.getElementById('host')!.shadowRoot!;
+  const wait = (ms: number): Promise<void> => new Promise((res) => setTimeout(res, ms));
+  void (async () => {
+    await wait(700);
+    if (scene === 'requests') {
+      store.set({ callsSeenAt: new Date(Date.now() - 60_000).toISOString() });
+      pg.chat('Kettle', '!admin heli pilot keeps crashing on purpose at main');
+      await wait(50);
+      pg.chat('Mossy', '!admin squad 4 is locked with 2 people');
+      await wait(50);
+      pg.chat('Paperclip', '!admin');
+      await wait(100);
+      store.set({ toast: null });
+      r().querySelector<HTMLButtonElement>('.calls-btn')?.click();
+    }
+    if (scene === 'ban') {
+      store.set({ apiTokenSet: true });
+      const p = players.find((x) => x.steamId64 && x.eosId && !x.leftAt && x.team === 1)!;
+      store.set({ adminPanelFor: p.bmId });
+      store.focusPlayer(p);
+      await wait(300);
+      const panel = r().querySelector('.admin-panel')!;
+      panel.querySelectorAll<HTMLButtonElement>('.admin-kinds button')[2].click();
+      await wait(600);
+      const rule = panel.querySelector<HTMLSelectElement>('.admin-rule')!;
+      rule.value = rule.options[2].value;
+      rule.dispatchEvent(new Event('change', { bubbles: true }));
+      const len = panel.querySelector<HTMLSelectElement>('.admin-length')!;
+      len.value = len.options[3].value;
+      len.dispatchEvent(new Event('change', { bubbles: true }));
+      await wait(100);
+      panel.scrollIntoView({ block: 'center' });
+    }
+    if (scene === 'colorblind') store.setPrefs({ colorBlind: 'deuteranopia' });
+  })();
 }

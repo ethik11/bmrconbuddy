@@ -76,6 +76,7 @@ function FlagStrip({ p }: { p: UiPlayer }) {
 
 function ScoreRow({
   p,
+  store,
   open,
   focused,
   evidence,
@@ -84,6 +85,7 @@ function ScoreRow({
   teamkillAt,
 }: {
   p: UiPlayer;
+  store: UiStore;
   open: boolean;
   /** This player is being jumped to: scroll here once their details are open. */
   focused: boolean;
@@ -162,17 +164,12 @@ function ScoreRow({
         </ScrollLine>
         <FlagStrip p={p} />
         <span class={'sb-time' + (flashDelay != null ? ' sb-time--new' : '')}>
-          {flashDelay != null ? 'new' : formatPlayTime(p.playTimeSec)}
+          {flashDelay != null ? 'New' : formatPlayTime(p.playTimeSec)}
         </span>
       </div>
       {open ? (
         <div class="sb-detail">
-          <PlayerDetail
-            p={p}
-            actions={actions}
-            evidence={evidence}
-            onActions={() => actions.openActions(p.bmId)}
-          />
+          <PlayerDetail p={p} store={store} actions={actions} evidence={evidence} />
         </div>
       ) : null}
     </>
@@ -181,6 +178,7 @@ function ScoreRow({
 
 function TeamTable({
   t,
+  store,
   openId,
   focused,
   evidence,
@@ -192,6 +190,7 @@ function TeamTable({
   onFlaggedOnly,
 }: {
   t: ScoreboardTeam;
+  store: UiStore;
   /** Show only this team's flagged players. */
   flaggedOnly: boolean;
   onFlaggedOnly: () => void;
@@ -203,7 +202,9 @@ function TeamTable({
   onToggle: (bmId: string) => void;
   searching: boolean;
 }) {
-  const squads = flaggedOnly
+  // Only while someone needs attention: at 0 the whole team shows again.
+  const only = flaggedOnly && t.flagged.length > 0;
+  const squads = only
     ? t.squads
         .map((sq) => ({ ...sq, players: sq.players.filter((p) => playerAttention(p)) }))
         .filter((sq) => sq.players.length > 0)
@@ -215,23 +216,25 @@ function TeamTable({
         <span class="sb-meta">
           Team {t.team} · {t.squadCount} {t.squadCount === 1 ? 'squad' : 'squads'}
         </span>
-        {t.flagged.length ? (
-          <button
-            class="sb-flagged"
-            aria-pressed={flaggedOnly}
-            title={
-              (flaggedOnly
-                ? 'Showing only flagged players. Click for everyone'
-                : 'Show only these') +
-              ': ' +
-              t.flagged.map((p) => p.name).join(', ')
-            }
-            onClick={onFlaggedOnly}
-          >
-            <Icon name="shield" />
-            {t.flagged.length} flagged
-          </button>
-        ) : null}
+        {/* Always there (dimmed at 0), so the header never shifts. */}
+        <button
+          class="sb-flagged"
+          aria-pressed={only}
+          disabled={!t.flagged.length}
+          title={
+            !t.flagged.length
+              ? 'Nobody on this team needs attention'
+              : (only
+                  ? 'Showing only players who need attention. Click to show everyone'
+                  : 'Show only players who need attention') +
+                ': ' +
+                t.flagged.map((p) => p.name).join(', ')
+          }
+          onClick={onFlaggedOnly}
+        >
+          <Icon name="shield" />
+          Attention {t.flagged.length}
+        </button>
         <span class="sb-count">{t.count}</span>
       </div>
       <div class="sb-scroll">
@@ -244,7 +247,7 @@ function TeamTable({
         </div>
         {squads.length === 0 ? (
           <div class="empty">
-            {searching || flaggedOnly ? 'No players match.' : 'No players on this team.'}
+            {searching || only ? 'No players match.' : 'No players on this team.'}
           </div>
         ) : (
           squads.map((sq) => (
@@ -269,6 +272,7 @@ function TeamTable({
                 <ScoreRow
                   key={p.bmId}
                   p={p}
+                  store={store}
                   open={openId === p.bmId}
                   focused={focused === p.bmId}
                   evidence={p.steamId64 ? evidence[p.steamId64] : undefined}
@@ -400,6 +404,7 @@ export function ScoreboardView({ store, actions }: { store: UiStore; actions: Ui
   const table = (t: ScoreboardTeam) => (
     <TeamTable
       t={t}
+      store={store}
       openId={openId}
       focused={focused}
       evidence={evidence}
@@ -426,7 +431,7 @@ export function ScoreboardView({ store, actions }: { store: UiStore; actions: Ui
         aria-orientation="vertical"
         aria-label="Feed width"
         tabIndex={0}
-        title="Drag to resize the feed (or use the arrow keys) · double-click or Enter to reset"
+        title="Drag to resize the feed. Double-click to reset (arrow keys and Enter work too)."
         onPointerDown={startDrag}
         onKeyDown={onSplitKey}
         onDblClick={() => actions.saveScoreboardFeedWidth(null)}

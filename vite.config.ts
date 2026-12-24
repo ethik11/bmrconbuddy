@@ -55,6 +55,8 @@ export default defineConfig({
         connect: [
           'communitybanlist.com',
           'www.battlemetrics.com',
+          // Warn / kick / ban with the admin's own API token (src/app/admin-api.ts).
+          'api.battlemetrics.com',
           'api.steampowered.com',
           // Profile archives: archive.ph (default), Wayback Machine (backup).
           'archive.ph',

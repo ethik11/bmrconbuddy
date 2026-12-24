@@ -104,7 +104,7 @@ export function filterPlayers(
 }
 
 function teamLabel(team: 1 | 2 | null, players: UiPlayer[]): string {
-  if (!team) return 'No Team';
+  if (!team) return 'No team';
   const faction = teamFaction(players);
   return 'Team ' + team + (faction ? ' · ' + faction : '');
 }
@@ -190,7 +190,7 @@ export function groupPlayers(
     return [
       {
         key: 'all',
-        label: sortBy === 'name' ? 'Players · A–Z' : 'Players · Newest First',
+        label: sortBy === 'name' ? 'Players · A–Z' : 'Players · Newest first',
         team: null,
         squads: [{ key: 'all', label: null, squad: null, players: flat }],
         count: flat.length,
@@ -229,7 +229,7 @@ export function groupPlayers(
           key: k + ':' + s,
           label:
             s === 0
-              ? 'No Squad'
+              ? 'No squad'
               : 'Squad ' +
                 s +
                 (squadName(squadNames, team, s) ? ' · ' + squadName(squadNames, team, s) : ''),

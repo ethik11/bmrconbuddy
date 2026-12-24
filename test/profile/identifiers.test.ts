@@ -46,6 +46,57 @@ describe('profile identifier scrapers', () => {
   });
 });
 
+describe('a player with several names or ids', () => {
+  const row = (type: string, id: string, at: string | null): string =>
+    `<tr><td data-title="Identifier"><div title="${id}">${id}</div></td>
+      <td data-title="Type"><div>${type}</div></td>
+      <td data-title="Last Seen">${at ? `<time datetime="${at}">x</time><br><time datetime="${at}">y</time>` : ''}</td></tr>`;
+  const show = (rows: string[], title = ''): void => {
+    document.body.innerHTML =
+      (title ? `<main><h1 title="${title}">${title}<span>CBL 3</span></h1></main>` : '') +
+      `<table><tbody>${rows.join('')}</tbody></table>`;
+  };
+  const OLD = '2026-12-24T10:02:11.000Z';
+  const NEW = '2026-12-24T11:17:40.000Z';
+
+  it('copies the newest name whichever way the table is sorted', () => {
+    const rows = [
+      row('Name', 'new name', NEW),
+      row('Steam ID', STEAM, NEW),
+      row('Name', 'old name', OLD),
+    ];
+    show(rows);
+    expect(extractProfilePlayerName()).toBe('new name');
+    show(rows.slice().reverse());
+    expect(extractProfilePlayerName()).toBe('new name');
+  });
+
+  it('copies the newest Steam and EOS id too', () => {
+    const steam2 = '76561190000000002';
+    const eos2 = 'fedcba9876543210fedcba9876543210';
+    show([
+      row('Steam ID', STEAM, OLD),
+      row('EOS ID — Squad', EOS, OLD),
+      row('EOS ID — Squad', eos2, NEW),
+      row('Steam ID', steam2, NEW),
+    ]);
+    expect(extractSteamId64FromProfileIdentifiers()).toBe(steam2);
+    expect(extractEosIdFromProfile()).toBe(eos2);
+  });
+
+  it("goes by the page's title on a tie, or when no times are shown", () => {
+    show([row('Name', 'old name', NEW), row('Name', 'new name', NEW)], 'new name');
+    expect(extractProfilePlayerName()).toBe('new name');
+    show([row('Name', 'old name', null), row('Name', 'new name', null)], 'new name');
+    expect(extractProfilePlayerName()).toBe('new name');
+  });
+
+  it("falls back to the page's title, without the CBL chip in it", () => {
+    show([], 'new name');
+    expect(extractProfilePlayerName()).toBe('new name');
+  });
+});
+
 describe('extractProfileBanCrimeTime', () => {
   it('reads crime and time from the Current & Past bans list', () => {
     document.body.innerHTML = `

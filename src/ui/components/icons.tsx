@@ -27,6 +27,13 @@ const PATHS: Record<string, JSX.Element> = {
       <path d="M18 6L6 18" />
     </>
   ),
+  check: <path d="M5 12.5l4.5 4.5L19 7" />,
+  bell: (
+    <>
+      <path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" />
+      <path d="M10 20.5a2 2 0 0 0 4 0" />
+    </>
+  ),
   shield: (
     <>
       <path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z" />

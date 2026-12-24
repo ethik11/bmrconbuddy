@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { prefsToSave, restorePrefs, UiStore } from '../../src/ui/store';
 
 describe('saved preferences', () => {
@@ -14,6 +14,8 @@ describe('saved preferences', () => {
       dimTrigger: false,
       feedShown: { ...store.get().prefs.feedShown, chat: false, system: true },
       chatChannels: { all: false, team: true, squad: true, admin: true },
+      noFlash: true,
+      colorBlind: 'tritanopia',
     });
     const saved = JSON.parse(JSON.stringify(prefsToSave(store.get().prefs)));
     expect(saved).not.toHaveProperty('playerQuery');
@@ -27,6 +29,8 @@ describe('saved preferences', () => {
     expect(back.feedShown.chat).toBe(false);
     expect(back.feedShown.system).toBe(true);
     expect(back.chatChannels.all).toBe(false);
+    expect(back.noFlash).toBe(true);
+    expect(back.colorBlind).toBe('tritanopia');
     expect(back.playerQuery).toBe('');
     expect(back.squadFilter).toBeNull();
   });
@@ -41,7 +45,11 @@ describe('saved preferences', () => {
       teamFilter: 3,
       feedShown: { chat: 'no', squad: false, bogus: true },
       chatChannels: null,
+      noFlash: 'yes',
+      colorBlind: 1,
     });
+    expect(back.noFlash).toBe(false);
+    expect(back.colorBlind).toBe('off');
     expect(back.playerView).toBe('all');
     expect(back.sortBy).toBe('team');
     expect(back.teamFilter).toBe(0);
@@ -49,5 +57,26 @@ describe('saved preferences', () => {
     expect(back.feedShown.squad).toBe(false);
     expect(back.feedShown).not.toHaveProperty('bogus');
     expect(back.chatChannels).toEqual(defaults.chatChannels);
+  });
+});
+
+describe('toasts', () => {
+  it('a failed Mod Tools action stays up longer than a note, in its own colour', () => {
+    vi.useFakeTimers();
+    try {
+      const store = new UiStore();
+      store.showToast('Copied');
+      expect(store.get()).toMatchObject({ toast: 'Copied', toastTone: 'info' });
+      vi.advanceTimersByTime(1_700);
+      expect(store.get().toast).toBeNull();
+      store.showToast("Couldn't kick Alder: not allowed", 'err');
+      vi.advanceTimersByTime(5_000);
+      expect(store.get()).toMatchObject({ toastTone: 'err' });
+      expect(store.get().toast).not.toBeNull();
+      vi.advanceTimersByTime(2_100);
+      expect(store.get().toast).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

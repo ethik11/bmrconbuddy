@@ -14,8 +14,12 @@ const INSTALL_PAGE_MATCH = 'https://ethik11.github.io/bmrconbuddy/*';
 
 /** `@match` patterns for the generated userscript banner. */
 export const MATCH_PATTERNS: string[] = [
-  'https://www.battlemetrics.com/rcon/servers/*',
-  'https://www.battlemetrics.com/rcon/players/*',
+  // All of RCON, not just server and player pages: BattleMetrics switches pages
+  // without reloading, so an admin who opens RCON's own dashboard first and then
+  // clicks into a server never had the script start there. The route watcher
+  // (app/routing.ts) only acts on server and player pages.
+  'https://www.battlemetrics.com/rcon',
+  'https://www.battlemetrics.com/rcon/*',
   // The install page: the script only tells it which version is installed.
   INSTALL_PAGE_MATCH,
 ];
